@@ -1,0 +1,43 @@
+name: DARKZ Luau compatibility layer
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "CMakeLists.txt"
+      - "src/runtime/luau_host.cpp"
+      - "roblox/compat/**"
+      - "tests/roblox_compat_smoke.luau"
+      - "third_party/luau/**"
+      - ".github/workflows/luau-compat.yml"
+  pull_request:
+    paths:
+      - "CMakeLists.txt"
+      - "src/runtime/luau_host.cpp"
+      - "roblox/compat/**"
+      - "tests/roblox_compat_smoke.luau"
+      - "third_party/luau/**"
+      - ".github/workflows/luau-compat.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  luau-host-smoke:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout with Luau submodule
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build g++
+      - name: Build embedded Luau host
+        run: |
+          cmake -S . -B build/luau-compat -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/luau-compat --target darkz-luau-host --parallel 2
+      - name: Run Roblox API compatibility smoke test
+        run: |
+          ./build/luau-compat/darkz-luau-host roblox/compat/bootstrap.luau tests/roblox_compat_smoke.luau
