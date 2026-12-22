@@ -67,8 +67,7 @@ echo "[2/5] Mounting the system partition"
 sudo mount -t ext4 -o loop,ro,noload "$SYSTEM_RAW" "$SYSTEM_MOUNT" \
   || fail "Could not mount GSI system.img as ext4"
 [ -d "$SYSTEM_MOUNT/apex" ] || fail "Mounted system image has no /apex directory"
-[ -e "$SYSTEM_MOUNT/bin/linker64" ] || [ -L "$SYSTEM_MOUNT/bin/linker64" ] || fail "GSI does not provide /system/bin/linker64"
-echo "linker64=$(readlink "$SYSTEM_MOUNT/bin/linker64" || true)" | tee -a "$OUT/bionic-linker.log"
+echo "System image mounted; linker validation follows after runtime APEX extraction."
 
 echo "[3/5] Extracting and mounting Bionic/ART APEX modules"
 python3 "$WORKSPACE/tools/extract_android_apex.py" \
@@ -86,6 +85,7 @@ for module in com.android.runtime com.android.art com.android.i18n com.android.t
     || fail "Could not mount APEX payload for $module"
 done
 
+[ -x "$APEX_MOUNT/com.android.runtime/bin/linker64" ] || fail "Runtime APEX does not contain bin/linker64"
 echo "[4/5] Binding Android absolute paths for native Linux ARM64 execution"
 for target in /system /apex /data; do
   if mountpoint -q "$target"; then fail "Refusing to replace existing mount at $target"; fi
@@ -99,8 +99,14 @@ chmod -R u+rwX "$DATA_DIR"
 
 echo "Host arch: $(uname -m)" | tee -a "$OUT/bionic-linker.log"
 echo "Host kernel: $(uname -r)" | tee -a "$OUT/bionic-linker.log"
-echo "Android linker: $(readlink -f /system/bin/linker64)" | tee -a "$OUT/bionic-linker.log"
-readelf -l "$BIONIC_BIN" | grep -F '/system/bin/linker64' | tee -a "$OUT/bionic-linker.log"
+echo "Android linker: $(readlink -f /apex/com.android.runtime/bin/linker64)" | tee -a "$OUT/bionic-linker.log"
+for path in /system/lib64/libc.so /system/lib64/libm.so /system/lib64/libdl.so; do
+  echo "$path -> $(readlink -f "$path" || true)" | tee -a "$OUT/bionic-linker.log"
+done
+for config in /system/etc/ld.config.arm64-v8a.txt /system/etc/ld.config.txt /apex/com.android.runtime/etc/ld.config.txt /apex/com.android.art/etc/ld.config.txt; do
+  if [ -f "$config" ]; then echo "linker config present: $config" | tee -a "$OUT/bionic-linker.log"; fi
+done
+readelf -l "$BIONIC_BIN" | grep -F "/apex/com.android.runtime/bin/linker64" | tee -a "$OUT/bionic-linker.log"
 if env ANDROID_ROOT=/system ANDROID_RUNTIME_ROOT=/apex/com.android.runtime ANDROID_I18N_ROOT=/apex/com.android.i18n ANDROID_TZDATA_ROOT=/apex/com.android.tzdata "$BIONIC_BIN" >>"$OUT/bionic-linker.log" 2>&1; then
   bionic_status="PASS"
 else
@@ -132,6 +138,7 @@ else
     ANDROID_RUNTIME_ROOT=/apex/com.android.runtime \
     ANDROID_I18N_ROOT=/apex/com.android.i18n \
     ANDROID_TZDATA_ROOT=/apex/com.android.tzdata \
+    LD_LIBRARY_PATH=/apex/com.android.art/lib64:/apex/com.android.runtime/lib64/bionic:/apex/com.android.runtime/lib64:/apex/com.android.i18n/lib64:/apex/com.android.conscrypt/lib64:/system/lib64 \
     ANDROID_LOG_TAGS='*:e' \
     "$DALVIKVM" -cp "$DEX_FILE" org.darkz.feasibility.ArtSmoke
   } >"$OUT/art-runtime.log" 2>&1; then

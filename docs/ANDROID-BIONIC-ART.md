@@ -13,7 +13,7 @@ The runtime fixture is a minimal userspace slice: system.img plus com.android.ru
 
 ## Bionic test
 
-bionic_smoke.c is linked against Android/Bionic APIs, with ELF interpreter /system/bin/linker64. It must reach main, dynamically load libm.so through Bionic dlopen, resolve cos through dlsym, and execute the resolved ARM64 function. This tests the real Android linker and a real Bionic shared library rather than only verifying NDK link-time stubs.
+bionic_smoke.c is linked against Android/Bionic APIs, with ELF interpreter /apex/com.android.runtime/bin/linker64. It must reach main, dynamically load libm.so through Bionic dlopen, resolve cos through dlsym, and execute the resolved ARM64 function. This tests the real Android linker and a real Bionic shared library rather than only verifying NDK link-time stubs.
 
 ## ART test
 

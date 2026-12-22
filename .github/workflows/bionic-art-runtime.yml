@@ -47,12 +47,12 @@ jobs:
           mkdir -p out/native out/classes out/dex
           "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android23-clang" \
             -Wall -Wextra -Werror -O2 -fPIE -pie \
-            tests/android/bionic_smoke.c -ldl -o out/native/darkz-bionic-smoke
+            tests/android/bionic_smoke.c -ldl -Wl,--dynamic-linker=/apex/com.android.runtime/bin/linker64 -o out/native/darkz-bionic-smoke
           file out/native/darkz-bionic-smoke
           readelf -h out/native/darkz-bionic-smoke
           readelf -l out/native/darkz-bionic-smoke
           readelf -d out/native/darkz-bionic-smoke
-          readelf -l out/native/darkz-bionic-smoke | grep -F '/system/bin/linker64'
+          readelf -l out/native/darkz-bionic-smoke | grep -F '/apex/com.android.runtime/bin/linker64'
 
       - name: Compile Java and generate DEX
         shell: bash
