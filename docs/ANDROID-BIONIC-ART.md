@@ -44,3 +44,7 @@ The selected Android GSI uses a system-as-root directory layout inside system.im
 The native test selects the JNI provider explicitly with -XXlib:/apex/com.android.art/lib64/libart.so, supplies the system boot image discovered under /system/framework/arm64/core.art or /system/framework/arm64/boot.art, and sets the APEX-derived BOOTCLASSPATH in the AOSP-defined order (core-oj, core-libart, okhttp, bouncycastle, apache-xml, core-icu4j, conscrypt). The same class path is passed to ART through -Xbootclasspath, as the platform ART launcher does. This mirrors the critical settings used by the AOSP ART launcher instead of relying on Android init properties that are absent in the isolated test fixture.
 
 The Android 17 GSI keeps the boot image in the system framework ISA directory, not inside the ART APEX. The runner detects core.art first and falls back to boot.art, matching the AOSP ART launcher.
+
+## APEX library visibility in the isolated loader
+
+The Android init process normally prepares linker namespaces and APEX library paths. This test fixture does not run Android init or generate /linkerconfig/ld.config.txt. To make the minimal userspace test deterministic, the harness creates a temporary merged library search view under /bionic/lib64: it adds symlinks to shared objects from the mounted ART, Runtime, i18n, Conscrypt, system, and system_ext trees, while preserving the separately mounted Bionic libc.so, libm.so, and libdl.so. Source APEX/system files remain read-only and unchanged.

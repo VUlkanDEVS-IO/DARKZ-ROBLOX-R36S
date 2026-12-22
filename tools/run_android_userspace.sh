@@ -128,6 +128,29 @@ mkdir -p "$DATA_DIR/dalvik-cache" "$DATA_DIR/local/tmp" "$DATA_DIR/misc/apexdata
 chmod -R u+rwX "$DATA_DIR"
 
 echo "Android system-as-root mapping: $SYSTEM_MOUNT/system -> /system" | tee -a "$OUT/bionic-linker.log"
+echo "[3c/5] Building a temporary merged Bionic library search view"
+MERGED_LIB_COUNT=0
+for root in \
+  /apex/com.android.art/lib64 \
+  /apex/com.android.runtime/lib64/bionic \
+  /apex/com.android.runtime/lib64 \
+  /apex/com.android.i18n/lib64 \
+  /apex/com.android.conscrypt/lib64 \
+  /system/lib64 \
+  /system_ext/lib64; do
+  [ -d "$root" ] || continue
+  while IFS= read -r -d '' library; do
+    name="$(basename "$library")"
+    case "$name" in libc.so|libm.so|libdl.so) continue ;; esac
+    destination="/bionic/lib64/$name"
+    if [ ! -e "$destination" ] && [ ! -L "$destination" ]; then
+      ln -s "$library" "$destination"
+      MERGED_LIB_COUNT=$((MERGED_LIB_COUNT + 1))
+    fi
+  done < <(find "$root" -name '*.so' -print0 2>/dev/null)
+done
+echo "Merged library symlinks created: $MERGED_LIB_COUNT"
+ls -l /bionic/lib64/libartpalette.so 2>/dev/null || true
 echo "Scanning Android shared libraries for the isolated loader path:"
 find /system /system_ext /apex -name "*.so" -printf "%h\n" 2>/dev/null | sort -u > "$ROOT/android-lib-dirs.txt" || true
 ANDROID_NATIVE_LIB_DIRS="$(paste -sd: "$ROOT/android-lib-dirs.txt")"
