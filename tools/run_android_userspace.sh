@@ -26,6 +26,9 @@ cleanup() {
   for module in com.android.conscrypt com.android.tzdata com.android.i18n com.android.art com.android.runtime; do
     sudo umount -lf "/apex/$module" >/dev/null 2>&1
   done
+  for target in /bionic/lib64/libdl.so /bionic/lib64/libm.so /bionic/lib64/libc.so /bionic/bin/linker64; do
+    sudo umount -lf "$target" >/dev/null 2>&1
+  done
   sudo umount -lf /data >/dev/null 2>&1
   sudo umount -lf /system >/dev/null 2>&1
   sudo umount -lf /apex >/dev/null 2>&1
@@ -99,6 +102,18 @@ for module in com.android.runtime com.android.art com.android.i18n com.android.t
   fi
 done
 
+echo "[3b/5] Creating Android init Bionic bind mounts"
+sudo mkdir -p /bionic/bin /bionic/lib64
+sudo touch /bionic/bin/linker64
+for libname in libc.so libm.so libdl.so; do sudo touch "/bionic/lib64/$libname"; done
+sudo mount --bind /apex/com.android.runtime/bin/linker64 /bionic/bin/linker64 \
+  || fail "Cannot bind runtime linker to /bionic/bin/linker64"
+for libname in libc.so libm.so libdl.so; do
+  source="/apex/com.android.runtime/lib64/bionic/$libname"
+  [ -e "$source" ] || fail "Runtime APEX Bionic library missing: $source"
+  sudo mount --bind "$source" "/bionic/lib64/$libname" \
+    || fail "Cannot bind runtime Bionic library: $libname"
+done
 [ -x "$APEX_MOUNT/com.android.runtime/bin/linker64" ] || fail "Runtime APEX does not contain bin/linker64"
 echo "[4/5] Binding Android absolute paths for native Linux ARM64 execution"
 for target in /system /apex /data; do
@@ -115,6 +130,12 @@ done
 mkdir -p "$DATA_DIR/dalvik-cache" "$DATA_DIR/local/tmp" "$DATA_DIR/misc/apexdata/com.android.art"
 chmod -R u+rwX "$DATA_DIR"
 
+echo "Bionic runtime mounts:" | tee -a "$OUT/bionic-linker.log"
+for path in /bionic/bin/linker64 /bionic/lib64/libc.so /bionic/lib64/libm.so /bionic/lib64/libdl.so /system/bin/linker64 /system/etc/ld.config.txt /apex/com.android.art/bin/dalvikvm /apex/com.android.art/bin/dalvikvm64; do
+  if [ -L "$path" ]; then echo "$path -> $(readlink "$path")" | tee -a "$OUT/bionic-linker.log";
+  elif [ -e "$path" ]; then ls -ld "$path" | tee -a "$OUT/bionic-linker.log";
+  else echo "$path: MISSING" | tee -a "$OUT/bionic-linker.log"; fi
+done
 echo "Host arch: $(uname -m)" | tee -a "$OUT/bionic-linker.log"
 echo "Host kernel: $(uname -r)" | tee -a "$OUT/bionic-linker.log"
 echo "Android linker: $(readlink -f /apex/com.android.runtime/bin/linker64)" | tee -a "$OUT/bionic-linker.log"
@@ -124,8 +145,8 @@ done
 for config in /system/etc/ld.config.arm64-v8a.txt /system/etc/ld.config.txt /apex/com.android.runtime/etc/ld.config.txt /apex/com.android.art/etc/ld.config.txt; do
   if [ -f "$config" ]; then echo "linker config present: $config" | tee -a "$OUT/bionic-linker.log"; fi
 done
-readelf -l "$BIONIC_BIN" | grep -F "/apex/com.android.runtime/bin/linker64" | tee -a "$OUT/bionic-linker.log"
-if env ANDROID_ROOT=/system ANDROID_RUNTIME_ROOT=/apex/com.android.runtime ANDROID_I18N_ROOT=/apex/com.android.i18n ANDROID_TZDATA_ROOT=/apex/com.android.tzdata "$BIONIC_BIN" >>"$OUT/bionic-linker.log" 2>&1; then
+readelf -l "$BIONIC_BIN" | grep -F "/bionic/bin/linker64" | tee -a "$OUT/bionic-linker.log"
+if env ANDROID_ROOT=/system ANDROID_RUNTIME_ROOT=/apex/com.android.runtime ANDROID_I18N_ROOT=/apex/com.android.i18n ANDROID_TZDATA_ROOT=/apex/com.android.tzdata LD_LIBRARY_PATH=/bionic/lib64:/apex/com.android.runtime/lib64/bionic:/system/lib64 "$BIONIC_BIN" >>"$OUT/bionic-linker.log" 2>&1; then
   bionic_status="PASS"
 else
   bionic_rc=$?
@@ -156,9 +177,9 @@ else
     ANDROID_RUNTIME_ROOT=/apex/com.android.runtime \
     ANDROID_I18N_ROOT=/apex/com.android.i18n \
     ANDROID_TZDATA_ROOT=/apex/com.android.tzdata \
-    LD_LIBRARY_PATH=/apex/com.android.art/lib64:/apex/com.android.runtime/lib64/bionic:/apex/com.android.runtime/lib64:/apex/com.android.i18n/lib64:/apex/com.android.conscrypt/lib64:/system/lib64 \
+    LD_LIBRARY_PATH=/bionic/lib64:/apex/com.android.art/lib64:/apex/com.android.runtime/lib64/bionic:/apex/com.android.runtime/lib64:/apex/com.android.i18n/lib64:/apex/com.android.conscrypt/lib64:/system/lib64 \
     ANDROID_LOG_TAGS='*:e' \
-    "$DALVIKVM" -cp "$DEX_FILE" org.darkz.feasibility.ArtSmoke
+    /bionic/bin/linker64 "$DALVIKVM" -cp "$DEX_FILE" org.darkz.feasibility.ArtSmoke
   } >"$OUT/art-runtime.log" 2>&1; then
     art_status="PASS"
   else
