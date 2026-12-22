@@ -34,10 +34,31 @@ jobs:
           sdkmanager "ndk;27.2.12479018" "build-tools;35.0.0" "platforms;android-35" "system-images;android-35;default;arm64-v8a"
 
       - name: Install AArch64 user-mode runtime tools
+        shell: bash
         run: |
+          # GitHub's Ubuntu 24.04 image may have only main/restricted enabled.
+          # QEMU user-mode and erofs-utils are published in Ubuntu Universe.
+          sudo python3 - <<'PY'
+          from pathlib import Path
+          p = Path("/etc/apt/sources.list.d/ubuntu.sources")
+          if p.exists():
+              lines = p.read_text().splitlines()
+              updated = []
+              for line in lines:
+                  if line.startswith("Components:"):
+                      components = line.split()[1:]
+                      for component in ("universe",):
+                          if component not in components:
+                              components.append(component)
+                      line = "Components: " + " ".join(components)
+                  updated.append(line)
+              p.write_text("\n".join(updated) + "\n")
+          else:
+              raise SystemExit("Ubuntu deb822 sources file not found; cannot enable Universe safely")
+          PY
           sudo apt-get update
-          sudo apt-get install -y qemu-user e2fsprogs erofs-utils
-          qemu-aarch64 --version
+          sudo apt-get install -y qemu-user-static e2fsprogs erofs-utils
+          qemu-aarch64-static --version
           debugfs -V
 
       - name: Build Bionic ARM64 executable
@@ -101,7 +122,13 @@ jobs:
             echo "- No Google Play image, Roblox APK, vendor APK or device secrets are included."
           } > reports/android-feasibility.md
           if [[ -f out/android-runtime-manifest.txt ]]; then cp out/android-runtime-manifest.txt reports/; fi
-          tar -czf darkz-android-arm64-feasibility.tar.gz darkz-bionic-smoke art-out/dex/classes.dex reports/
+          package_inputs=()
+          [[ -f darkz-bionic-smoke ]] && package_inputs+=(darkz-bionic-smoke)
+          [[ -f art-out/dex/classes.dex ]] && package_inputs+=(art-out/dex/classes.dex)
+          [[ -d reports ]] && package_inputs+=(reports)
+          if (( \${#package_inputs[@]} )); then
+            tar -czf darkz-android-arm64-feasibility.tar.gz "\${package_inputs[@]}"
+          fi
 
       - uses: actions/upload-artifact@v4
         if: always()

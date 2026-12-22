@@ -10,9 +10,13 @@ GPT_EXTRACTOR="$SCRIPT_DIR/extract_gpt_partition.py"
 LP_EXTRACTOR="$SCRIPT_DIR/extract_logical_partition.py"
 WORK="$PWD/out/android-image-work"
 
-for tool in debugfs unzip file qemu-aarch64; do
+for tool in debugfs unzip file; do
   command -v "$tool" >/dev/null || { echo "Missing required tool: $tool" >&2; exit 2; }
 done
+if ! command -v qemu-aarch64 >/dev/null && ! command -v qemu-aarch64-static >/dev/null; then
+  echo "Missing required tool: qemu-aarch64 or qemu-aarch64-static" >&2
+  exit 2
+fi
 [[ -f "$IMAGE" ]] || { echo "Android 35 ARM64 system image not found: $IMAGE" >&2; exit 2; }
 
 rm -rf "$SYSROOT" "$WORK"
