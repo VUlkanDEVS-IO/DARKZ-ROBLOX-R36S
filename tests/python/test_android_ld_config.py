@@ -34,6 +34,32 @@ class Android17LinkerConfigTests(unittest.TestCase):
         self.assertIn("namespace.default.link.system.shared_libs += libz.so", self.config)
         self.assertIn("namespace.com_android_art.link.system.shared_libs += libz.so", self.config)
 
+    def test_art_apex_exports_exact_runtime_dependencies(self) -> None:
+        for library in (
+            "libbase.so", "liblz4.so", "liblzma.so", "libnativebridge.so",
+            "libnativeloader.so", "libnativehelper.so", "libsigchain.so",
+            "libunwindstack.so", "heapprofd_client_api.so", "libc++.so",
+        ):
+            self.assertIn(
+                f"namespace.com_android_art.link.system.shared_libs += {library}",
+                self.config,
+            )
+
+    def test_art_apex_links_statsd_dependencies_without_copying_bionic(self) -> None:
+        self.assertIn("namespace.com_android_art.links += com_android_os_statsd", self.config)
+        self.assertIn(
+            "namespace.com_android_art.link.com_android_os_statsd.shared_libs = libstatspull.so",
+            self.config,
+        )
+        self.assertIn(
+            "namespace.com_android_art.link.com_android_os_statsd.shared_libs += libstatssocket.so",
+            self.config,
+        )
+        for library in ("libc.so", "libm.so", "libdl.so"):
+            self.assertIn(
+                f"namespace.com_android_art.link.system.shared_libs += {library}",
+                self.config,
+            )
     def test_ci_adds_only_temporary_library_paths(self) -> None:
         self.assertIn("config/android17-art-ld.config.txt", self.runner)
         self.assertIn("namespace.system.search.paths += /data/darkz-loader/lib64", self.config)
