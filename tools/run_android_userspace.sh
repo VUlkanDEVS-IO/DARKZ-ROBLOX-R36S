@@ -129,6 +129,7 @@ chmod -R u+rwX "$DATA_DIR"
 
 echo "Android system-as-root mapping: $SYSTEM_MOUNT/system -> /system" | tee -a "$OUT/bionic-linker.log"
 echo "[3c/5] Building a temporary merged Bionic library search view"
+sudo chown "$(id -u):$(id -g)" /bionic/lib64
 MERGED_LIB_COUNT=0
 for root in \
   /apex/com.android.art/lib64 \
