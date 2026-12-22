@@ -70,7 +70,19 @@ case "$SYSTEM_DESC" in
     fi
     ;;
 esac
-extract_filesystem "$SYSTEM_FS" "$SYSROOT/system" "$WORK/system-extract.log"
+SYSTEM_TREE="$WORK/system-tree"
+extract_filesystem "$SYSTEM_FS" "$SYSTEM_TREE" "$WORK/system-extract.log"
+
+# Modern Android SDK images use system-as-root: the system partition contains
+# a top-level /system directory and is mounted at /. Older layouts contain the
+# /system payload directly and must be placed under the /system mountpoint.
+if [[ -d "$SYSTEM_TREE/system/bin" || -d "$SYSTEM_TREE/system/apex" ]]; then
+  echo "Detected system-as-root image; placing filesystem root at QEMU root."
+  cp -a "$SYSTEM_TREE/." "$SYSROOT/"
+else
+  echo "Detected legacy system partition layout; placing contents at /system."
+  cp -a "$SYSTEM_TREE/." "$SYSROOT/system/"
+fi
 
 echo "[2/4] Expanding optional Android logical partitions that may hold APEX packages"
 if [[ -f "$WORK/super.partition.raw" ]]; then
