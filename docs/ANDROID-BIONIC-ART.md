@@ -9,7 +9,7 @@ The workflow has two jobs:
 1. An x86-64 GitHub runner uses Android NDK r27d to compile a position-independent arm64-v8a ELF and D8 to convert the Java ART smoke test into DEX.
 2. A native ubuntu-24.04-arm GitHub runner mounts the GSI system image and selected APEX payloads, then executes the ARM64 ELF and dalvikvm directly. It does not use QEMU. This is real ARM64 execution on a modern Linux host, but it is not execution on the R36S or its 4.4-era kernel.
 
-The runtime fixture is a minimal userspace slice: system.img plus com.android.runtime, com.android.art, com.android.i18n, com.android.tzdata, com.android.conscrypt, com.android.os.statsd, and com.android.tethering APEXes. It is not a fully booted Android system and has no Android init, Binder services, SurfaceFlinger, vendor GPU stack, or device properties service.
+The runtime fixture is a minimal userspace slice: system.img plus com.android.runtime, com.android.art, com.android.i18n, com.android.tzdata, com.android.conscrypt, com.android.os.statsd, com.android.tethering, com.android.neuralnetworks, and com.android.adbd APEXes. It is not a fully booted Android system and has no Android init, Binder services, SurfaceFlinger, vendor GPU stack, or device properties service.
 
 ## Bionic test
 
@@ -52,3 +52,5 @@ The merged search directory lives at /data/darkz-loader/lib64 on the writable te
 ## Minimal linker namespace fixture
 
 The ART launcher calls android_get_exported_namespace("system") when loading system libraries from an executable in the ART APEX. The stock GSI normally receives a generated /linkerconfig/ld.config.txt from Android init; this isolated Linux runner does not run init. The harness therefore binds a temporary, test-only linker configuration at /linkerconfig with a visible "system" namespace and broad search paths across the staged system/APEX libraries. This deliberately permissive configuration is only for the smoke test and must not be used as a device-wide Android linker policy.
+
+The isolated linker config now follows the AOSP ART APEX namespace graph: a dedicated art namespace, a system namespace that owns the Bionic core libraries, and explicit links to Conscrypt, Neural Networks, and adbd. This avoids loading a second copy of libc into the system namespace.
