@@ -33,3 +33,6 @@ The extractor searches recursively through the mounted system.img root. This mat
 ## Bionic mount namespace fixture
 
 Android init does more than mount the Runtime APEX: on current Android it bind-mounts the runtime linker and the Bionic libc/libm/libdl from the Runtime APEX into the process-visible /bionic paths. The CI fixture now reproduces those file-level mounts at /bionic/bin/linker64 and /bionic/lib64/{libc.so,libm.so,libdl.so}. The smoke ELF uses that linker path as PT_INTERP; ART is also launched through that linker so the test doesn't depend on the host's glibc loader.
+## Runtime status
+
+The current native ARM64 CI report confirms that the Bionic linker reaches main, loads libm.so, resolves cos via dlsym, and executes it. ART starts through the same Bionic linker but has not yet executed DEX: the current blocker is liblog.so not being visible in the isolated userspace. The next diagnostic records the real liblog.so file/symlink locations and the DT_NEEDED list of dalvikvm64 before changing the mount set.

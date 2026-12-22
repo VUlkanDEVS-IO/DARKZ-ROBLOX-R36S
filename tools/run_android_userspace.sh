@@ -145,6 +145,14 @@ else
 fi
 cat "$OUT/bionic-linker.log"
 
+echo "ART dependency diagnostics:" | tee -a "$OUT/art-runtime.log"
+echo "liblog candidates in mounted system and APEX trees:" | tee -a "$OUT/art-runtime.log"
+find /system /apex -name liblog.so -print 2>/dev/null | tee -a "$OUT/art-runtime.log" || true
+for path in /system/lib64/liblog.so /system/lib64/bootstrap/liblog.so /apex/com.android.os.statsd/lib64/liblog.so /apex/com.android.runtime/lib64/liblog.so /apex/com.android.runtime/lib64/bionic/liblog.so; do
+  if [ -L "$path" ]; then echo "$path -> $(readlink "$path")" | tee -a "$OUT/art-runtime.log";
+  elif [ -e "$path" ]; then ls -l "$path" | tee -a "$OUT/art-runtime.log";
+  else echo "$path: MISSING" | tee -a "$OUT/art-runtime.log"; fi
+done
 echo "[5/5] Launching ART dalvikvm with the generated DEX"
 DALVIKVM=""
 for candidate in \
@@ -159,6 +167,8 @@ if [ -z "$DALVIKVM" ]; then
   art_status="NOT_AVAILABLE"
 else
   if {
+    echo "dalvikvm ELF DT_NEEDED:"
+    readelf -d "$DALVIKVM" | grep NEEDED || true
     echo "dalvikvm=$DALVIKVM"
     echo "ANDROID_ROOT=/system"
     echo "ANDROID_ART_ROOT=/apex/com.android.art"
