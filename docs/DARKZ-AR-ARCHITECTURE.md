@@ -65,3 +65,8 @@ QEMU user-mode is useful to test the AArch64 Android userspace ABI on an x86-64 
 - No repackaging or redistribution of Roblox.
 - No promise that a full Roblox experience fits in 1 GB RAM.
 - No replacement of ArkOS with Android.
+
+
+### Isolated userspace image layout
+
+The CI extractor handles three nested formats without mounting or modifying an Android device: Android sparse images, GPT physical partitions, and Android liblp dynamic partitions inside `super`. It extracts only the selected `system` logical volume before reading the runtime and ART APEX modules. The liblp parser verifies geometry, metadata header and table SHA-256 checksums and currently accepts single-device linear/zero extents; unsupported multi-device layouts are rejected explicitly.

@@ -7,6 +7,7 @@ IMAGE="$SDK_ROOT/system-images/android-35/default/arm64-v8a/system.img"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SPARSE_CONVERTER="$SCRIPT_DIR/sparse_image.py"
 GPT_EXTRACTOR="$SCRIPT_DIR/extract_gpt_partition.py"
+LP_EXTRACTOR="$SCRIPT_DIR/extract_logical_partition.py"
 WORK="$PWD/out/android-image-work"
 
 for tool in debugfs unzip file qemu-aarch64; do
@@ -58,8 +59,15 @@ case "$SYSTEM_DESC" in
     ;;
   *)
     echo "System image is a partitioned disk: $SYSTEM_DESC"
-    python3 "$GPT_EXTRACTOR" "$SYSTEM_FS" "$WORK/system.partition.raw" --label system
-    SYSTEM_FS="$WORK/system.partition.raw"
+    if python3 "$GPT_EXTRACTOR" "$SYSTEM_FS" "$WORK/system.partition.raw" --label system >"$WORK/gpt-system.log" 2>&1; then
+      SYSTEM_FS="$WORK/system.partition.raw"
+    else
+      cat "$WORK/gpt-system.log"
+      echo "No direct GPT system partition; extracting super and decoding liblp metadata."
+      python3 "$GPT_EXTRACTOR" "$SYSTEM_FS" "$WORK/super.partition.raw" --label super
+      python3 "$LP_EXTRACTOR" "$WORK/super.partition.raw" "$WORK/system.logical.raw" --partition system
+      SYSTEM_FS="$WORK/system.logical.raw"
+    fi
     ;;
 esac
 extract_filesystem "$SYSTEM_FS" "$SYSROOT/system" "$WORK/system-extract.log"

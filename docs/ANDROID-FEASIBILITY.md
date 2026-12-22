@@ -34,3 +34,8 @@ This is a real ART ARM64 runtime test under QEMU user-mode, not merely a DEX-gen
 - R36S compatibility: still unproven until the same runtime components are tested against the actual ArkOS kernel and Mali/GLES stack.
 
 No Roblox APK or proprietary Google Play image is downloaded, modified or redistributed. Authentication, attestation, anti-cheat and integrity mechanisms are not bypassed.
+
+
+## GPT and dynamic super partition extraction
+
+Some SDK system images are full disk images, not filesystem images. The extraction pipeline first locates the GPT `super` partition, then reads Android liblp geometry and metadata to identify the `system` logical partition and its extents. It supports linear and zero extents on a single super block device and validates SHA-256 metadata checksums. It refuses unsupported extent layouts rather than creating a guessed filesystem. The scripts do not modify the source image or the on-disk partition metadata.
