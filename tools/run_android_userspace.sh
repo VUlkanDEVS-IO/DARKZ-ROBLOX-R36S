@@ -36,7 +36,8 @@ fail() {
   exit 1
 }
 [ -s "$GSI_ZIP" ] || fail "Official AOSP GSI archive not found at $GSI_ZIP"
-[ -x "$BIONIC_BIN" ] || fail "Bionic test executable missing: $BIONIC_BIN"
+[ -s "$BIONIC_BIN" ] || fail "Bionic test executable missing: $BIONIC_BIN"
+chmod +x "$BIONIC_BIN"
 [ -s "$DEX_FILE" ] || fail "DEX test payload missing: $DEX_FILE"
 echo "$GSI_SHA256  $GSI_ZIP" | sha256sum --check - || fail "GSI SHA-256 mismatch"
 
