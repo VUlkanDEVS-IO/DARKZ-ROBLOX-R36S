@@ -26,7 +26,7 @@ cleanup() {
   for target in /bionic/lib64/libdl.so /bionic/lib64/libm.so /bionic/lib64/libc.so /bionic/bin/linker64; do
     sudo umount -lf "$target" >/dev/null 2>&1
   done
-  for module in com.android.adbd com.android.neuralnetworks com.android.tethering com.android.os.statsd com.android.conscrypt com.android.tzdata com.android.i18n com.android.art com.android.runtime; do
+  for module in com.android.resolv com.android.adbd com.android.neuralnetworks com.android.tethering com.android.os.statsd com.android.conscrypt com.android.tzdata com.android.i18n com.android.art com.android.runtime; do
     sudo umount -lf "/apex/$module" >/dev/null 2>&1
   done
   sudo umount -lf /linkerconfig >/dev/null 2>&1
@@ -78,14 +78,14 @@ echo "[3/5] Extracting and mounting Bionic/ART APEX modules"
 python3 "$WORKSPACE/tools/extract_android_apex.py" \
   --system-apex-dir "$SYSTEM_MOUNT" \
   --output-dir "$APEX_IMAGES" \
-  --modules com.android.runtime com.android.art com.android.i18n com.android.tzdata com.android.conscrypt com.android.os.statsd com.android.tethering com.android.neuralnetworks com.android.adbd \
+  --modules com.android.runtime com.android.art com.android.i18n com.android.tzdata com.android.conscrypt com.android.os.statsd com.android.tethering com.android.neuralnetworks com.android.adbd com.android.resolv \
   | tee -a "$OUT/bionic-linker.log"
 
 for target in /system /apex /data /linkerconfig; do
   if mountpoint -q "$target"; then fail "Refusing to replace existing mount at $target"; fi
 done
 sudo mkdir -p /system /apex /data
-for module in com.android.runtime com.android.art com.android.i18n com.android.tzdata com.android.conscrypt com.android.os.statsd com.android.tethering com.android.neuralnetworks com.android.adbd; do
+for module in com.android.runtime com.android.art com.android.i18n com.android.tzdata com.android.conscrypt com.android.os.statsd com.android.tethering com.android.neuralnetworks com.android.adbd com.android.resolv; do
   module_dir="$APEX_IMAGES/$module"
   image="$module_dir/apex_payload.raw.img"
   flat_marker="$module_dir/flattened-source.txt"
@@ -130,63 +130,7 @@ chmod -R u+rwX "$DATA_DIR"
 
 echo "[4b/5] Generating isolated ART linker namespaces"
 mkdir -p "$ROOT/linkerconfig"
-cat > "$ROOT/linkerconfig/ld.config.txt" <<'EOF'
-# DARKZ ART smoke configuration based on the AOSP ART APEX ld.config.txt.
-# Test-only: this is not a production Android policy.
-dir.art = /apex/com.android.art/bin/
-
-[art]
-additional.namespaces = system,conscrypt,art,neuralnetworks,adbd
-
-# dalvikvm starts in the default namespace; actual ART libraries live in art.
-namespace.default.isolated = true
-namespace.default.links = art,system,adbd
-namespace.default.link.art.allow_all_shared_libs = true
-namespace.default.link.system.allow_all_shared_libs = true
-namespace.default.link.adbd.shared_libs = libadbconnection_client.so
-
-# ART APEX libraries have their own namespace and delegate platform libs to system.
-namespace.art.isolated = true
-namespace.art.visible = true
-namespace.art.search.paths = /apex/com.android.art/lib64
-namespace.art.permitted.paths = /data:/system/framework:/apex/com.android.art/javalib:/system/lib64:/apex/com.android.runtime/lib64/bionic
-namespace.art.links = system,neuralnetworks,adbd
-namespace.art.link.system.allow_all_shared_libs = true
-namespace.art.link.neuralnetworks.shared_libs = libneuralnetworks.so
-namespace.art.link.adbd.shared_libs = libadbconnection_client.so
-
-# Platform system namespace owns the one shared copy of Bionic libc/libm/libdl.
-namespace.system.isolated = true
-namespace.system.visible = true
-namespace.system.search.paths = /system/lib64:/system_ext/lib64:/data/darkz-loader/lib64:/apex/com.android.tethering/lib64:/apex/com.android.os.statsd/lib64
-namespace.system.permitted.paths = /apex/com.android.runtime/lib64/bionic:/data:/apex
-namespace.system.links = art
-namespace.system.link.art.shared_libs = libandroidicu.so:libdexfile_external.so:libdexfiled_external.so:libicui18n.so:libicuuc.so:libnativebridge.so:libnativehelper.so:libnativeloader.so:libpac.so
-
-# Conscrypt APEX namespace.
-namespace.conscrypt.isolated = true
-namespace.conscrypt.visible = true
-namespace.conscrypt.search.paths = /apex/com.android.conscrypt/lib64
-namespace.conscrypt.permitted.paths = /system/lib64:/data
-namespace.conscrypt.links = art,system
-namespace.conscrypt.link.art.shared_libs = libandroidio.so
-namespace.conscrypt.link.system.shared_libs = libc.so:libm.so:libdl.so:liblog.so
-
-# Neural Networks APEX namespace.
-namespace.neuralnetworks.isolated = true
-namespace.neuralnetworks.visible = true
-namespace.neuralnetworks.search.paths = /apex/com.android.neuralnetworks/lib64
-namespace.neuralnetworks.permitted.paths = /system/lib64:/data
-namespace.neuralnetworks.links = system
-namespace.neuralnetworks.link.system.shared_libs = libc.so:libcgrouprc.so:libdl.so:liblog.so:libm.so:libnativewindow.so:libneuralnetworks_packageinfo.so:libsync.so:libvndksupport.so
-
-# ADB daemon APEX namespace.
-namespace.adbd.isolated = true
-namespace.adbd.visible = true
-namespace.adbd.search.paths = /apex/com.android.adbd/lib64
-namespace.adbd.links = system
-namespace.adbd.link.system.shared_libs = libc.so:libm.so:libdl.so:liblog.so
-EOF
+cp "$WORKSPACE/config/android17-art-ld.config.txt" "$ROOT/linkerconfig/ld.config.txt"
 sudo mkdir -p /linkerconfig
 sudo mount --bind "$ROOT/linkerconfig" /linkerconfig
 echo "Generated isolated linker config:" | tee -a "$OUT/bionic-linker.log"
@@ -207,6 +151,7 @@ for root in \
   /apex/com.android.tethering/lib64 \
   /apex/com.android.neuralnetworks/lib64 \
   /apex/com.android.adbd/lib64 \
+  /apex/com.android.resolv/lib64 \
   /system/lib64 \
   /system_ext/lib64; do
   [ -d "$root" ] || continue
@@ -319,7 +264,7 @@ cat "$OUT/art-runtime.log"
   echo "- Execution CPU: $(uname -m) (native ARM64; no QEMU)"
   echo "- Host kernel: $(uname -r) (not the R36S kernel)"
   echo "- Android system partition: mounted read-only"
-  echo "- APEX modules: com.android.runtime, com.android.art, com.android.i18n, com.android.tzdata, com.android.conscrypt, com.android.os.statsd, com.android.tethering, com.android.neuralnetworks, com.android.adbd"
+  echo "- APEX modules: com.android.runtime, com.android.art, com.android.i18n, com.android.tzdata, com.android.conscrypt, com.android.os.statsd, com.android.tethering, com.android.neuralnetworks, com.android.adbd, com.android.resolv"
   echo "- Bionic linker smoke: $bionic_status"
   echo "- ART DEX execution: $art_status"
   echo

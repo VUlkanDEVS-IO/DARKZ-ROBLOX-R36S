@@ -55,3 +55,6 @@ The ART launcher calls android_get_exported_namespace("system") when loading sys
 
 The isolated linker config now follows the AOSP ART APEX namespace graph: a dedicated art namespace, a system namespace that owns the Bionic core libraries, and explicit links to Conscrypt, Neural Networks, and adbd. This avoids loading a second copy of libc into the system namespace.
 The ART process is launched without a global LD_LIBRARY_PATH: the AOSP-style namespaces own library resolution, and the system namespace loads the one Bionic libc/libm/libdl set from /system/lib64 (symlinks into the Runtime APEX). The explicit merged search-path environment is retained only for the separate Bionic dlopen(libart.so) diagnostic, not for dalvikvm.
+## Android 17 ART linker configuration
+
+The CI test now starts from the AOSP Android 17 product-enabled/com.android.art/ld.config.txt golden configuration (platform/system/linkerconfig, revision 1eeb1b0cb977a7b0f332d52c2768be96c492d1e4) committed as config/android17-art-ld.config.txt. The harness adds only temporary search and permitted paths for the merged diagnostic library directory and the Tethering APEX. It mounts com.android.resolv as well because the official graph declares and links its com_android_resolv namespace. This replaces the earlier handwritten namespace approximation.

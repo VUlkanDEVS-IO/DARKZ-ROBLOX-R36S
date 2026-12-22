@@ -1,0 +1,50 @@
+from __future__ import annotations
+
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[2]
+CONFIG = ROOT / "config" / "android17-art-ld.config.txt"
+RUNNER = ROOT / "tools" / "run_android_userspace.sh"
+
+
+class Android17LinkerConfigTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.config = CONFIG.read_text(encoding="utf-8")
+        cls.runner = RUNNER.read_text(encoding="utf-8")
+
+    def test_android17_art_apex_directory_and_section(self) -> None:
+        self.assertIn("dir.com.android.art = /apex/com.android.art/bin", self.config)
+        self.assertIn("[com.android.art]", self.config)
+        self.assertIn("namespace.com_android_art.visible = true", self.config)
+
+    def test_default_namespace_exports_aosp_art_namespace(self) -> None:
+        self.assertIn("additional.namespaces =", self.config)
+        self.assertIn("com_android_art", self.config)
+        self.assertIn("namespace.default.links = com_android_art", self.config)
+        self.assertNotIn("namespace.art.", self.config)
+
+    def test_system_namespace_owns_bionic_and_links_runtime_apex_namespaces(self) -> None:
+        self.assertIn("namespace.system.visible = true", self.config)
+        self.assertIn("namespace.system.search.paths = /system/${LIB}", self.config)
+        self.assertIn("namespace.system.links = com_android_i18n,com_android_art", self.config)
+        self.assertIn("namespace.system.link.com_android_os_statsd.shared_libs = libstatspull.so", self.config)
+
+    def test_ci_adds_only_temporary_library_paths(self) -> None:
+        self.assertIn("config/android17-art-ld.config.txt", self.runner)
+        self.assertIn("namespace.system.search.paths += /data/darkz-loader/lib64", self.config)
+        self.assertIn("namespace.system.search.paths += /apex/com.android.tethering/${LIB}", self.config)
+
+    def test_art_does_not_receive_global_ld_library_path(self) -> None:
+        art_invocations = [
+            line for line in self.runner.splitlines()
+            if "/bionic/bin/linker64" in line and '"$DALVIKVM"' in line
+        ]
+        self.assertEqual(len(art_invocations), 1)
+        self.assertNotIn("LD_LIBRARY_PATH=", art_invocations[0])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

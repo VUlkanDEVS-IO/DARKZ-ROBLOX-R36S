@@ -10,6 +10,7 @@ on:
       - 'tools/extract_android_apex.py'
       - 'tools/run_android_userspace.sh'
       - 'docs/ANDROID-BIONIC-ART.md'
+      - 'config/**'
       - '.github/workflows/bionic-art-runtime.yml'
 
 permissions:
