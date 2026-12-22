@@ -1,0 +1,46 @@
+name: DARKZ Android ARM64 feasibility
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'tests/android/**'
+      - '.github/workflows/android-feasibility.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: android-actions/setup-android@v3
+      - name: Install NDK and build tools
+        run: sdkmanager "ndk;27.2.12479018" "build-tools;35.0.0" "platforms;android-35"
+      - name: Build Bionic ARM64 executable
+        shell: bash
+        run: |
+          NDK="$ANDROID_HOME/ndk/27.2.12479018"
+          "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android23-clang" -Wall -Wextra -Werror -O2 -fPIE -pie tests/android/bionic_smoke.c -ldl -o darkz-bionic-smoke
+          file darkz-bionic-smoke
+          readelf -h darkz-bionic-smoke
+          readelf -l darkz-bionic-smoke
+          readelf -d darkz-bionic-smoke
+      - name: Generate DEX payload
+        shell: bash
+        run: |
+          mkdir -p art-out
+          javac --release 8 -d art-out tests/android/ArtSmoke.java
+          "$ANDROID_HOME/build-tools/35.0.0/d8" --min-api 23 --output art-out/dex art-out/org/darkz/feasibility/ArtSmoke.class
+          test -s art-out/dex/classes.dex
+          sha256sum art-out/dex/classes.dex
+      - name: Package reports
+        shell: bash
+        run: |
+          mkdir -p reports
+          printf '%s\n' '# DARKZ Android ARM64 build report' '- Bionic-target ELF cross-compiled for arm64-v8a, API 23.' '- Minimal DEX generated with D8.' '- Runtime execution on R36S: NOT TESTED.' '- Build proves compilation and packaging only.' > reports/android-feasibility.md
+          tar -czf darkz-android-feasibility.tar.gz darkz-bionic-smoke art-out/dex/classes.dex reports/android-feasibility.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: darkz-android-arm64-feasibility
+          path: |
+            darkz-android-feasibility.tar.gz
+            reports/android-feasibility.md
