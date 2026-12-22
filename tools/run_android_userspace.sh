@@ -160,7 +160,7 @@ for root in \
     case "$name" in libc.so|libm.so|libdl.so) continue ;; esac
     destination="$MERGED_LIB_DIR/$name"
     if [ ! -e "$destination" ] && [ ! -L "$destination" ]; then
-      ln -s "$library" "$destination"
+      sudo ln -s "$library" "$destination"
       MERGED_LIB_COUNT=$((MERGED_LIB_COUNT + 1))
     fi
   done < <(find "$root" -name "*.so" -print0 2>/dev/null)
