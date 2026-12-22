@@ -19,6 +19,7 @@ readelf -l "$ELF" | grep -E 'INTERP|Requesting program interpreter' | tee -a "$R
 readelf -d "$ELF" | grep -E 'NEEDED|SONAME' | tee -a "$REPORT" || true
 readelf -l "$ELF" | grep -q '/system/bin/linker64'
 ANDROID_ROOT=/system ANDROID_RUNTIME_ROOT=/apex/com.android.runtime \
+LD_LIBRARY_PATH=/system/lib64:/apex/com.android.runtime/lib64/bionic \
   "$QEMU" -L "$SYSROOT" "$ELF" 2>&1 | tee -a "$REPORT"
 grep -q "RESULT: Android/Bionic executable reached main()" "$REPORT"
 grep -q "pointer_bits=64" "$REPORT"
@@ -28,7 +29,7 @@ echo "=== ART VERSION / ARM64 ===" | tee -a "$REPORT"
 ANDROID_ROOT=/system ANDROID_DATA=/data/local/tmp/darkz-art-data \
 ANDROID_ART_ROOT=/apex/com.android.art ANDROID_RUNTIME_ROOT=/apex/com.android.runtime \
 ANDROID_I18N_ROOT=/apex/com.android.i18n ANDROID_TZDATA_ROOT=/apex/com.android.tzdata \
-LD_LIBRARY_PATH=/system/lib64 LD_USE_LOAD_BIAS=1 \
+LD_LIBRARY_PATH=/system/lib64:/apex/com.android.art/lib64:/apex/com.android.i18n/lib64:/apex/com.android.conscrypt/lib64:/apex/com.android.runtime/lib64:/apex/com.android.runtime/lib64/bionic LD_USE_LOAD_BIAS=1 \
 "$QEMU" -L "$SYSROOT" "$DALVIK" -showversion 2>&1 | tee -a "$REPORT"
 
 BOOT_IMAGE_HOST="$(find "$SYSROOT/system/framework" -type f \( -name boot.art -o -name core.art \) -print | head -n1)"
@@ -41,7 +42,7 @@ echo "boot_image=$BOOT_IMAGE_GUEST" | tee -a "$REPORT"
 ANDROID_ROOT=/system ANDROID_DATA=/data/local/tmp/darkz-art-data \
 ANDROID_ART_ROOT=/apex/com.android.art ANDROID_RUNTIME_ROOT=/apex/com.android.runtime \
 ANDROID_I18N_ROOT=/apex/com.android.i18n ANDROID_TZDATA_ROOT=/apex/com.android.tzdata \
-LD_LIBRARY_PATH=/system/lib64 LD_USE_LOAD_BIAS=1 ANDROID_LOG_TAGS='*:w' \
+LD_LIBRARY_PATH=/system/lib64:/apex/com.android.art/lib64:/apex/com.android.i18n/lib64:/apex/com.android.conscrypt/lib64:/apex/com.android.runtime/lib64:/apex/com.android.runtime/lib64/bionic LD_USE_LOAD_BIAS=1 ANDROID_LOG_TAGS='*:w' \
 "$QEMU" -L "$SYSROOT" "$DALVIK" -XXlib:libart.so -Xnorelocate \
   "-Ximage:$BOOT_IMAGE_GUEST" "-Xbootclasspath:$BOOT_CP" \
   "-Xbootclasspath-locations:$BOOT_CP" -XjdwpProvider:none \

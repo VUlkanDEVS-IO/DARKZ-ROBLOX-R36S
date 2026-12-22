@@ -165,6 +165,23 @@ if [[ ! -e "$SYSROOT/system/bin/linker64" ]]; then
 fi
 LINKER="$SYSROOT/system/bin/linker64"
 [[ -e "$LINKER" ]] || { echo "Resolved linker64 path is still missing: $LINKER -> $(readlink "$LINKER")" >&2; exit 4; }
+
+# Android init normally mounts the runtime APEX and exports its Bionic libraries
+# through /system/lib64. Recreate those compatibility links in this rootfs.
+mkdir -p "$SYSROOT/system/lib64"
+for lib in libc.so libdl.so libm.so libdl_android.so; do
+  source="../../apex/com.android.runtime/lib64/bionic/$lib"
+  link="$SYSROOT/system/lib64/$lib"
+  if [[ -L "$link" ]] && ! [[ -e "$link" ]]; then rm "$link"; fi
+  if [[ ! -e "$link" ]]; then ln -s "$source" "$link"; fi
+  [[ -e "$link" ]] || { echo "Could not resolve Bionic library link: /system/lib64/$lib -> $(readlink "$link")" >&2; exit 6; }
+done
+for lib in libc++.so libbase.so liblzma.so libprocinfo.so libunwindstack.so; do
+  source="../../apex/com.android.runtime/lib64/$lib"
+  link="$SYSROOT/system/lib64/$lib"
+  if [[ -L "$link" ]] && ! [[ -e "$link" ]]; then rm "$link"; fi
+  if [[ ! -e "$link" ]]; then ln -s "$source" "$link"; fi
+done
 if [[ ! -e "$LINKER" ]]; then
   LINKER="$SYSROOT/apex/com.android.runtime/bin/linker64"
 fi
@@ -185,7 +202,7 @@ done
   echo "dalvikvm=$DALVIK"
   echo "linker64_symlink=$(readlink "$SYSROOT/system/bin/linker64" || true)"
   echo "system_lib64_core:"
-  for lib in libc.so libdl.so libm.so liblog.so libandroid.so; do
+  for lib in libc.so libdl.so libm.so libdl_android.so libc++.so libbase.so liblog.so libandroid.so; do
     if [[ -e "$SYSROOT/system/lib64/$lib" ]]; then
       ls -l "$SYSROOT/system/lib64/$lib"
     fi
