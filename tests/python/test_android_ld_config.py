@@ -65,6 +65,9 @@ class Android17LinkerConfigTests(unittest.TestCase):
         self.assertIn("namespace.system.search.paths += /data/darkz-loader/lib64", self.config)
         self.assertIn("namespace.system.search.paths += /apex/com.android.tethering/${LIB}", self.config)
 
+    def test_art_startup_diagnostics_include_boot_image_inventory(self) -> None:
+        self.assertIn('find /system/framework/arm64 -maxdepth 1 -type f', self.runner)
+        self.assertIn('-verbose:startup', self.runner)
     def test_art_failure_is_captured_without_erasing_runtime_log(self) -> None:
         self.assertIn('    if {', self.runner)
         self.assertIn('    } >"$OUT/art-runtime.log" 2>&1; then', self.runner)
