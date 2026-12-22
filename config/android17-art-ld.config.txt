@@ -15,6 +15,7 @@ namespace.default.link.system.shared_libs += libdl.so
 namespace.default.link.system.shared_libs += libdl_android.so
 namespace.default.link.system.shared_libs += liblog.so
 namespace.default.link.system.shared_libs += libm.so
+namespace.default.link.system.shared_libs += libz.so
 namespace.default.link.system.shared_libs += libc.so
 namespace.default.link.system.shared_libs += libdl.so
 namespace.default.link.system.shared_libs += libdl_android.so

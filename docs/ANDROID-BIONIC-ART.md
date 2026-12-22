@@ -62,3 +62,4 @@ The isolated ART namespace adds libz.so to its explicit system-namespace shared-
 ## JNI provider lookup in a no-init environment
 
 The GSI's dalvikvm is built with Android property support. Without Android init/property service, ro.debuggable is unavailable and libnativehelper ignores the -XXlib override, falling back to the soname libart.so. The ART invocation therefore gets a narrow LD_LIBRARY_PATH containing only /apex/com.android.art/lib64, so that the JNI provider soname can be opened. It deliberately does not include Bionic or system library directories, keeping libc/libm/libdl in their single linker namespaces.
+The latest ART runtime failure identified the same libz.so dependency in the dalvikvm default namespace, not only in the ART APEX namespace. The linker configuration now allows libz.so in both default-to-system and com_android_art-to-system links. This grants the exact platform DSO required by libunwindstack without permitting every system library.

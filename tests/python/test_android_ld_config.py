@@ -31,6 +31,8 @@ class Android17LinkerConfigTests(unittest.TestCase):
         self.assertIn("namespace.system.search.paths = /system/${LIB}", self.config)
         self.assertIn("namespace.system.links = com_android_i18n,com_android_art", self.config)
         self.assertIn("namespace.system.link.com_android_os_statsd.shared_libs = libstatspull.so", self.config)
+        self.assertIn("namespace.default.link.system.shared_libs += libz.so", self.config)
+        self.assertIn("namespace.com_android_art.link.system.shared_libs += libz.so", self.config)
 
     def test_ci_adds_only_temporary_library_paths(self) -> None:
         self.assertIn("config/android17-art-ld.config.txt", self.runner)
