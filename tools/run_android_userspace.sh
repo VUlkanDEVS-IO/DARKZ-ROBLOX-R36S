@@ -1,3 +1,4 @@
+
 #!/usr/bin/env bash
 set -Eeuo pipefail
 WORKSPACE="$(cd "$(dirname "$0")/.." && pwd)"
@@ -8,13 +9,12 @@ SYSTEM_SPARSE="$ROOT/system.img"
 SYSTEM_RAW="$ROOT/system.raw.img"
 SYSTEM_MOUNT="$ROOT/system"
 APEX_IMAGES="$ROOT/apex-images"
-APEX_MOUNT="$ROOT/apex"
 DATA_DIR="$ROOT/data"
 BIONIC_BIN="$OUT/native/darkz-bionic-smoke"
 DEX_FILE="$OUT/dex/classes.dex"
 GSI_SHA256="d7a143cd766466469078c68bad82ab4e97d0276b4c6da5059875692108ce98db"
 
-mkdir -p "$OUT" "$ROOT" "$SYSTEM_MOUNT" "$APEX_IMAGES" "$APEX_MOUNT" "$DATA_DIR"
+mkdir -p "$OUT" "$ROOT" "$SYSTEM_MOUNT" "$APEX_IMAGES" "$DATA_DIR"
 : > "$OUT/bionic-linker.log"
 : > "$OUT/art-runtime.log"
 REPORT="$OUT/runtime-report.md"
@@ -23,18 +23,14 @@ art_status="NOT_RUN"
 
 cleanup() {
   set +e
-  for module in com.android.conscrypt com.android.tzdata com.android.i18n com.android.art com.android.runtime; do
-    sudo umount -lf "/apex/$module" >/dev/null 2>&1
-  done
   for target in /bionic/lib64/libdl.so /bionic/lib64/libm.so /bionic/lib64/libc.so /bionic/bin/linker64; do
     sudo umount -lf "$target" >/dev/null 2>&1
   done
+  for module in com.android.conscrypt com.android.tzdata com.android.i18n com.android.art com.android.runtime; do
+    sudo umount -lf "/apex/$module" >/dev/null 2>&1
+  done
   sudo umount -lf /data >/dev/null 2>&1
   sudo umount -lf /system >/dev/null 2>&1
-  sudo umount -lf /apex >/dev/null 2>&1
-  for module in com.android.conscrypt com.android.tzdata com.android.i18n com.android.art com.android.runtime; do
-    sudo umount -lf "$APEX_MOUNT/$module" >/dev/null 2>&1
-  done
   if mountpoint -q "$SYSTEM_MOUNT"; then sudo umount -lf "$SYSTEM_MOUNT" >/dev/null 2>&1; fi
 }
 trap cleanup EXIT
@@ -83,12 +79,16 @@ python3 "$WORKSPACE/tools/extract_android_apex.py" \
   --modules com.android.runtime com.android.art com.android.i18n com.android.tzdata com.android.conscrypt \
   | tee -a "$OUT/bionic-linker.log"
 
+for target in /system /apex /data; do
+  if mountpoint -q "$target"; then fail "Refusing to replace existing mount at $target"; fi
+done
+sudo mkdir -p /system /apex /data
 for module in com.android.runtime com.android.art com.android.i18n com.android.tzdata com.android.conscrypt; do
   module_dir="$APEX_IMAGES/$module"
   image="$module_dir/apex_payload.raw.img"
   flat_marker="$module_dir/flattened-source.txt"
-  target="$APEX_MOUNT/$module"
-  mkdir -p "$target"
+  target="/apex/$module"
+  sudo mkdir -p "$target"
   if [ -s "$image" ]; then
     sudo mount -t ext4 -o loop,ro,noload "$image" "$target" \
       || fail "Could not mount APEX payload for $module"
@@ -102,6 +102,7 @@ for module in com.android.runtime com.android.art com.android.i18n com.android.t
   fi
 done
 
+[ -x /apex/com.android.runtime/bin/linker64 ] || fail "Runtime APEX does not contain bin/linker64"
 echo "[3b/5] Creating Android init Bionic bind mounts"
 sudo mkdir -p /bionic/bin /bionic/lib64
 sudo touch /bionic/bin/linker64
@@ -114,19 +115,9 @@ for libname in libc.so libm.so libdl.so; do
   sudo mount --bind "$source" "/bionic/lib64/$libname" \
     || fail "Cannot bind runtime Bionic library: $libname"
 done
-[ -x "$APEX_MOUNT/com.android.runtime/bin/linker64" ] || fail "Runtime APEX does not contain bin/linker64"
 echo "[4/5] Binding Android absolute paths for native Linux ARM64 execution"
-for target in /system /apex /data; do
-  if mountpoint -q "$target"; then fail "Refusing to replace existing mount at $target"; fi
-done
-sudo mkdir -p /system /apex /data
 sudo mount --bind "$SYSTEM_MOUNT" /system
 sudo mount --bind "$DATA_DIR" /data
-for module in com.android.runtime com.android.art com.android.i18n com.android.tzdata com.android.conscrypt; do
-  sudo mkdir -p "/apex/$module"
-  sudo mount --bind "$APEX_MOUNT/$module" "/apex/$module" \
-    || fail "Could not bind APEX module into /apex: $module"
-done
 mkdir -p "$DATA_DIR/dalvik-cache" "$DATA_DIR/local/tmp" "$DATA_DIR/misc/apexdata/com.android.art"
 chmod -R u+rwX "$DATA_DIR"
 
