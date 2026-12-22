@@ -29,6 +29,7 @@ cleanup() {
   for module in com.android.os.statsd com.android.conscrypt com.android.tzdata com.android.i18n com.android.art com.android.runtime; do
     sudo umount -lf "/apex/$module" >/dev/null 2>&1
   done
+  sudo umount -lf /linkerconfig >/dev/null 2>&1
   sudo umount -lf /data >/dev/null 2>&1
   sudo umount -lf /system_ext >/dev/null 2>&1
   sudo umount -lf /system >/dev/null 2>&1
@@ -80,7 +81,7 @@ python3 "$WORKSPACE/tools/extract_android_apex.py" \
   --modules com.android.runtime com.android.art com.android.i18n com.android.tzdata com.android.conscrypt com.android.os.statsd \
   | tee -a "$OUT/bionic-linker.log"
 
-for target in /system /apex /data; do
+for target in /system /apex /data /linkerconfig; do
   if mountpoint -q "$target"; then fail "Refusing to replace existing mount at $target"; fi
 done
 sudo mkdir -p /system /apex /data
@@ -126,6 +127,43 @@ fi
 sudo mount --bind "$DATA_DIR" /data
 mkdir -p "$DATA_DIR/dalvik-cache" "$DATA_DIR/local/tmp" "$DATA_DIR/misc/apexdata/com.android.art"
 chmod -R u+rwX "$DATA_DIR"
+
+echo "[4b/5] Generating isolated ART linker namespaces"
+mkdir -p "$ROOT/linkerconfig"
+cat > "$ROOT/linkerconfig/ld.config.txt" <<'EOF'
+# DARKZ minimal linker configuration for native ART feasibility smoke test.
+# This is not a production Android linker configuration.
+dir.default = /
+dir.art = /apex/com.android.art/bin/
+
+[default]
+additional.namespaces = system
+namespace.default.isolated = false
+namespace.default.search.paths = /data/darkz-loader/lib64:/bionic/lib64:/system/lib64:/system_ext/lib64:/apex/com.android.runtime/lib64/bionic:/apex/com.android.runtime/lib64:/apex/com.android.art/lib64:/apex/com.android.i18n/lib64:/apex/com.android.conscrypt/lib64:/apex/com.android.os.statsd/lib64
+namespace.default.permitted.paths = /data:/bionic:/system:/system_ext:/apex
+namespace.default.links = system
+namespace.default.link.system.allow_all_shared_libs = true
+namespace.system.isolated = false
+namespace.system.visible = true
+namespace.system.search.paths = /system/lib64:/system_ext/lib64:/data/darkz-loader/lib64:/bionic/lib64:/apex/com.android.runtime/lib64/bionic:/apex/com.android.runtime/lib64:/apex/com.android.art/lib64:/apex/com.android.i18n/lib64:/apex/com.android.conscrypt/lib64:/apex/com.android.os.statsd/lib64
+namespace.system.permitted.paths = /system:/system_ext:/data:/bionic:/apex
+
+[art]
+additional.namespaces = system
+namespace.default.isolated = false
+namespace.default.search.paths = /data/darkz-loader/lib64:/bionic/lib64:/system/lib64:/system_ext/lib64:/apex/com.android.runtime/lib64/bionic:/apex/com.android.runtime/lib64:/apex/com.android.art/lib64:/apex/com.android.i18n/lib64:/apex/com.android.conscrypt/lib64:/apex/com.android.os.statsd/lib64
+namespace.default.permitted.paths = /data:/bionic:/system:/system_ext:/apex
+namespace.default.links = system
+namespace.default.link.system.allow_all_shared_libs = true
+namespace.system.isolated = false
+namespace.system.visible = true
+namespace.system.search.paths = /system/lib64:/system_ext/lib64:/data/darkz-loader/lib64:/bionic/lib64:/apex/com.android.runtime/lib64/bionic:/apex/com.android.runtime/lib64:/apex/com.android.art/lib64:/apex/com.android.i18n/lib64:/apex/com.android.conscrypt/lib64:/apex/com.android.os.statsd/lib64
+namespace.system.permitted.paths = /system:/system_ext:/data:/bionic:/apex
+EOF
+sudo mkdir -p /linkerconfig
+sudo mount --bind "$ROOT/linkerconfig" /linkerconfig
+echo "Generated isolated linker config:" | tee -a "$OUT/bionic-linker.log"
+sed -n '1,8p' /linkerconfig/ld.config.txt | tee -a "$OUT/bionic-linker.log"
 
 echo "Android system-as-root mapping: $SYSTEM_MOUNT/system -> /system" | tee -a "$OUT/bionic-linker.log"
 echo "[3c/5] Building a writable merged Bionic library view under /data"
