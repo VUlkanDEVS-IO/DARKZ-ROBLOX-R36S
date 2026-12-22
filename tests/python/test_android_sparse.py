@@ -9,8 +9,11 @@ from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[2] / "tools"
 sys.path.insert(0, str(TOOLS))
-from android_sparse import convert, MAGIC, SPARSE_HEADER, CHUNK_HEADER, CHUNK_RAW, CHUNK_FILL, CHUNK_DONT_CARE, CHUNK_CRC32
-from extract_android_apex import extract_payload
+from android_sparse import (
+    convert, MAGIC, SPARSE_HEADER, CHUNK_HEADER,
+    CHUNK_RAW, CHUNK_FILL, CHUNK_DONT_CARE, CHUNK_CRC32,
+)
+from extract_android_apex import extract_payload, find_archive, find_flattened
 
 BLOCK = 4096
 
@@ -27,8 +30,9 @@ class AndroidSparseTests(unittest.TestCase):
             chunk(CHUNK_DONT_CARE, 1),
             chunk(CHUNK_CRC32, 0, struct.pack("<I", 0)),
         ])
-        header = SPARSE_HEADER.pack(MAGIC, 1, 0, SPARSE_HEADER.size,
-                                    CHUNK_HEADER.size, BLOCK, 3, 4, 0)
+        header = SPARSE_HEADER.pack(
+            MAGIC, 1, 0, SPARSE_HEADER.size, CHUNK_HEADER.size, BLOCK, 3, 4, 0
+        )
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp) / "input.sparse"
             destination = Path(tmp) / "output.raw"
@@ -71,6 +75,23 @@ class ApexExtractionTests(unittest.TestCase):
                 z.writestr("original_apex", inner.getvalue())
             extract_payload(source, output)
             self.assertEqual(output.read_bytes(), b"fake-art-payload")
+
+class ApexDiscoveryTests(unittest.TestCase):
+    def test_archive_discovery_is_recursive(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            nested = root / "system" / "apex" / "com.android.runtime.capex"
+            nested.parent.mkdir(parents=True)
+            nested.write_bytes(b"placeholder")
+            self.assertEqual(find_archive(root, "com.android.runtime"), nested)
+
+    def test_flattened_apex_tree_is_discovered_recursively(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            flattened = root / "system" / "apex" / "com.android.runtime"
+            (flattened / "bin").mkdir(parents=True)
+            (flattened / "bin" / "linker64").write_bytes(b"placeholder")
+            self.assertEqual(find_flattened(root, "com.android.runtime"), flattened)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

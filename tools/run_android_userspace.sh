@@ -23,7 +23,12 @@ art_status="NOT_RUN"
 
 cleanup() {
   set +e
-  for target in /data /apex /system; do sudo umount -lf "$target" >/dev/null 2>&1; done
+  for module in com.android.conscrypt com.android.tzdata com.android.i18n com.android.art com.android.runtime; do
+    sudo umount -lf "/apex/$module" >/dev/null 2>&1
+  done
+  sudo umount -lf /data >/dev/null 2>&1
+  sudo umount -lf /system >/dev/null 2>&1
+  sudo umount -lf /apex >/dev/null 2>&1
   for module in com.android.conscrypt com.android.tzdata com.android.i18n com.android.art com.android.runtime; do
     sudo umount -lf "$APEX_MOUNT/$module" >/dev/null 2>&1
   done
@@ -66,23 +71,32 @@ file "$SYSTEM_RAW" | tee -a "$OUT/bionic-linker.log"
 echo "[2/5] Mounting the system partition"
 sudo mount -t ext4 -o loop,ro,noload "$SYSTEM_RAW" "$SYSTEM_MOUNT" \
   || fail "Could not mount GSI system.img as ext4"
-[ -d "$SYSTEM_MOUNT/apex" ] || fail "Mounted system image has no /apex directory"
 echo "System image mounted; linker validation follows after runtime APEX extraction."
 
 echo "[3/5] Extracting and mounting Bionic/ART APEX modules"
 python3 "$WORKSPACE/tools/extract_android_apex.py" \
-  --system-apex-dir "$SYSTEM_MOUNT/apex" \
+  --system-apex-dir "$SYSTEM_MOUNT" \
   --output-dir "$APEX_IMAGES" \
   --modules com.android.runtime com.android.art com.android.i18n com.android.tzdata com.android.conscrypt \
   | tee -a "$OUT/bionic-linker.log"
 
 for module in com.android.runtime com.android.art com.android.i18n com.android.tzdata com.android.conscrypt; do
-  image="$APEX_IMAGES/$module/apex_payload.raw.img"
+  module_dir="$APEX_IMAGES/$module"
+  image="$module_dir/apex_payload.raw.img"
+  flat_marker="$module_dir/flattened-source.txt"
   target="$APEX_MOUNT/$module"
-  [ -s "$image" ] || fail "Missing raw APEX image for $module"
   mkdir -p "$target"
-  sudo mount -t ext4 -o loop,ro,noload "$image" "$target" \
-    || fail "Could not mount APEX payload for $module"
+  if [ -s "$image" ]; then
+    sudo mount -t ext4 -o loop,ro,noload "$image" "$target" \
+      || fail "Could not mount APEX payload for $module"
+  elif [ -s "$flat_marker" ]; then
+    source_dir="$(cat "$flat_marker")"
+    [ -d "$source_dir" ] || fail "Flattened APEX source missing for $module: $source_dir"
+    sudo mount --bind "$source_dir" "$target" \
+      || fail "Could not bind flattened APEX tree for $module"
+  else
+    fail "No archive payload or flattened APEX tree staged for $module"
+  fi
 done
 
 [ -x "$APEX_MOUNT/com.android.runtime/bin/linker64" ] || fail "Runtime APEX does not contain bin/linker64"
@@ -92,8 +106,12 @@ for target in /system /apex /data; do
 done
 sudo mkdir -p /system /apex /data
 sudo mount --bind "$SYSTEM_MOUNT" /system
-sudo mount --bind "$APEX_MOUNT" /apex
 sudo mount --bind "$DATA_DIR" /data
+for module in com.android.runtime com.android.art com.android.i18n com.android.tzdata com.android.conscrypt; do
+  sudo mkdir -p "/apex/$module"
+  sudo mount --bind "$APEX_MOUNT/$module" "/apex/$module" \
+    || fail "Could not bind APEX module into /apex: $module"
+done
 mkdir -p "$DATA_DIR/dalvik-cache" "$DATA_DIR/local/tmp" "$DATA_DIR/misc/apexdata/com.android.art"
 chmod -R u+rwX "$DATA_DIR"
 

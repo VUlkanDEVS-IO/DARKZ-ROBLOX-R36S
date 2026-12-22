@@ -25,3 +25,7 @@ ArtSmoke.java is compiled to DEX with D8, then passed to the GSI's dalvikvm. A s
 - GitHub's ARM64 runner uses a much newer Linux kernel than the R36S. Native success there does not establish compatibility with the R36S kernel 4.4.189.
 - No authentication, attestation, anti-cheat, or device-integrity bypasses are included.
 - A complete Android framework and graphics/audio bridge remain separate milestones.
+
+## GSI APEX layout handling
+
+The extractor searches recursively through the mounted system.img root. This matters because AOSP GSI layouts can place system_ext content under system/system_ext, and can carry APEX modules either as compressed .apex/.capex archives or as already-flattened directory trees. The workflow handles both forms: compressed payload images are extracted and mounted read-only; flattened APEX directories are bind-mounted read-only into the isolated /apex/<module> namespace. The linker/runtime and ART modules are mounted one by one so nested mounts remain visible at their Android absolute paths.
