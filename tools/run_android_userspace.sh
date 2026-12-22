@@ -241,6 +241,9 @@ else
     echo "ART data directories:"
     find /data -maxdepth 4 -type d -print | sort | head -80
     find /system/framework -maxdepth 3 -type f \( -name core.art -o -name boot.art \) -print || true
+    echo "Android init environment definitions:"
+    find /system -type f \( -name "init.environ.rc" -o -name "init.rc" -o -name "init.*.rc" \) -print 2>/dev/null | sort | head -120
+    grep -R -n -E "BOOTCLASSPATH|DEX2OATBOOTCLASSPATH|ANDROID_(ROOT|DATA|ART_ROOT|I18N_ROOT|TZDATA_ROOT|RUNTIME_ROOT)" /system/etc/init /system/etc 2>/dev/null | head -180 || true
     echo "Boot class path JAR availability:"
     oldifs="$IFS"; IFS=:; for jar in $BOOTCLASSPATH; do [ -s "$jar" ] && echo "OK $jar" || echo "MISSING $jar"; done; IFS="$oldifs"
     if {
@@ -252,7 +255,7 @@ else
       readelf -d "$ART_LIB" | grep NEEDED || true
       echo "dalvikvm DT_NEEDED:"
       readelf -d "$DALVIKVM" | grep NEEDED || true
-      env ANDROID_ROOT=/system ANDROID_DATA=/data ANDROID_ART_ROOT=/apex/com.android.art ANDROID_RUNTIME_ROOT=/apex/com.android.runtime ANDROID_I18N_ROOT=/apex/com.android.i18n ANDROID_TZDATA_ROOT=/apex/com.android.tzdata BOOTCLASSPATH="$BOOTCLASSPATH" LD_USE_LOAD_BIAS=1 PATH="/system/bin:$PATH" ANDROID_LOG_TAGS="*:e" LD_LIBRARY_PATH=/apex/com.android.art/lib64 /bionic/bin/linker64 "$DALVIKVM" "-XXlib:$ART_LIB" -Xnorelocate "-Ximage:$ART_BOOT_IMAGE" "-Xbootclasspath:$BOOTCLASSPATH" -verbose:startup -cp "$DEX_FILE" org.darkz.feasibility.ArtSmoke
+      env ANDROID_ROOT=/system ANDROID_DATA=/data ANDROID_ART_ROOT=/apex/com.android.art ANDROID_RUNTIME_ROOT=/apex/com.android.runtime ANDROID_I18N_ROOT=/apex/com.android.i18n ANDROID_TZDATA_ROOT=/apex/com.android.tzdata BOOTCLASSPATH="$BOOTCLASSPATH" LD_USE_LOAD_BIAS=1 PATH="/system/bin:$PATH" ANDROID_LOG_TAGS="*:v" LD_LIBRARY_PATH=/apex/com.android.art/lib64 /bionic/bin/linker64 "$DALVIKVM" "-XXlib:$ART_LIB" -Xnorelocate "-Ximage:$ART_BOOT_IMAGE" "-Xbootclasspath:$BOOTCLASSPATH" -verbose:startup -cp "$DEX_FILE" org.darkz.feasibility.ArtSmoke
     } >"$OUT/art-runtime.log" 2>&1; then
       art_status="PASS"
     else

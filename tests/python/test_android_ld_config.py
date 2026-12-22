@@ -65,6 +65,10 @@ class Android17LinkerConfigTests(unittest.TestCase):
         self.assertIn("namespace.system.search.paths += /data/darkz-loader/lib64", self.config)
         self.assertIn("namespace.system.search.paths += /apex/com.android.tethering/${LIB}", self.config)
 
+    def test_art_startup_diagnostics_include_platform_bootclasspath(self) -> None:
+        self.assertIn('Android init environment definitions:', self.runner)
+        self.assertIn('BOOTCLASSPATH|DEX2OATBOOTCLASSPATH', self.runner)
+        self.assertIn('ANDROID_LOG_TAGS="*:v"', self.runner)
     def test_art_startup_diagnostics_include_boot_image_inventory(self) -> None:
         self.assertIn('find /system/framework/arm64 -maxdepth 1 -type f', self.runner)
         self.assertIn('-verbose:startup', self.runner)
