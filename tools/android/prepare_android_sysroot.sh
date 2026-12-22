@@ -150,10 +150,15 @@ echo "[4/4] Validating runtime layout"
 # materialize the /system/bin/linker64 compatibility symlink. QEMU resolves
 # the ELF PT_INTERP from the rootfs, so recreate this Android mount-time link.
 mkdir -p "$SYSROOT/system/bin"
+if [[ -L "$SYSROOT/system/bin/linker64" ]] && ! [[ -e "$SYSROOT/system/bin/linker64" ]]; then
+  echo "Replacing dangling system/bin/linker64 symlink: $(readlink "$SYSROOT/system/bin/linker64")"
+  rm "$SYSROOT/system/bin/linker64"
+fi
 if [[ ! -e "$SYSROOT/system/bin/linker64" ]]; then
   ln -s /apex/com.android.runtime/bin/linker64 "$SYSROOT/system/bin/linker64"
 fi
 LINKER="$SYSROOT/system/bin/linker64"
+[[ -e "$LINKER" ]] || { echo "Resolved linker64 path is still missing: $LINKER -> $(readlink "$LINKER")" >&2; exit 4; }
 if [[ ! -e "$LINKER" ]]; then
   LINKER="$SYSROOT/apex/com.android.runtime/bin/linker64"
 fi
