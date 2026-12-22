@@ -174,15 +174,25 @@ if [ -z "$DALVIKVM" ]; then
   art_status="NOT_AVAILABLE"
 else
   ART_LIB=/apex/com.android.art/lib64/libart.so
-  ART_BOOT_IMAGE=/apex/com.android.art/javalib/boot.art
+  ART_BOOT_IMAGE=""
+  for candidate in /system/framework/arm64/core.art /system/framework/arm64/boot.art; do
+    if [ -s "$candidate" ]; then ART_BOOT_IMAGE="$candidate"; break; fi
+  done
+  if [ -z "$ART_BOOT_IMAGE" ]; then
+    ART_BOOT_IMAGE="$(find /system/framework -maxdepth 3 -type f \( -path "*/arm64/core.art" -o -path "*/arm64/boot.art" \) -print -quit)"
+  fi
   if [ ! -s "$ART_LIB" ]; then
     echo "ART JNI provider missing: $ART_LIB" > "$OUT/art-runtime.log"
     art_status="NOT_AVAILABLE"
-  elif [ ! -s "$ART_BOOT_IMAGE" ]; then
+  elif [ -z "$ART_BOOT_IMAGE" ] || [ ! -s "$ART_BOOT_IMAGE" ]; then
     echo "ART boot image missing: $ART_BOOT_IMAGE" > "$OUT/art-runtime.log"
     art_status="NOT_AVAILABLE"
   else
     BOOTCLASSPATH="/apex/com.android.art/javalib/core-oj.jar:/apex/com.android.art/javalib/core-libart.jar:/apex/com.android.art/javalib/okhttp.jar:/apex/com.android.art/javalib/bouncycastle.jar:/apex/com.android.art/javalib/apache-xml.jar:/apex/com.android.i18n/javalib/core-icu4j.jar:/apex/com.android.conscrypt/javalib/conscrypt.jar"
+    echo "Detected boot images:"
+    find /system/framework -maxdepth 3 -type f \( -name core.art -o -name boot.art \) -print || true
+    echo "Boot class path JAR availability:"
+    oldifs="$IFS"; IFS=:; for jar in $BOOTCLASSPATH; do [ -s "$jar" ] && echo "OK $jar" || echo "MISSING $jar"; done; IFS="$oldifs"
     {
       echo "dalvikvm=$DALVIKVM"
       echo "ART JNI provider=$ART_LIB"
