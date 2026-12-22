@@ -1,5 +1,10 @@
--- DARKZ Runtime: offline Luau compatibility foundation.
--- Deliberately not the proprietary Roblox engine.
+-- DARKZ Runtime: offline Luau compatibility layer.
+-- This models selected APIs; it is not the proprietary Roblox engine.
+local function safeWarn(message)
+    if type(warn) == "function" then warn("[DARKZ] " .. tostring(message)) else print("[DARKZ] " .. tostring(message)) end
+end
+
+-- Signals -------------------------------------------------------------------
 local Signal = {}
 Signal.__index = Signal
 function Signal.new()
@@ -27,12 +32,11 @@ function Signal:Once(callback)
     return connection
 end
 function Signal:Fire(...)
-    local snapshot = {}
-    for i, connection in ipairs(self._connections) do snapshot[i] = connection end
+    local snapshot = table.clone(self._connections)
     for _, connection in ipairs(snapshot) do
         if connection.Connected then
             local ok, err = pcall(connection._callback, ...)
-            if not ok then warn("[DARKZ] signal callback failed: " .. tostring(err)) end
+            if not ok then safeWarn("signal callback failed: " .. tostring(err)) end
         end
     end
 end
@@ -47,252 +51,603 @@ function Signal:Wait()
     return coroutine.yield()
 end
 
-local classParents = {
-    DataModel = "Instance", Workspace = "Model", Model = "PVInstance",
-    Part = "BasePart", MeshPart = "BasePart", BasePart = "PVInstance",
-    PVInstance = "Instance", Folder = "Instance", Camera = "Instance",
-    Player = "Instance", Players = "Instance", ReplicatedStorage = "Instance",
-    RemoteEvent = "Instance", BindableEvent = "Instance", Humanoid = "Instance",
-}
-local function isA(className, expected)
-    if expected == "Instance" then return true end
-    local current = className
-    while current do
-        if current == expected then return true end
-        current = classParents[current]
+-- Value types ---------------------------------------------------------------
+local function isType(value, typeName)
+    return type(value) == "table" and rawget(value, "_darkzType") == typeName
+end
+
+local Vector2 = {}
+local Vector2Mt = {}
+function Vector2.new(x, y)
+    return setmetatable({_darkzType="Vector2", X=x or 0, Y=y or 0}, Vector2Mt)
+end
+function Vector2Mt.__index(v, key)
+    if key == "Magnitude" then return math.sqrt(v.X*v.X + v.Y*v.Y) end
+    if key == "Unit" then local m = math.sqrt(v.X*v.X+v.Y*v.Y); return m == 0 and Vector2.new() or Vector2.new(v.X/m,v.Y/m) end
+    return Vector2[key]
+end
+function Vector2.Dot(a,b) return a.X*b.X+a.Y*b.Y end
+function Vector2:Lerp(b,t) return Vector2.new(self.X+(b.X-self.X)*t,self.Y+(b.Y-self.Y)*t) end
+function Vector2:FuzzyEq(b,epsilon) epsilon=epsilon or 1e-5; return math.abs(self.X-b.X)<=epsilon and math.abs(self.Y-b.Y)<=epsilon end
+Vector2Mt.__add=function(a,b) return Vector2.new(a.X+b.X,a.Y+b.Y) end
+Vector2Mt.__sub=function(a,b) return Vector2.new(a.X-b.X,a.Y-b.Y) end
+Vector2Mt.__unm=function(a) return Vector2.new(-a.X,-a.Y) end
+Vector2Mt.__mul=function(a,b) if type(a)=="number" then a,b=b,a end; if type(b)=="number" then return Vector2.new(a.X*b,a.Y*b) end; return Vector2.new(a.X*b.X,a.Y*b.Y) end
+Vector2Mt.__div=function(a,b) if type(b)=="number" then return Vector2.new(a.X/b,a.Y/b) end; return Vector2.new(a.X/b.X,a.Y/b.Y) end
+Vector2Mt.__eq=function(a,b) return a.X==b.X and a.Y==b.Y end
+Vector2Mt.__tostring=function(a) return string.format("%.6g, %.6g",a.X,a.Y) end
+Vector2.zero=Vector2.new(0,0); Vector2.one=Vector2.new(1,1)
+
+local Vector3 = {}
+local Vector3Mt = {}
+function Vector3.new(x,y,z) return setmetatable({_darkzType="Vector3",X=x or 0,Y=y or 0,Z=z or 0},Vector3Mt) end
+function Vector3Mt.__index(v,key)
+    if key=="Magnitude" then return math.sqrt(v.X*v.X+v.Y*v.Y+v.Z*v.Z) end
+    if key=="Unit" then local m=math.sqrt(v.X*v.X+v.Y*v.Y+v.Z*v.Z); return m==0 and Vector3.new() or Vector3.new(v.X/m,v.Y/m,v.Z/m) end
+    return Vector3[key]
+end
+function Vector3.Dot(a,b) return a.X*b.X+a.Y*b.Y+a.Z*b.Z end
+function Vector3.Cross(a,b) return Vector3.new(a.Y*b.Z-a.Z*b.Y,a.Z*b.X-a.X*b.Z,a.X*b.Y-a.Y*b.X) end
+function Vector3:Lerp(b,t) return Vector3.new(self.X+(b.X-self.X)*t,self.Y+(b.Y-self.Y)*t,self.Z+(b.Z-self.Z)*t) end
+function Vector3:FuzzyEq(b,e) e=e or 1e-5; return math.abs(self.X-b.X)<=e and math.abs(self.Y-b.Y)<=e and math.abs(self.Z-b.Z)<=e end
+function Vector3.Min(a,b) return Vector3.new(math.min(a.X,b.X),math.min(a.Y,b.Y),math.min(a.Z,b.Z)) end
+function Vector3.Max(a,b) return Vector3.new(math.max(a.X,b.X),math.max(a.Y,b.Y),math.max(a.Z,b.Z)) end
+Vector3Mt.__add=function(a,b) return Vector3.new(a.X+b.X,a.Y+b.Y,a.Z+b.Z) end
+Vector3Mt.__sub=function(a,b) return Vector3.new(a.X-b.X,a.Y-b.Y,a.Z-b.Z) end
+Vector3Mt.__unm=function(a) return Vector3.new(-a.X,-a.Y,-a.Z) end
+Vector3Mt.__mul=function(a,b) if type(a)=="number" then a,b=b,a end; if type(b)=="number" then return Vector3.new(a.X*b,a.Y*b,a.Z*b) end; return Vector3.new(a.X*b.X,a.Y*b.Y,a.Z*b.Z) end
+Vector3Mt.__div=function(a,b) if type(b)=="number" then return Vector3.new(a.X/b,a.Y/b,a.Z/b) end; return Vector3.new(a.X/b.X,a.Y/b.Y,a.Z/b.Z) end
+Vector3Mt.__eq=function(a,b) return a.X==b.X and a.Y==b.Y and a.Z==b.Z end
+Vector3Mt.__tostring=function(a) return string.format("%.6g, %.6g, %.6g",a.X,a.Y,a.Z) end
+Vector3.zero=Vector3.new(0,0,0); Vector3.one=Vector3.new(1,1,1)
+Vector3.xAxis=Vector3.new(1,0,0); Vector3.yAxis=Vector3.new(0,1,0); Vector3.zAxis=Vector3.new(0,0,1)
+
+local Color3 = {}
+local Color3Mt = {}
+function Color3.new(r,g,b) return setmetatable({_darkzType="Color3",R=r or 0,G=g or 0,B=b or 0},Color3Mt) end
+function Color3.fromRGB(r,g,b) return Color3.new((r or 0)/255,(g or 0)/255,(b or 0)/255) end
+function Color3.fromHSV(h,s,v)
+    h=(h%1)*6; local i=math.floor(h); local f=h-i
+    local p=v*(1-s); local q=v*(1-f*s); local t=v*(1-(1-f)*s)
+    local values={{v,t,p},{q,v,p},{p,v,t},{p,q,v},{t,p,v},{v,p,q}}
+    local c=values[(i%6)+1]; return Color3.new(c[1],c[2],c[3])
+end
+function Color3:Lerp(b,t) return Color3.new(self.R+(b.R-self.R)*t,self.G+(b.G-self.G)*t,self.B+(b.B-self.B)*t) end
+function Color3:ToHSV()
+    local maxv=math.max(self.R,self.G,self.B); local minv=math.min(self.R,self.G,self.B); local d=maxv-minv
+    local h=0
+    if d~=0 then
+        if maxv==self.R then h=((self.G-self.B)/d)%6 elseif maxv==self.G then h=(self.B-self.R)/d+2 else h=(self.R-self.G)/d+4 end
+        h=h/6
     end
+    return h, maxv==0 and 0 or d/maxv, maxv
+end
+Color3Mt.__index=Color3
+Color3Mt.__eq=function(a,b) return a.R==b.R and a.G==b.G and a.B==b.B end
+Color3Mt.__tostring=function(a) return string.format("(%g, %g, %g)",a.R,a.G,a.B) end
+
+local UDim = {}
+function UDim.new(scale,offset) return {_darkzType="UDim",Scale=scale or 0,Offset=offset or 0} end
+local UDim2 = {}
+function UDim2.new(xs,xo,ys,yo) return {_darkzType="UDim2",X=UDim.new(xs,xo),Y=UDim.new(ys,yo)} end
+function UDim2.fromScale(x,y) return UDim2.new(x,0,y,0) end
+function UDim2.fromOffset(x,y) return UDim2.new(0,x,0,y) end
+
+-- Enum ----------------------------------------------------------------------
+local Enum = {}
+local function makeEnum(name, names)
+    local enumType={Name=name,_items={}}
+    local lookup={}
+    local items={}
+    for index,itemName in ipairs(names) do
+        local item=setmetatable({_darkzType="EnumItem",Name=itemName,Value=index-1,EnumType=enumType,_enumType=name},
+            {__tostring=function(v) return "Enum."..name.."."..v.Name end})
+        lookup[itemName]=item; table.insert(items,item)
+    end
+    local methods={}
+    function methods:GetEnumItems() return table.clone(items) end
+    function methods:GetName() return name end
+    setmetatable(enumType,{__index=function(_,key) return lookup[key] or methods[key] end,__newindex=function() error("Enum types are read-only",2) end})
+    return enumType
+end
+Enum.Material=makeEnum("Material",{"Plastic","SmoothPlastic","Neon","Wood","WoodPlanks","Metal","Grass","Concrete","Fabric","Glass","Brick","Sand","Ice"})
+Enum.PartType=makeEnum("PartType",{"Ball","Block","Cylinder"})
+Enum.KeyCode=makeEnum("KeyCode",{"Unknown","W","A","S","D","Space","Escape","Return","LeftShift","RightShift","Up","Down","Left","Right","ButtonA","ButtonB"})
+Enum.Font=makeEnum("Font",{"Legacy","Arial","ArialBold","SourceSans","SourceSansBold","Gotham","GothamBold"})
+Enum.CameraType=makeEnum("CameraType",{"Fixed","Attach","Watch","Track","Follow","Custom","Scriptable"})
+Enum.RunContext=makeEnum("RunContext",{"Legacy","Server","Client","Plugin"})
+Enum.HumanoidStateType=makeEnum("HumanoidStateType",{"FallingDown","Running","RunningNoPhysics","Jumping","Freefall","Landed","Dead","Physics","Seated"})
+Enum.EasingStyle=makeEnum("EasingStyle",{"Linear","Sine","Back","Quad","Quart","Quint","Bounce","Elastic","Exponential","Circular","Cubic"})
+Enum.UserInputType=makeEnum("UserInputType",{"None","MouseButton1","MouseButton2","MouseButton3","MouseWheel","MouseMovement","Keyboard","Touch","Gamepad1"})
+Enum.NormalId=makeEnum("NormalId",{"Right","Top","Back","Left","Bottom","Front"})
+Enum.Axis=makeEnum("Axis",{"X","Y","Z"})
+
+-- CFrame --------------------------------------------------------------------
+local CFrame = {}
+local CFrameMt = {}
+local function matrixIdentity() return {1,0,0,0,1,0,0,0,1} end
+local function newCFrame(position, rotation)
+    return setmetatable({_darkzType="CFrame",_p=position or Vector3.new(),_r=rotation or matrixIdentity()},CFrameMt)
+end
+local function rotateVector(r,v)
+    return Vector3.new(r[1]*v.X+r[2]*v.Y+r[3]*v.Z,r[4]*v.X+r[5]*v.Y+r[6]*v.Z,r[7]*v.X+r[8]*v.Y+r[9]*v.Z)
+end
+local function multiplyRotation(a,b)
+    local r={}
+    for row=0,2 do for col=0,2 do
+        local value=0
+        for k=0,2 do value += a[row*3+k+1]*b[k*3+col+1] end
+        r[row*3+col+1]=value
+    end end
+    return r
+end
+function CFrame.new(...)
+    local args=table.pack(...)
+    if args.n==1 and isType(args[1],"Vector3") then return newCFrame(args[1]) end
+    if args.n==0 then return newCFrame() end
+    if args.n>=12 then
+        local p=Vector3.new(args[1],args[2],args[3]); local r={}
+        for i=1,9 do r[i]=args[i+3] end
+        return newCFrame(p,r)
+    end
+    return newCFrame(Vector3.new(args[1] or 0,args[2] or 0,args[3] or 0))
+end
+function CFrame.fromMatrix(position,right,up,back)
+    right=right or Vector3.xAxis; up=up or Vector3.yAxis; back=back or right:Cross(up)
+    return newCFrame(position,{right.X,up.X,back.X,right.Y,up.Y,back.Y,right.Z,up.Z,back.Z})
+end
+function CFrame.Angles(rx,ry,rz)
+    local sx,cx=math.sin(rx),math.cos(rx); local sy,cy=math.sin(ry),math.cos(ry); local sz,cz=math.sin(rz),math.cos(rz)
+    return newCFrame(Vector3.new(),{cz*cy,cz*sy*sx-sz*cx,cz*sy*cx+sz*sx,
+        sz*cy,sz*sy*sx+cz*cx,sz*sy*cx-cz*sx,-sy,cy*sx,cy*cx})
+end
+CFrame.fromEulerAnglesXYZ=CFrame.Angles
+function CFrame.fromEulerAnglesYXZ(rx,ry,rz)
+    return CFrame.Angles(0,ry,0)*CFrame.Angles(rx,0,0)*CFrame.Angles(0,0,rz)
+end
+CFrame.fromOrientation=CFrame.fromEulerAnglesYXZ
+function CFrame.lookAt(position,target,up)
+    up=up or Vector3.yAxis
+    local back=(position-target).Unit
+    if back.Magnitude==0 then back=Vector3.zAxis end
+    local right=up:Cross(back).Unit
+    if right.Magnitude==0 then right=Vector3.xAxis end
+    local realUp=back:Cross(right).Unit
+    return CFrame.fromMatrix(position,right,realUp,back)
+end
+function CFrame.fromAxisAngle(axis,angle)
+    axis=axis.Unit
+    local x,y,z=axis.X,axis.Y,axis.Z
+    local c=math.cos(angle); local s=math.sin(angle); local t=1-c
+    return newCFrame(Vector3.new(),{
+        t*x*x+c,t*x*y-s*z,t*x*z+s*y,
+        t*x*y+s*z,t*y*y+c,t*y*z-s*x,
+        t*x*z-s*y,t*y*z+s*x,t*z*z+c})
+end
+function CFrameMt.__index(cf,key)
+    if key=="Position" then return cf._p end
+    if key=="Rotation" then return newCFrame(Vector3.new(),cf._r) end
+    if key=="RightVector" or key=="XVector" then return Vector3.new(cf._r[1],cf._r[4],cf._r[7]) end
+    if key=="UpVector" or key=="YVector" then return Vector3.new(cf._r[2],cf._r[5],cf._r[8]) end
+    if key=="ZVector" then return Vector3.new(cf._r[3],cf._r[6],cf._r[9]) end
+    if key=="LookVector" then return Vector3.new(-cf._r[3],-cf._r[6],-cf._r[9]) end
+    return CFrame[key]
+end
+function CFrameMt.__mul(a,b)
+    if isType(b,"Vector3") then return a._p+rotateVector(a._r,b) end
+    assert(isType(b,"CFrame"),"CFrame multiplication expects CFrame or Vector3")
+    return newCFrame(a._p+rotateVector(a._r,b._p),multiplyRotation(a._r,b._r))
+end
+function CFrameMt.__add(a,b) return newCFrame(a._p+b,a._r) end
+function CFrameMt.__sub(a,b) return newCFrame(a._p-b,a._r) end
+function CFrameMt.__eq(a,b) return a._p==b._p and table.concat(a._r,",")==table.concat(b._r,",") end
+function CFrameMt.__tostring(a) return "CFrame("..tostring(a._p)..")" end
+function CFrame:Inverse()
+    local r=self._r
+    local rt={r[1],r[4],r[7],r[2],r[5],r[8],r[3],r[6],r[9]}
+    return newCFrame(rotateVector(rt,-self._p),rt)
+end
+function CFrame:ToWorldSpace(other) return self*other end
+function CFrame:ToObjectSpace(other) return self:Inverse()*other end
+function CFrame:PointToWorldSpace(point) return self*point end
+function CFrame:PointToObjectSpace(point) return self:Inverse()*point end
+function CFrame:VectorToWorldSpace(vector) return rotateVector(self._r,vector) end
+function CFrame:VectorToObjectSpace(vector) return rotateVector({self._r[1],self._r[4],self._r[7],self._r[2],self._r[5],self._r[8],self._r[3],self._r[6],self._r[9]},vector) end
+function CFrame:GetComponents()
+    local r=self._r
+    return self._p.X,self._p.Y,self._p.Z,r[1],r[2],r[3],r[4],r[5],r[6],r[7],r[8],r[9]
+end
+function CFrame:ToEulerAnglesXYZ()
+    local r=self._r
+    local y=math.asin(math.clamp(-r[7],-1,1))
+    local x,z
+    if math.abs(r[7])<0.999999 then x=math.atan2(r[8],r[9]); z=math.atan2(r[4],r[1])
+    else x=math.atan2(-r[6],r[5]); z=0 end
+    return x,y,z
+end
+CFrame.ToOrientation=CFrame.ToEulerAnglesXYZ
+function CFrame:ToEulerAnglesYXZ()
+    local r=self._r
+    local x=math.asin(math.clamp(-r[6],-1,1))
+    local y,z
+    if math.abs(r[6])<0.999999 then
+        y=math.atan2(r[3],r[9]); z=math.atan2(r[4],r[5])
+    else
+        y=math.atan2(-r[7],r[1]); z=0
+    end
+    return x,y,z
+end
+local function rotationToQuaternion(r)
+    local trace=r[1]+r[5]+r[9]
+    local x,y,z,w
+    if trace>0 then
+        local s=math.sqrt(trace+1)*2; w=0.25*s; x=(r[8]-r[6])/s; y=(r[3]-r[7])/s; z=(r[4]-r[2])/s
+    elseif r[1]>r[5] and r[1]>r[9] then
+        local s=math.sqrt(1+r[1]-r[5]-r[9])*2; w=(r[8]-r[6])/s; x=0.25*s; y=(r[2]+r[4])/s; z=(r[3]+r[7])/s
+    elseif r[5]>r[9] then
+        local s=math.sqrt(1+r[5]-r[1]-r[9])*2; w=(r[3]-r[7])/s; x=(r[2]+r[4])/s; y=0.25*s; z=(r[6]+r[8])/s
+    else
+        local s=math.sqrt(1+r[9]-r[1]-r[5])*2; w=(r[4]-r[2])/s; x=(r[3]+r[7])/s; y=(r[6]+r[8])/s; z=0.25*s
+    end
+    return x,y,z,w
+end
+local function quaternionToRotation(x,y,z,w)
+    return {1-2*(y*y+z*z),2*(x*y-z*w),2*(x*z+y*w),
+        2*(x*y+z*w),1-2*(x*x+z*z),2*(y*z-x*w),
+        2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y)}
+end
+function CFrame:ToAxisAngle()
+    local x,y,z,w=rotationToQuaternion(self._r)
+    if w<0 then x,y,z,w=-x,-y,-z,-w end
+    local angle=2*math.acos(math.clamp(w,-1,1))
+    local scale=math.sqrt(math.max(0,1-w*w))
+    if scale<1e-7 then return Vector3.xAxis,0 end
+    return Vector3.new(x/scale,y/scale,z/scale),angle
+end
+function CFrame:Orthonormalize()
+    local right=self.RightVector.Unit
+    local up=(self.UpVector-right*right:Dot(self.UpVector)).Unit
+    local back=right:Cross(up).Unit
+    return CFrame.fromMatrix(self.Position,right,up,back)
+end
+function CFrame:Lerp(goal,alpha)
+    alpha=math.clamp(alpha,0,1)
+    local ax,ay,az,aw=rotationToQuaternion(self._r)
+    local bx,by,bz,bw=rotationToQuaternion(goal._r)
+    local dot=ax*bx+ay*by+az*bz+aw*bw
+    if dot<0 then dot=-dot; bx,by,bz,bw=-bx,-by,-bz,-bw end
+    local s0,s1
+    if dot>0.9995 then s0=1-alpha; s1=alpha
+    else
+        local theta=math.acos(math.clamp(dot,-1,1)); local sinTheta=math.sin(theta)
+        s0=math.sin((1-alpha)*theta)/sinTheta; s1=math.sin(alpha*theta)/sinTheta
+    end
+    local r=quaternionToRotation(ax*s0+bx*s1,ay*s0+by*s1,az*s0+bz*s1,aw*s0+bw*s1)
+    return newCFrame(self._p:Lerp(goal._p,alpha),r)
+end
+CFrame.identity=newCFrame()
+
+-- Runtime types and property descriptors -----------------------------------
+local classParents = {
+    DataModel="Instance", Workspace="Model", Model="PVInstance", Part="BasePart", MeshPart="BasePart",
+    BasePart="PVInstance", PVInstance="Instance", Folder="Instance", Camera="Instance",
+    Player="Instance", Players="Instance", ReplicatedStorage="Instance", RemoteEvent="Instance",
+    RemoteFunction="Instance", BindableEvent="Instance", BindableFunction="Instance",
+    ModuleScript="LuaSourceContainer", Script="LuaSourceContainer", LocalScript="LuaSourceContainer",
+    LuaSourceContainer="Instance", Humanoid="Instance", RunService="Instance", GuiObject="Instance", Frame="GuiObject",
+    TextLabel="GuiObject", TextButton="GuiObject", LayerCollector="Instance", ScreenGui="LayerCollector",
+}
+local properties = {
+    Instance={Name={kind="string",default="Instance"},Archivable={kind="boolean",default=true}},
+    BasePart={Anchored={kind="boolean",default=false},CanCollide={kind="boolean",default=true},
+        CanTouch={kind="boolean",default=true},CanQuery={kind="boolean",default=true},
+        Transparency={kind="number",default=0,min=0,max=1},Reflectance={kind="number",default=0,min=0,max=1},
+        Size={kind="Vector3",default=Vector3.new(4,1,2)},Position={kind="Vector3",default=Vector3.new()},
+        CFrame={kind="CFrame",default=CFrame.identity},Color={kind="Color3",default=Color3.new(0.64,0.64,0.64)},
+        Material={kind="enum",enum="Material",default=Enum.Material.Plastic}},
+    Part={Shape={kind="enum",enum="PartType",default=Enum.PartType.Block}},
+    Model={PrimaryPart={kind="optionalInstance",default=nil}},
+    Humanoid={WalkSpeed={kind="number",default=16,min=0},JumpPower={kind="number",default=50,min=0},
+        Health={kind="number",default=100,min=0},MaxHealth={kind="number",default=100,min=0}},
+    Camera={FieldOfView={kind="number",default=70,min=1,max=120},CameraType={kind="enum",enum="CameraType",default=Enum.CameraType.Custom},
+        CFrame={kind="CFrame",default=CFrame.identity}},
+    GuiObject={Position={kind="UDim2",default=UDim2.new()},Size={kind="UDim2",default=UDim2.new()},
+        AnchorPoint={kind="Vector2",default=Vector2.new()},Visible={kind="boolean",default=true},
+        Rotation={kind="number",default=0},ZIndex={kind="number",default=1},
+        BackgroundTransparency={kind="number",default=0,min=0,max=1},BackgroundColor3={kind="Color3",default=Color3.new(1,1,1)}},
+    TextLabel={Text={kind="string",default=""},TextColor3={kind="Color3",default=Color3.new(0,0,0)},
+        TextTransparency={kind="number",default=0,min=0,max=1},TextSize={kind="number",default=14,min=1},
+        Font={kind="enum",enum="Font",default=Enum.Font.Legacy},TextScaled={kind="boolean",default=false}},
+    TextButton={Text={kind="string",default=""},TextColor3={kind="Color3",default=Color3.new(0,0,0)},
+        TextTransparency={kind="number",default=0,min=0,max=1},TextSize={kind="number",default=14,min=1},
+        Font={kind="enum",enum="Font",default=Enum.Font.Legacy},TextScaled={kind="boolean",default=false}},
+    ScreenGui={Enabled={kind="boolean",default=true},ResetOnSpawn={kind="boolean",default=true}},
+    LuaSourceContainer={Source={kind="string",default=""},Disabled={kind="boolean",default=false},
+        RunContext={kind="enum",enum="RunContext",default=Enum.RunContext.Legacy}},
+    BindableFunction={OnInvoke={kind="function",default=nil,optional=true}},
+}
+local function classIsA(className,expected)
+    if expected=="Instance" then return true end
+    local current=className
+    while current do if current==expected then return true end; current=classParents[current] end
     return false
 end
+local function findDescriptor(className,key)
+    local current=className
+    while current do
+        local descriptor=properties[current] and properties[current][key]
+        if descriptor then return descriptor end
+        current=classParents[current]
+    end
+    return nil
+end
+local function validateProperty(className,key,value)
+    local descriptor=findDescriptor(className,key)
+    assert(descriptor,"[DARKZ] invalid property '"..key.."' for "..className)
+    if value==nil and descriptor.optional then return end
+    local kind=descriptor.kind
+    local valid=false
+    if kind=="string" or kind=="number" or kind=="boolean" or kind=="function" then valid=type(value)==kind
+    elseif kind=="optionalInstance" then valid=value==nil or (type(value)=="table" and value._properties~=nil)
+    elseif kind=="enum" then valid=isType(value,"EnumItem") and value._enumType==descriptor.enum
+    else valid=isType(value,kind) end
+    assert(valid,"[DARKZ] property "..className.."."..key.." expects "..(descriptor.enum or kind))
+    if kind=="number" then
+        assert(value==value and value~=math.huge and value~=-math.huge,"[DARKZ] property "..key.." must be finite")
+        if descriptor.min then assert(value>=descriptor.min,"[DARKZ] property "..key.." below minimum") end
+        if descriptor.max then assert(value<=descriptor.max,"[DARKZ] property "..key.." above maximum") end
+    end
+end
 
+local SignalClass = Signal
 local objectMethods = {}
-local function makeObject(className, name)
-    local object = {
-        ClassName = className, Name = name or className, _parent = nil,
-        _children = {}, _attributes = {}, _destroyed = false,
-        ChildAdded = Signal.new(), ChildRemoved = Signal.new(),
-        AncestryChanged = Signal.new(), Changed = Signal.new(),
-        _propertySignals = {},
-    }
-    function objectMethods:IsA(expected) return isA(self.ClassName, expected) end
-    function objectMethods:GetChildren()
-        local result = {}
-        for i, child in ipairs(self._children) do result[i] = child end
-        return result
-    end
-    function objectMethods:GetDescendants()
-        local result = {}
-        local function visit(parent)
-            for _, child in ipairs(parent._children) do
-                table.insert(result, child)
-                visit(child)
-            end
+local function makeObject(className,name)
+    assert(className=="Instance" or classParents[className]~=nil,"[DARKZ] unsupported Instance class: "..tostring(className))
+    local object={_className=className,_parent=nil,_children={},_attributes={},_propertySignals={},_destroyed=false,_properties={}}
+    local chain={}; local current=className
+    while current do table.insert(chain,current); current=classParents[current] end
+    for i=#chain,1,-1 do
+        for key,descriptor in pairs(properties[chain[i]] or {}) do
+            if descriptor.default~=nil then object._properties[key]=descriptor.default end
         end
-        visit(self)
-        return result
     end
-    function objectMethods:FindFirstChild(name, recursive)
-        for _, child in ipairs(self._children) do
-            if child.Name == name then return child end
-        end
-        if recursive then
-            for _, child in ipairs(self._children) do
-                local found = child:FindFirstChild(name, true)
-                if found then return found end
-            end
-        end
-        return nil
+    object._properties.Name=name or className
+    object.ChildAdded=SignalClass.new(); object.ChildRemoved=SignalClass.new()
+    object.AncestryChanged=SignalClass.new(); object.Changed=SignalClass.new(); object.AttributeChanged=SignalClass.new()
+    if className=="BindableEvent" then object.Event=SignalClass.new() end
+    local mt={}
+    mt.__index=function(self,key)
+        if key=="ClassName" then return self._className end
+        if key=="Parent" then return self._parent end
+        local method=objectMethods[key]
+        if method then return method end
+        local value=self._properties[key]
+        if value~=nil then return value end
+        return rawget(self,key)
     end
-    function objectMethods:FindFirstChildOfClass(className)
-        for _, child in ipairs(self._children) do
-            if child.ClassName == className then return child end
-        end
-        return nil
-    end
-    function objectMethods:IsDescendantOf(ancestor)
-        local current = self.Parent
-        while current do
-            if current == ancestor then return true end
-            current = current.Parent
-        end
-        return false
-    end
-    function objectMethods:GetAttribute(name) return self._attributes[name] end
-    function objectMethods:SetAttribute(name, value)
-        assert(type(name) == "string", "attribute name must be a string")
-        if value ~= nil then
-            local t = type(value)
-            assert(t == "string" or t == "number" or t == "boolean", "unsupported attribute value")
-        end
-        self._attributes[name] = value
-        self.AttributeChanged:Fire(name)
-    end
-    function objectMethods:GetAttributes()
-        local result = {}
-        for key, value in pairs(self._attributes) do result[key] = value end
-        return result
-    end
-    function objectMethods:GetPropertyChangedSignal(property)
-        if not self._propertySignals[property] then self._propertySignals[property] = Signal.new() end
-        return self._propertySignals[property]
-    end
-    function objectMethods:ClearAllChildren()
-        local children = self:GetChildren()
-        for _, child in ipairs(children) do child:Destroy() end
-    end
-    function objectMethods:Destroy()
-        if self._destroyed then return end
-        self:ClearAllChildren()
-        self.Parent = nil
-        self._destroyed = true
-    end
-    function objectMethods:Clone()
-        local clone = makeObject(self.ClassName, self.Name)
-        for key, value in pairs(self._attributes) do clone._attributes[key] = value end
-        for key, value in pairs(self) do
-            if key ~= "_children" and key ~= "_parent" and key ~= "_attributes"
-                and key ~= "_propertySignals" and key ~= "_destroyed"
-                and key ~= "ChildAdded" and key ~= "ChildRemoved"
-                and key ~= "AncestryChanged" and key ~= "Changed"
-                and key ~= "AttributeChanged" then
-                if type(value) ~= "table" then clone[key] = value end
-            end
-        end
-        for _, child in ipairs(self._children) do child:Clone().Parent = clone end
-        return clone
-    end
-    object.AttributeChanged = Signal.new()
-    return setmetatable(object, {
-        __index = function(self, key)
-            if key == "Parent" then return rawget(self, "_parent") end
-            local method = objectMethods[key]
-            if method then return method end
-            return rawget(self, key)
-        end,
-        __newindex = function(self, key, value)
-            if key ~= "Parent" then
-                rawset(self, key, value)
-                local signal = self._propertySignals and self._propertySignals[key]
-                if signal then signal:Fire() end
-                if self.Changed then self.Changed:Fire(key) end
-                return
-            end
-            local old = rawget(self, "_parent")
-            if old == value then return end
-            if value ~= nil then
-                assert(type(value) == "table" and value._children, "Parent must be an Instance")
-                assert(value ~= self and not value:IsDescendantOf(self), "Parent assignment would create a cycle")
+    mt.__newindex=function(self,key,value)
+        if key=="ClassName" then error("[DARKZ] ClassName is read-only",2) end
+        if key=="Parent" then
+            local old=self._parent
+            if old==value then return end
+            if value~=nil then
+                assert(type(value)=="table" and value._properties,"[DARKZ] Parent must be an Instance")
+                assert(value~=self and not value:IsDescendantOf(self),"[DARKZ] parenting would create a cycle")
+                assert(not self._destroyed and not value._destroyed,"[DARKZ] destroyed instances cannot be parented")
             end
             if old then
-                for i = #old._children, 1, -1 do
-                    if old._children[i] == self then table.remove(old._children, i); break end
-                end
+                for i=#old._children,1,-1 do if old._children[i]==self then table.remove(old._children,i); break end end
                 old.ChildRemoved:Fire(self)
             end
-            rawset(self, "_parent", value)
-            if value then
-                table.insert(value._children, self)
-                value.ChildAdded:Fire(self)
-            end
-            self.AncestryChanged:Fire(self, value)
-            if self._propertySignals.Parent then self._propertySignals.Parent:Fire() end
+            rawset(self,"_parent",value)
+            if value then table.insert(value._children,self); value.ChildAdded:Fire(self) end
+            self.AncestryChanged:Fire(self,value)
+            local signal=self._propertySignals.Parent; if signal then signal:Fire() end
             self.Changed:Fire("Parent")
-        end,
-    })
+            return
+        end
+        local descriptor=findDescriptor(self._className,key)
+        if descriptor then
+            validateProperty(self._className,key,value)
+            self._properties[key]=value
+            local signal=self._propertySignals[key]; if signal then signal:Fire() end
+            self.Changed:Fire(key)
+            return
+        end
+        error("[DARKZ] invalid property '"..tostring(key).."' for "..self._className,2)
+    end
+    return setmetatable(object,mt)
 end
 
-Vector2 = {}
-function Vector2.new(x, y) return {X=x or 0, Y=y or 0, Magnitude=math.sqrt((x or 0)^2+(y or 0)^2)} end
-Vector3 = {}
-function Vector3.new(x, y, z)
-    local v = {X=x or 0, Y=y or 0, Z=z or 0}
-    v.Magnitude = math.sqrt(v.X*v.X + v.Y*v.Y + v.Z*v.Z)
-    return setmetatable(v, {__add=function(a,b) return Vector3.new(a.X+b.X,a.Y+b.Y,a.Z+b.Z) end,
-        __sub=function(a,b) return Vector3.new(a.X-b.X,a.Y-b.Y,a.Z-b.Z) end,
-        __mul=function(a,b) if type(a)=="number" then return Vector3.new(a*b.X,a*b.Y,a.Z*b) end return Vector3.new(a.X*b,a.Y*b,a.Z*b) end})
+function objectMethods:IsA(expected) return classIsA(self._className,expected) end
+function objectMethods:GetChildren() return table.clone(self._children) end
+function objectMethods:GetDescendants()
+    local result={}
+    local function visit(parent) for _,child in ipairs(parent._children) do table.insert(result,child); visit(child) end end
+    visit(self); return result
 end
-Color3 = {}
-function Color3.new(r,g,b) return {R=r or 0,G=g or 0,B=b or 0} end
-function Color3.fromRGB(r,g,b) return Color3.new((r or 0)/255,(g or 0)/255,(b or 0)/255) end
-UDim2 = {}
-function UDim2.new(xs,xo,ys,yo) return {X={Scale=xs or 0,Offset=xo or 0},Y={Scale=ys or 0,Offset=yo or 0}} end
-CFrame = {}
-function CFrame.new(x,y,z) return {Position=Vector3.new(x,y,z),X=Vector3.new(1,0,0),Y=Vector3.new(0,1,0),Z=Vector3.new(0,0,1)} end
+function objectMethods:FindFirstChild(name,recursive)
+    for _,child in ipairs(self._children) do if child.Name==name then return child end end
+    if recursive then for _,child in ipairs(self._children) do local found=child:FindFirstChild(name,true); if found then return found end end end
+    return nil
+end
+function objectMethods:FindFirstChildOfClass(className)
+    for _,child in ipairs(self._children) do if child.ClassName==className then return child end end
+    return nil
+end
+function objectMethods:FindFirstChildWhichIsA(className,recursive)
+    for _,child in ipairs(self._children) do if child:IsA(className) then return child end end
+    if recursive then for _,child in ipairs(self._children) do local found=child:FindFirstChildWhichIsA(className,true); if found then return found end end end
+    return nil
+end
+function objectMethods:IsDescendantOf(ancestor)
+    local current=self.Parent; while current do if current==ancestor then return true end; current=current.Parent end; return false
+end
+function objectMethods:GetFullName()
+    local names={self.Name}; local current=self.Parent
+    while current do table.insert(names,1,current.Name); current=current.Parent end
+    return table.concat(names,".")
+end
+function objectMethods:GetAttribute(name) return self._attributes[name] end
+function objectMethods:SetAttribute(name,value)
+    assert(type(name)=="string","attribute name must be a string")
+    if value~=nil then
+        local t=type(value); assert(t=="string" or t=="number" or t=="boolean" or isType(value,"Vector3") or isType(value,"Color3") or isType(value,"CFrame"),"unsupported attribute value")
+    end
+    self._attributes[name]=value; self.AttributeChanged:Fire(name)
+end
+function objectMethods:GetAttributes() return table.clone(self._attributes) end
+function objectMethods:GetPropertyChangedSignal(property)
+    assert(findDescriptor(self._className,property) or property=="Parent","[DARKZ] unknown property signal: "..tostring(property))
+    if not self._propertySignals[property] then self._propertySignals[property]=SignalClass.new() end
+    return self._propertySignals[property]
+end
+function objectMethods:ClearAllChildren()
+    for _,child in ipairs(self:GetChildren()) do child:Destroy() end
+end
+function objectMethods:Destroy()
+    if self._destroyed then return end
+    self:ClearAllChildren()
+    self.Parent=nil
+    self._destroyed=true
+end
+function objectMethods:Clone()
+    assert(self.Archivable,"[DARKZ] instance is not Archivable")
+    local clone=makeObject(self._className,self.Name)
+    for key,value in pairs(self._properties) do clone._properties[key]=value end
+    for key,value in pairs(self._attributes) do clone._attributes[key]=value end
+    for _,child in ipairs(self._children) do child:Clone().Parent=clone end
+    return clone
+end
+function objectMethods:Fire(...)
+    assert(self._className=="BindableEvent","Fire is only valid on BindableEvent")
+    self.Event:Fire(...)
+end
+function objectMethods:Invoke(...)
+    assert(self._className=="BindableFunction","Invoke is only valid on BindableFunction")
+    local callback=self.OnInvoke
+    assert(type(callback)=="function","BindableFunction.OnInvoke is not assigned")
+    return callback(...)
+end
 
-local scheduler = {now=0, _queue={}, _nextId=0}
-local function enqueue(thread, wakeAt, args)
-    scheduler._nextId += 1
-    table.insert(scheduler._queue, {thread=thread, wakeAt=wakeAt, args=args or table.pack(), id=scheduler._nextId})
+-- Deterministic cooperative scheduler --------------------------------------
+local scheduler={now=0,_queue={},_nextId=0,maxQueue=4096,maxPerStep=256}
+local function enqueue(thread,wakeAt,args)
+    assert(#scheduler._queue<scheduler.maxQueue,"[DARKZ] task queue limit exceeded")
+    scheduler._nextId+=1
+    table.insert(scheduler._queue,{thread=thread,wakeAt=wakeAt,args=args or table.pack(),id=scheduler._nextId})
 end
-task = {}
-function task.spawn(callback, ...)
-    local thread = coroutine.create(callback)
-    enqueue(thread, scheduler.now, table.pack(...))
-    return thread
+task={}
+function task.spawn(callback,...)
+    assert(type(callback)=="function","task.spawn expects function")
+    local thread=coroutine.create(callback); enqueue(thread,scheduler.now,table.pack(...)); return thread
 end
-function task.defer(callback, ...)
-    return task.spawn(callback, ...)
-end
-function task.delay(seconds, callback, ...)
-    assert(type(seconds)=="number" and seconds>=0, "delay must be non-negative")
-    local thread = coroutine.create(callback)
-    enqueue(thread, scheduler.now + seconds, table.pack(...))
-    return thread
+function task.defer(callback,...) return task.spawn(callback,...) end
+function task.delay(seconds,callback,...)
+    assert(type(seconds)=="number" and seconds>=0 and type(callback)=="function","invalid task.delay arguments")
+    local thread=coroutine.create(callback); enqueue(thread,scheduler.now+seconds,table.pack(...)); return thread
 end
 function task.wait(seconds)
-    local thread = coroutine.running()
-    assert(thread, "task.wait must run in a coroutine")
-    return coroutine.yield({__darkz_wait=true, seconds=seconds or 0})
+    assert(coroutine.running(),"task.wait must run in a coroutine")
+    return coroutine.yield({__darkz_wait=true,seconds=seconds or 0})
 end
-function DARKZ_STEP(dt)
-    assert(type(dt)=="number" and dt>=0, "dt must be non-negative")
-    scheduler.now += dt
-    table.sort(scheduler._queue, function(a,b) if a.wakeAt==b.wakeAt then return a.id<b.id end return a.wakeAt<b.wakeAt end)
-    local ready, pending = {}, {}
-    for _, item in ipairs(scheduler._queue) do
-        if item.wakeAt <= scheduler.now then table.insert(ready,item) else table.insert(pending,item) end
-    end
-    scheduler._queue = pending
-    local resumed = 0
-    for _, item in ipairs(ready) do
-        if coroutine.status(item.thread) ~= "dead" then
-            local result = table.pack(coroutine.resume(item.thread, table.unpack(item.args,1,item.args.n)))
-            if not result[1] then warn("[DARKZ] task failed: "..tostring(result[2]))
-            elseif coroutine.status(item.thread) ~= "dead" then
-                local yielded = result[2]
-                local delay = type(yielded)=="table" and yielded.__darkz_wait and yielded.seconds or 0
-                enqueue(item.thread, scheduler.now + delay, table.pack())
+function task.cancel(thread)
+    for i=#scheduler._queue,1,-1 do if scheduler._queue[i].thread==thread then table.remove(scheduler._queue,i) end end
+    if coroutine.status(thread)~="dead" then coroutine.close(thread) end
+end
+function DARKZ_STEP(dt,budget)
+    assert(type(dt)=="number" and dt>=0,"dt must be non-negative")
+    scheduler.now+=dt
+    table.sort(scheduler._queue,function(a,b) if a.wakeAt==b.wakeAt then return a.id<b.id end; return a.wakeAt<b.wakeAt end)
+    local resumed=0; budget=math.min(budget or scheduler.maxPerStep,scheduler.maxPerStep)
+    while resumed<budget and #scheduler._queue>0 do
+        local item=scheduler._queue[1]
+        if item.wakeAt>scheduler.now then break end
+        table.remove(scheduler._queue,1)
+        if coroutine.status(item.thread)~="dead" then
+            local result=table.pack(coroutine.resume(item.thread,table.unpack(item.args,1,item.args.n)))
+            if not result[1] then safeWarn("task failed: "..tostring(result[2]))
+            elseif coroutine.status(item.thread)~="dead" then
+                local yielded=result[2]
+                local delay=type(yielded)=="table" and yielded.__darkz_wait and yielded.seconds or 0
+                enqueue(item.thread,scheduler.now+delay,table.pack())
             end
-            resumed += 1
+            resumed+=1
         end
     end
     return resumed
 end
 function DARKZ_PENDING_TASKS() return #scheduler._queue end
 
-local workspaceRoot = makeObject("Workspace", "Workspace")
-local replicatedStorage = makeObject("ReplicatedStorage", "ReplicatedStorage")
-local players = makeObject("Players", "Players")
-local runService = {ClassName="RunService", Name="RunService", IsClient=function() return false end,
-    IsServer=function() return false end, IsStudio=function() return false end, Heartbeat=Signal.new(), RenderStepped=Signal.new()}
-local services = {Workspace=workspaceRoot, ReplicatedStorage=replicatedStorage, Players=players, RunService=runService}
-game = makeObject("DataModel", "Game")
-function game:GetService(name)
-    local service = services[name]
-    assert(service, "[DARKZ] unsupported service: "..tostring(name))
-    return service
-end
-function game:FindService(name) return services[name] end
-function game:GetDescendants() return {} end
-workspace = workspaceRoot
-Instance = {new=function(className)
-    assert(type(className)=="string" and #className>0, "Instance.new expects a class name")
+-- Roblox-like Instance and script module system ----------------------------
+Instance={}
+function Instance.new(className)
+    assert(type(className)=="string","Instance.new expects a class name")
     return makeObject(className)
-end}
-Vector2, Vector3, Color3, UDim2, CFrame = Vector2, Vector3, Color3, UDim2, CFrame
+end
+local moduleCache, moduleLoading = {}, {}
+function require(module)
+    assert(type(module)=="table" and module.ClassName=="ModuleScript","DARKZ require expects a ModuleScript instance")
+    if moduleCache[module]~=nil then return moduleCache[module] end
+    assert(not moduleLoading[module],"[DARKZ] cyclic ModuleScript dependency: "..module:GetFullName())
+    moduleLoading[module]=true
+    local chunk,compileError=loadstring(module.Source,"@"..module:GetFullName())
+    if type(chunk)~="function" then moduleLoading[module]=nil; error(compileError or "ModuleScript compilation failed",2) end
+    local previousScript=script
+    script=module
+    local ok,result=pcall(chunk)
+    script=previousScript
+    moduleLoading[module]=nil
+    if not ok then error(result,2) end
+    if result==nil then result=true end
+    moduleCache[module]=result
+    return result
+end
+function DARKZ_RUN_SCRIPT(scriptObject)
+    assert(type(scriptObject)=="table" and (scriptObject:IsA("Script") or scriptObject:IsA("LocalScript")),"expected Script or LocalScript")
+    if scriptObject.Disabled then return nil end
+    return task.spawn(function()
+        local previousScript=script; script=scriptObject
+        local chunk,compileError=loadstring(scriptObject.Source,"@"..scriptObject:GetFullName())
+        if not chunk then safeWarn(compileError); script=previousScript; return end
+        local ok,err=pcall(chunk); script=previousScript
+        if not ok then safeWarn(err) end
+    end)
+end
 
-DARKZ_CAPABILITIES = {
-    LuauVM=true, BasicInstanceTree=true, Attributes=true, Signals=true,
-    DeterministicTaskScheduler=true, BasicDatatypes=true,
-    Rendering=false, Physics=false, Networking=false, RobloxAuthentication=false, RobloxEngine=false,
+Enum=Enum
+local workspaceRoot=makeObject("Workspace","Workspace")
+local replicatedStorage=makeObject("ReplicatedStorage","ReplicatedStorage")
+local players=makeObject("Players","Players")
+local runService=makeObject("RunService","RunService")
+rawset(runService,"IsClient",function() return false end)
+rawset(runService,"IsServer",function() return false end)
+rawset(runService,"IsStudio",function() return false end)
+rawset(runService,"Heartbeat",Signal.new())
+rawset(runService,"RenderStepped",Signal.new())
+local services={Workspace=workspaceRoot,ReplicatedStorage=replicatedStorage,Players=players,RunService=runService}
+game=makeObject("DataModel","Game")
+rawset(game,"GetService",function(_,name)
+    local service=services[name]
+    assert(service,"[DARKZ] unsupported service: "..tostring(name))
+    return service
+end)
+rawset(game,"FindService",function(_,name) return services[name] end)
+workspace=workspaceRoot
+local globalEnvironment=getfenv(0)
+globalEnvironment.Enum=Enum
+globalEnvironment.Vector2=Vector2
+globalEnvironment.Vector3=Vector3
+globalEnvironment.Color3=Color3
+globalEnvironment.UDim=UDim
+globalEnvironment.UDim2=UDim2
+globalEnvironment.CFrame=CFrame
+
+DARKZ_CAPABILITIES={
+    LuauVM=true,InstanceTree=true,ClassPropertyValidation=true,Signals=true,
+    BindableEvent=true,BindableFunction=true,Enum=true,CFrameMath=true,
+    ModuleScripts=true,ScriptLoading=true,MemoryLimit=true,ExecutionTimeLimit=true,
+    Rendering=false,Physics=false,Networking=false,Replication=false,
+    RobloxAuthentication=false,RobloxEngine=false,
 }
-print("[DARKZ] Runtime initialized: Luau + Instance + Signals + Scheduler + Datatypes")
+print("[DARKZ] Runtime ready: Instances, validated properties, Bindables, Enum, CFrame, Modules")

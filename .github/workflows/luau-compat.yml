@@ -1,21 +1,25 @@
-name: DARKZ Luau compatibility layer
+name: DARKZ Luau and ArkOS ARM64
 
 on:
   push:
     branches: [main]
     paths:
       - "CMakeLists.txt"
+      - "cmake/**"
       - "src/runtime/luau_host.cpp"
       - "roblox/compat/**"
       - "tests/roblox_compat_smoke.luau"
+      - "tests/runtime_*.luau"
       - "third_party/luau/**"
       - ".github/workflows/luau-compat.yml"
   pull_request:
     paths:
       - "CMakeLists.txt"
+      - "cmake/**"
       - "src/runtime/luau_host.cpp"
       - "roblox/compat/**"
       - "tests/roblox_compat_smoke.luau"
+      - "tests/runtime_*.luau"
       - "third_party/luau/**"
       - ".github/workflows/luau-compat.yml"
 
@@ -23,7 +27,8 @@ permissions:
   contents: read
 
 jobs:
-  luau-host-smoke:
+  host-runtime-tests:
+    name: Build and test native Luau runtime
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout with Luau submodule
@@ -38,6 +43,60 @@ jobs:
         run: |
           cmake -S . -B build/luau-compat -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build/luau-compat --target darkz-luau-host --parallel 2
-      - name: Run Roblox API compatibility smoke test
+      - name: Run compatibility regression tests
         run: |
-          ./build/luau-compat/darkz-luau-host roblox/compat/bootstrap.luau tests/roblox_compat_smoke.luau
+          ./build/luau-compat/darkz-luau-host roblox/compat/bootstrap.luau tests/roblox_compat_smoke.luau 64 5000
+      - name: Verify execution-time budget
+        run: |
+          set +e
+          ./build/luau-compat/darkz-luau-host roblox/compat/bootstrap.luau tests/runtime_timeout.luau 32 100 > timeout-test.log 2>&1
+          status=$?
+          set -e
+          cat timeout-test.log
+          test "$status" -ne 0
+          grep -q "script execution budget exceeded" timeout-test.log
+      - name: Verify VM memory budget
+        run: |
+          set +e
+          ./build/luau-compat/darkz-luau-host roblox/compat/bootstrap.luau tests/runtime_memory_limit.luau 16 5000 > memory-test.log 2>&1
+          status=$?
+          set -e
+          cat memory-test.log
+          test "$status" -ne 0
+          grep -q "not enough memory" memory-test.log
+
+  arm64-arkos-build:
+    name: Cross-build static ARM64 runtime and execute with QEMU
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout with Luau submodule
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Install AArch64 cross compiler and QEMU
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build gcc-aarch64-linux-gnu g++-aarch64-linux-gnu binutils-aarch64-linux-gnu qemu-user
+      - name: Configure static ArkOS ARM64 build
+        run: |
+          cmake -S . -B build/arkos-arm64 -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE=cmake/arkos-aarch64-toolchain.cmake \
+            -DDARKZ_STATIC_ARM64=ON
+      - name: Compile ARM64 runtime
+        run: |
+          cmake --build build/arkos-arm64 --target darkz-luau-host --parallel 2
+          file build/arkos-arm64/darkz-luau-host
+          readelf -h build/arkos-arm64/darkz-luau-host | grep -E "Class:|Machine:"
+          ! readelf -l build/arkos-arm64/darkz-luau-host | grep -q "interpreter"
+          ! readelf -d build/arkos-arm64/darkz-luau-host | grep -q "NEEDED"
+      - name: Execute ARM64 runtime under QEMU user mode
+        run: |
+          qemu-aarch64 build/arkos-arm64/darkz-luau-host roblox/compat/bootstrap.luau tests/roblox_compat_smoke.luau 64 5000
+      - name: Publish ARM64 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: darkz-luau-host-arkos-arm64-static
+          path: build/arkos-arm64/darkz-luau-host
+          if-no-files-found: error
+          retention-days: 14

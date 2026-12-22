@@ -1,25 +1,22 @@
-# DARKZ Runtime compatibility milestone
+# DARKZ Runtime compatibility — Build 003
 
-This is an offline Luau runtime and a compatibility research layer. It is not the Roblox engine or client.
+## Implemented
+- BindableEvent and BindableFunction with synchronous local callbacks.
+- Class-aware Instance property descriptors, type validation, numeric ranges, read-only ClassName and property-change signals.
+- Enum items and common enum groups.
+- Vector2, Vector3, Color3, UDim/UDim2 and CFrame transforms, multiplication, inverse, point/vector conversion, Euler extraction, axis-angle construction and quaternion interpolation.
+- ModuleScript require with caching, cycle detection, script context, native loadstring bridge and local Script/LocalScript scheduling.
+- Native Luau allocator cap and VM interrupt-based instruction/time budget in the C++ host.
+- Deterministic scheduler queue cap, per-step resume budget and task cancellation.
+- ARM64 cross-build workflow with symbol-version audit before release artifact publication.
 
-## Current implemented surface
-- Embedded upstream Luau compiler and VM in a native C++ host.
-- Instance tree with parent/child lifecycle, class inheritance checks, descendant search, clone, attributes and property-change signals.
-- Signals with Connect, Disconnect, Once, Fire and coroutine Wait.
-- Deterministic cooperative task scheduler: task.spawn, task.defer, task.delay, task.wait, DARKZ_STEP and pending-task inspection.
-- Initial value types: Vector2, Vector3, Color3, UDim2 and identity-only CFrame placeholder.
-- Workspace, ReplicatedStorage, Players and RunService service placeholders.
+## Resource controls
+The host accepts optional memory and execution limits:
+`darkz-luau-host bootstrap.luau script.luau [memory-limit-mb] [execution-limit-ms]`.
+The defaults are 96 MiB of Luau VM allocations and 5,000 ms per execution. The allocator cap covers allocations performed through the Luau VM allocator, not every native allocation made by the C++ process or operating system. The VM interrupt budget supplements the wall-clock limit; it does not provide an OS-level sandbox.
 
-## Scheduler contract
-The scheduler is deterministic and advances only when the host calls DARKZ_STEP(dt). It does not create native threads and does not claim full Roblox scheduler semantics. Signal callbacks are protected with pcall. Delayed tasks run in simulation time.
+## ARM64 / ArkOS
+The cross-build uses AArch64 Linux and statically links libstdc++/libgcc where possible. It audits imported GLIBC symbol versions against the historical ArkOS ceiling (GLIBC_2.30). If a newer symbol is required, the job fails instead of publishing a binary that would likely fail to launch. A final compatibility claim requires the target's real sysroot captured from ArkOS and a runtime test on the device.
 
-## Explicit limitations
-No Roblox rendering, physics, networking, replication, animation, audio, UI engine, DataModel lifecycle, real Players, remote servers, authentication or experience compatibility. The value types are starter implementations, not bit-for-bit Roblox datatype semantics. CFrame is currently a minimal placeholder.
-
-## Next engineering milestones
-1. Split the bootstrap into tested modules and strengthen Instance property/class descriptors.
-2. Implement full datatype math and serialization tests.
-3. Add bounded scheduler budgets, cancellation and error reporting.
-4. Implement BindableEvent/BindableFunction and safe RemoteEvent simulation (local only).
-5. Add native graphics abstraction and GLES capability probe after runtime stability.
-6. Build and profile on aarch64 Linux/ArkOS; host-side CI does not prove R36S performance.
+## Still not the Roblox engine
+Rendering, physics, audio, input, replication, network transport, real Players, full DataModel lifecycle, secure authentication and platform integrity are not implemented. The local Bindable APIs are not remote networking. CFrame/value-type behavior is an advancing compatibility model and still needs broader parity tests.

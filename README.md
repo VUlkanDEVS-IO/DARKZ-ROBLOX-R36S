@@ -1,40 +1,43 @@
 # DARKZ ROBLOX — R36S Edition
 
-Experimental ARM64/Linux runtime research for the R36S (RK3326, Mali-G31, 640x480, 1 GB RAM).
+Experimental offline Luau runtime and Roblox API compatibility research for the R36S (reported RK3326, Mali-G31, 640x480, 1 GB RAM).
 
-## DARKZ Android Runtime (DARKZ-AR)
-DARKZ-AR investigates a specialized Android compatibility layer for Linux ARM64 rather than installing a complete Android OS. It keeps host glibc and Android Bionic isolated, evaluates ART separately, and measures the target graphics stack before choosing a bridge.
+## DARKZ Runtime (native Linux, no Android installation)
 
-## Current development baseline
-- Upstream Luau builds on Windows and passes its smoke test.
-- darkz-platform-probe builds on Windows; target hardware facts still require a Linux ARM64 run.
-- GitHub Actions cross-compiles an Android/Bionic ARM64 ELF and produces a minimal DEX payload.
-- The workflow now extracts a temporary Android 15 AOSP ARM64 userspace and runs linker/libc and ART DEX smoke tests through QEMU AArch64 user-mode.
-- The emulated userspace root is not uploaded; only the small test binaries and diagnostic reports are retained.
-- QEMU results are not native R36S results. Kernel syscalls, Mali-G31, GLES, audio, input, power and the 1 GB RAM budget remain untested.
+DARKZ embeds the upstream Luau compiler and VM directly in a C++ host. The compatibility layer is ordinary Luau and native Linux code; it does not require installing Android, ART, or a full Android userspace on ArkOS.
 
-## Reality check
-Roblox does not officially support Linux. Luau alone is not the Roblox engine. Android APKs require Bionic/linker, JNI, framework services and platform interfaces. The project will not bypass authentication, anti-cheat, integrity checks or platform security, and will not redistribute proprietary APKs or assets.
+Current compatibility surface:
+- Instance tree, class inheritance, attributes, property descriptors and validation.
+- BindableEvent / BindableFunction and local Signals.
+- Enum values and initial Roblox-like value types.
+- Vector2 / Vector3 / Color3 / UDim / UDim2 and CFrame transforms.
+- ModuleScript require/cache, local Script/LocalScript execution and task scheduling.
+- Native VM allocation cap and execution interruption budget.
+
+The current build is a partial Roblox API model, not the Roblox engine or a working Roblox client. Rendering, physics, audio, input, networking, replication, the real DataModel and Roblox authentication are not implemented.
+
+## Build and validation
+
+- Windows development build: compiler and runtime smoke tests pass.
+- Regression checks cover property type/range errors, Bindable APIs, module caching, script execution, CFrame math and deterministic task scheduling.
+- Negative tests confirm that infinite execution is interrupted and oversized Luau allocations fail cleanly.
+- GitHub Actions cross-compiles a static AArch64 Linux host and executes its smoke test under QEMU user mode.
+- The ARM64/QEMU result is not a native R36S result. Actual target-kernel and Mali-G31 behavior still require testing on ArkOS.
+
+The static ARM64 build avoids a dynamic glibc version dependency where possible. It still depends on the target kernel syscall ABI and must be validated on the actual handheld before distribution.
+
+## Separate Android research
+
+DARKZ-AR is a separate feasibility experiment for Android/Bionic/ART compatibility. It is not a prerequisite for the native Luau runtime and does not mean Android is installed on the R36S. ART execution and the Android app framework remain experimental and unproven.
 
 ## Hardware target (reported, not re-measured)
+
 - SoC: Rockchip RK3326 / Cortex-A35 class
 - GPU: Mali-G31
 - RAM: 1 GB shared
 - Display: 640x480
 - Historical kernel report: 4.4.189 (must be verified on device)
 
-See docs/DARKZ-AR-ARCHITECTURE.md, docs/ANDROID-FEASIBILITY.md and docs/BUILD.md.
+Roblox does not officially support Linux. This project will not patch the proprietary app, bypass authentication, integrity or anti-cheat systems, or redistribute proprietary APK contents.
 
-
-## DARKZ-AR: isolated Bionic and ART validation
-
-A second GitHub Actions workflow, **DARKZ isolated Bionic and ART**, now separates cross-compilation from native ARM64 runtime testing:
-
-- An x86-64 runner builds the Android/Bionic ARM64 ELF with NDK r27d and generates DEX with D8.
-- A native ARM64 runner mounts a temporary AOSP system partition and the runtime/ART APEX modules, then runs the ELF through Android's real linker and invokes dalvikvm directly.
-- The GSI is downloaded for the run and SHA-256 checked. The GSI and its Android runtime libraries are not committed or uploaded as artifacts.
-- The test output contains only the small DARKZ ELF, DEX payload, and test logs.
-
-This is native ARM64 Linux execution on a modern GitHub runner, not QEMU. It is still not a test on the R36S: the runner's Linux kernel is much newer than the handheld's reported 4.4.189 kernel, and it does not provide the R36S Mali driver or Android framework services.
-
-See [docs/ANDROID-BIONIC-ART.md](docs/ANDROID-BIONIC-ART.md) for the runtime layout, test boundaries, and next milestones.
+See `docs/ROBLOX-COMPATIBILITY.md`, `docs/DARKZ-AR-ARCHITECTURE.md` and `docs/R36S-CAPTURE.md`.
