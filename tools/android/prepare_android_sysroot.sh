@@ -155,7 +155,9 @@ if [[ -L "$SYSROOT/system/bin/linker64" ]] && ! [[ -e "$SYSROOT/system/bin/linke
   rm "$SYSROOT/system/bin/linker64"
 fi
 if [[ ! -e "$SYSROOT/system/bin/linker64" ]]; then
-  ln -s /apex/com.android.runtime/bin/linker64 "$SYSROOT/system/bin/linker64"
+  # Relative link stays within the extracted rootfs when validated on the host
+  # and resolves to /apex/com.android.runtime/bin/linker64 inside Android.
+  ln -s ../../apex/com.android.runtime/bin/linker64 "$SYSROOT/system/bin/linker64"
 fi
 LINKER="$SYSROOT/system/bin/linker64"
 [[ -e "$LINKER" ]] || { echo "Resolved linker64 path is still missing: $LINKER -> $(readlink "$LINKER")" >&2; exit 4; }
