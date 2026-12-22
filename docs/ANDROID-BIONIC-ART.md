@@ -9,7 +9,7 @@ The workflow has two jobs:
 1. An x86-64 GitHub runner uses Android NDK r27d to compile a position-independent arm64-v8a ELF and D8 to convert the Java ART smoke test into DEX.
 2. A native ubuntu-24.04-arm GitHub runner mounts the GSI system image and selected APEX payloads, then executes the ARM64 ELF and dalvikvm directly. It does not use QEMU. This is real ARM64 execution on a modern Linux host, but it is not execution on the R36S or its 4.4-era kernel.
 
-The runtime fixture is a minimal userspace slice: system.img plus com.android.runtime, com.android.art, com.android.i18n, com.android.tzdata, and com.android.conscrypt APEXes. It is not a fully booted Android system and has no Android init, Binder services, SurfaceFlinger, vendor GPU stack, or device properties service.
+The runtime fixture is a minimal userspace slice: system.img plus com.android.runtime, com.android.art, com.android.i18n, com.android.tzdata, com.android.conscrypt, and com.android.os.statsd APEXes. It is not a fully booted Android system and has no Android init, Binder services, SurfaceFlinger, vendor GPU stack, or device properties service.
 
 ## Bionic test
 
@@ -47,5 +47,5 @@ The Android 17 GSI keeps the boot image in the system framework ISA directory, n
 
 ## APEX library visibility in the isolated loader
 
-The Android init process normally prepares linker namespaces and APEX library paths. This test fixture does not run Android init or generate /linkerconfig/ld.config.txt. To make the minimal userspace test deterministic, the harness creates a temporary merged library search view under /data/darkz-loader/lib64: it adds symlinks to shared objects from the mounted ART, Runtime, i18n, Conscrypt, system, and system_ext trees, while preserving the separately mounted Bionic libc.so, libm.so, and libdl.so. Source APEX/system files remain read-only and unchanged.
+The Android init process normally prepares linker namespaces and APEX library paths. This test fixture does not run Android init or generate /linkerconfig/ld.config.txt. To make the minimal userspace test deterministic, the harness creates a temporary merged library search view under /data/darkz-loader/lib64: it adds symlinks to shared objects from the mounted ART, Runtime, i18n, Conscrypt, StatsD, system, and system_ext trees, while preserving the separately mounted Bionic libc.so, libm.so, and libdl.so. Source APEX/system files remain read-only and unchanged.
 The merged search directory lives at /data/darkz-loader/lib64 on the writable temporary /data bind mount. The three core Bionic libraries and linker remain mounted separately and read-only at /bionic, so no attempt is made to write into a directory containing file-level mounts.
