@@ -39,3 +39,6 @@ The current native ARM64 CI report confirms that the Bionic linker reaches main,
 ## System-as-root layout
 
 The selected Android GSI uses a system-as-root directory layout inside system.img: the mounted image root contains a top-level system/ directory. The CI harness therefore binds system.img/system to /system (and system.img/system/system_ext to /system_ext when present), rather than binding the image root to /system. This exposes the actual platform libraries such as /system/lib64/liblog.so and the Android linker configuration paths.
+## ART bootstrap contract
+
+The native test selects the JNI provider explicitly with -XXlib:/apex/com.android.art/lib64/libart.so, supplies the ART boot image with -Ximage:/apex/com.android.art/javalib/boot.art, and sets the APEX-derived BOOTCLASSPATH in the AOSP-defined order (core-oj, core-libart, okhttp, bouncycastle, apache-xml, core-icu4j, conscrypt). The same class path is passed to ART through -Xbootclasspath, as the platform ART launcher does. This mirrors the critical settings used by the AOSP ART launcher instead of relying on Android init properties that are absent in the isolated test fixture.

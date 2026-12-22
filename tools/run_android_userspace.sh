@@ -173,26 +173,29 @@ if [ -z "$DALVIKVM" ]; then
   echo "No dalvikvm executable found in system or ART APEX" > "$OUT/art-runtime.log"
   art_status="NOT_AVAILABLE"
 else
-  if {
-    echo "dalvikvm ELF DT_NEEDED:"
-    readelf -d "$DALVIKVM" | grep NEEDED || true
-    echo "dalvikvm=$DALVIKVM"
-    echo "ANDROID_ROOT=/system"
-    echo "ANDROID_ART_ROOT=/apex/com.android.art"
-    ANDROID_ROOT=/system \
-    ANDROID_DATA=/data \
-    ANDROID_ART_ROOT=/apex/com.android.art \
-    ANDROID_RUNTIME_ROOT=/apex/com.android.runtime \
-    ANDROID_I18N_ROOT=/apex/com.android.i18n \
-    ANDROID_TZDATA_ROOT=/apex/com.android.tzdata \
-    LD_LIBRARY_PATH=/bionic/lib64:/apex/com.android.art/lib64:/apex/com.android.runtime/lib64/bionic:/apex/com.android.runtime/lib64:/apex/com.android.i18n/lib64:/apex/com.android.conscrypt/lib64:/system/lib64 \
-    ANDROID_LOG_TAGS='*:e' \
-    /bionic/bin/linker64 "$DALVIKVM" -cp "$DEX_FILE" org.darkz.feasibility.ArtSmoke
-  } >"$OUT/art-runtime.log" 2>&1; then
-    art_status="PASS"
+  ART_LIB=/apex/com.android.art/lib64/libart.so
+  ART_BOOT_IMAGE=/apex/com.android.art/javalib/boot.art
+  if [ ! -s "$ART_LIB" ]; then
+    echo "ART JNI provider missing: $ART_LIB" > "$OUT/art-runtime.log"
+    art_status="NOT_AVAILABLE"
+  elif [ ! -s "$ART_BOOT_IMAGE" ]; then
+    echo "ART boot image missing: $ART_BOOT_IMAGE" > "$OUT/art-runtime.log"
+    art_status="NOT_AVAILABLE"
   else
+    BOOTCLASSPATH="/apex/com.android.art/javalib/core-oj.jar:/apex/com.android.art/javalib/core-libart.jar:/apex/com.android.art/javalib/okhttp.jar:/apex/com.android.art/javalib/bouncycastle.jar:/apex/com.android.art/javalib/apache-xml.jar:/apex/com.android.i18n/javalib/core-icu4j.jar:/apex/com.android.conscrypt/javalib/conscrypt.jar"
+    {
+      echo "dalvikvm=$DALVIKVM"
+      echo "ART JNI provider=$ART_LIB"
+      echo "ART boot image=$ART_BOOT_IMAGE"
+      echo "BOOTCLASSPATH=$BOOTCLASSPATH"
+      echo "ART JNI provider DT_NEEDED:"
+      readelf -d "$ART_LIB" | grep NEEDED || true
+      echo "dalvikvm DT_NEEDED:"
+      readelf -d "$DALVIKVM" | grep NEEDED || true
+      env ANDROID_ROOT=/system ANDROID_DATA=/data ANDROID_ART_ROOT=/apex/com.android.art ANDROID_RUNTIME_ROOT=/apex/com.android.runtime ANDROID_I18N_ROOT=/apex/com.android.i18n ANDROID_TZDATA_ROOT=/apex/com.android.tzdata BOOTCLASSPATH="$BOOTCLASSPATH" LD_USE_LOAD_BIAS=1 PATH="/system/bin:$PATH" LD_LIBRARY_PATH=/bionic/lib64:/apex/com.android.art/lib64:/apex/com.android.runtime/lib64/bionic:/apex/com.android.runtime/lib64:/apex/com.android.i18n/lib64:/apex/com.android.conscrypt/lib64:/system/lib64 ANDROID_LOG_TAGS="*:e" /bionic/bin/linker64 "$DALVIKVM" "-XXlib:$ART_LIB" -Xnorelocate "-Ximage:$ART_BOOT_IMAGE" "-Xbootclasspath:$BOOTCLASSPATH" -cp "$DEX_FILE" org.darkz.feasibility.ArtSmoke
+    } >"$OUT/art-runtime.log" 2>&1
     art_rc=$?
-    art_status="FAIL (exit $art_rc)"
+    if [ "$art_rc" -eq 0 ]; then art_status="PASS"; else art_status="FAIL (exit $art_rc)"; fi
   fi
 fi
 cat "$OUT/art-runtime.log"
