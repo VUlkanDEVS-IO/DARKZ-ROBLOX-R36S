@@ -65,6 +65,10 @@ class Android17LinkerConfigTests(unittest.TestCase):
         self.assertIn("namespace.system.search.paths += /data/darkz-loader/lib64", self.config)
         self.assertIn("namespace.system.search.paths += /apex/com.android.tethering/${LIB}", self.config)
 
+    def test_art_failure_is_captured_without_erasing_runtime_log(self) -> None:
+        self.assertIn('    if {', self.runner)
+        self.assertIn('    } >"$OUT/art-runtime.log" 2>&1; then', self.runner)
+        self.assertIn('art_rc=$?', self.runner)
     def test_art_does_not_receive_global_ld_library_path(self) -> None:
         art_invocations = [
             line for line in self.runner.splitlines()

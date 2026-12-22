@@ -239,7 +239,7 @@ else
     find /system/framework -maxdepth 3 -type f \( -name core.art -o -name boot.art \) -print || true
     echo "Boot class path JAR availability:"
     oldifs="$IFS"; IFS=:; for jar in $BOOTCLASSPATH; do [ -s "$jar" ] && echo "OK $jar" || echo "MISSING $jar"; done; IFS="$oldifs"
-    {
+    if {
       echo "dalvikvm=$DALVIKVM"
       echo "ART JNI provider=$ART_LIB"
       echo "ART boot image=$ART_BOOT_IMAGE"
@@ -249,9 +249,12 @@ else
       echo "dalvikvm DT_NEEDED:"
       readelf -d "$DALVIKVM" | grep NEEDED || true
       env ANDROID_ROOT=/system ANDROID_DATA=/data ANDROID_ART_ROOT=/apex/com.android.art ANDROID_RUNTIME_ROOT=/apex/com.android.runtime ANDROID_I18N_ROOT=/apex/com.android.i18n ANDROID_TZDATA_ROOT=/apex/com.android.tzdata BOOTCLASSPATH="$BOOTCLASSPATH" LD_USE_LOAD_BIAS=1 PATH="/system/bin:$PATH" ANDROID_LOG_TAGS="*:e" LD_LIBRARY_PATH=/apex/com.android.art/lib64 /bionic/bin/linker64 "$DALVIKVM" "-XXlib:$ART_LIB" -Xnorelocate "-Ximage:$ART_BOOT_IMAGE" "-Xbootclasspath:$BOOTCLASSPATH" -cp "$DEX_FILE" org.darkz.feasibility.ArtSmoke
-    } >"$OUT/art-runtime.log" 2>&1
-    art_rc=$?
-    if [ "$art_rc" -eq 0 ]; then art_status="PASS"; else art_status="FAIL (exit $art_rc)"; fi
+    } >"$OUT/art-runtime.log" 2>&1; then
+      art_status="PASS"
+    else
+      art_rc=$?
+      art_status="FAIL (exit $art_rc)"
+    fi
   fi
 fi
 cat "$OUT/art-runtime.log"
