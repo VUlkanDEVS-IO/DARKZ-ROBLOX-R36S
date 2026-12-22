@@ -128,6 +128,13 @@ mkdir -p "$DATA_DIR/dalvik-cache" "$DATA_DIR/local/tmp" "$DATA_DIR/misc/apexdata
 chmod -R u+rwX "$DATA_DIR"
 
 echo "Android system-as-root mapping: $SYSTEM_MOUNT/system -> /system" | tee -a "$OUT/bionic-linker.log"
+echo "Scanning Android shared libraries for the isolated loader path:"
+find /system /system_ext /apex -name "*.so" -printf "%h\n" 2>/dev/null | sort -u > "$ROOT/android-lib-dirs.txt" || true
+ANDROID_NATIVE_LIB_DIRS="$(paste -sd: "$ROOT/android-lib-dirs.txt")"
+DARKZ_LD_LIBRARY_PATH="/bionic/lib64:/system/lib64:/system_ext/lib64:/apex/com.android.runtime/lib64/bionic:/apex/com.android.runtime/lib64:/apex/com.android.art/lib64:/apex/com.android.i18n/lib64:/apex/com.android.conscrypt/lib64:$ANDROID_NATIVE_LIB_DIRS"
+echo "libartpalette locations:" | tee -a "$OUT/bionic-linker.log"
+find /system /system_ext /apex -name libartpalette.so -print 2>/dev/null | tee -a "$OUT/bionic-linker.log" || true
+echo "Android shared-library directories: $(wc -l < "$ROOT/android-lib-dirs.txt")" | tee -a "$OUT/bionic-linker.log"
 echo "Bionic runtime mounts:" | tee -a "$OUT/bionic-linker.log"
 for path in /bionic/bin/linker64 /bionic/lib64/libc.so /bionic/lib64/libm.so /bionic/lib64/libdl.so /system/bin/linker64 /system/etc/ld.config.txt /apex/com.android.art/bin/dalvikvm /apex/com.android.art/bin/dalvikvm64; do
   if [ -L "$path" ]; then echo "$path -> $(readlink "$path")" | tee -a "$OUT/bionic-linker.log";
@@ -202,7 +209,7 @@ else
       readelf -d "$ART_LIB" | grep NEEDED || true
       echo "dalvikvm DT_NEEDED:"
       readelf -d "$DALVIKVM" | grep NEEDED || true
-      env ANDROID_ROOT=/system ANDROID_DATA=/data ANDROID_ART_ROOT=/apex/com.android.art ANDROID_RUNTIME_ROOT=/apex/com.android.runtime ANDROID_I18N_ROOT=/apex/com.android.i18n ANDROID_TZDATA_ROOT=/apex/com.android.tzdata BOOTCLASSPATH="$BOOTCLASSPATH" LD_USE_LOAD_BIAS=1 PATH="/system/bin:$PATH" LD_LIBRARY_PATH=/bionic/lib64:/apex/com.android.art/lib64:/apex/com.android.runtime/lib64/bionic:/apex/com.android.runtime/lib64:/apex/com.android.i18n/lib64:/apex/com.android.conscrypt/lib64:/system/lib64 ANDROID_LOG_TAGS="*:e" /bionic/bin/linker64 "$DALVIKVM" "-XXlib:$ART_LIB" -Xnorelocate "-Ximage:$ART_BOOT_IMAGE" "-Xbootclasspath:$BOOTCLASSPATH" -cp "$DEX_FILE" org.darkz.feasibility.ArtSmoke
+      env ANDROID_ROOT=/system ANDROID_DATA=/data ANDROID_ART_ROOT=/apex/com.android.art ANDROID_RUNTIME_ROOT=/apex/com.android.runtime ANDROID_I18N_ROOT=/apex/com.android.i18n ANDROID_TZDATA_ROOT=/apex/com.android.tzdata BOOTCLASSPATH="$BOOTCLASSPATH" LD_USE_LOAD_BIAS=1 PATH="/system/bin:$PATH" LD_LIBRARY_PATH="$DARKZ_LD_LIBRARY_PATH" ANDROID_LOG_TAGS="*:e" /bionic/bin/linker64 "$DALVIKVM" "-XXlib:$ART_LIB" -Xnorelocate "-Ximage:$ART_BOOT_IMAGE" "-Xbootclasspath:$BOOTCLASSPATH" -cp "$DEX_FILE" org.darkz.feasibility.ArtSmoke
     } >"$OUT/art-runtime.log" 2>&1
     art_rc=$?
     if [ "$art_rc" -eq 0 ]; then art_status="PASS"; else art_status="FAIL (exit $art_rc)"; fi
