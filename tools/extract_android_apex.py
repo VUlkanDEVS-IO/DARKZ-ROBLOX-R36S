@@ -76,7 +76,7 @@ def main() -> int:
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--modules", nargs="+", default=[
         "com.android.runtime", "com.android.art", "com.android.i18n",
-        "com.android.tzdata", "com.android.conscrypt", "com.android.os.statsd",
+        "com.android.tzdata", "com.android.conscrypt", "com.android.os.statsd", "com.android.tethering",
     ])
     args = parser.parse_args()
     args.output_dir.mkdir(parents=True, exist_ok=True)

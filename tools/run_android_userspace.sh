@@ -26,7 +26,7 @@ cleanup() {
   for target in /bionic/lib64/libdl.so /bionic/lib64/libm.so /bionic/lib64/libc.so /bionic/bin/linker64; do
     sudo umount -lf "$target" >/dev/null 2>&1
   done
-  for module in com.android.os.statsd com.android.conscrypt com.android.tzdata com.android.i18n com.android.art com.android.runtime; do
+  for module in com.android.tethering com.android.os.statsd com.android.conscrypt com.android.tzdata com.android.i18n com.android.art com.android.runtime; do
     sudo umount -lf "/apex/$module" >/dev/null 2>&1
   done
   sudo umount -lf /linkerconfig >/dev/null 2>&1
@@ -78,14 +78,14 @@ echo "[3/5] Extracting and mounting Bionic/ART APEX modules"
 python3 "$WORKSPACE/tools/extract_android_apex.py" \
   --system-apex-dir "$SYSTEM_MOUNT" \
   --output-dir "$APEX_IMAGES" \
-  --modules com.android.runtime com.android.art com.android.i18n com.android.tzdata com.android.conscrypt com.android.os.statsd \
+  --modules com.android.runtime com.android.art com.android.i18n com.android.tzdata com.android.conscrypt com.android.os.statsd com.android.tethering \
   | tee -a "$OUT/bionic-linker.log"
 
 for target in /system /apex /data /linkerconfig; do
   if mountpoint -q "$target"; then fail "Refusing to replace existing mount at $target"; fi
 done
 sudo mkdir -p /system /apex /data
-for module in com.android.runtime com.android.art com.android.i18n com.android.tzdata com.android.conscrypt com.android.os.statsd; do
+for module in com.android.runtime com.android.art com.android.i18n com.android.tzdata com.android.conscrypt com.android.os.statsd com.android.tethering; do
   module_dir="$APEX_IMAGES/$module"
   image="$module_dir/apex_payload.raw.img"
   flat_marker="$module_dir/flattened-source.txt"
@@ -177,6 +177,7 @@ for root in \
   /apex/com.android.i18n/lib64 \
   /apex/com.android.conscrypt/lib64 \
   /apex/com.android.os.statsd/lib64 \
+  /apex/com.android.tethering/lib64 \
   /system/lib64 \
   /system_ext/lib64; do
   [ -d "$root" ] || continue
@@ -289,7 +290,7 @@ cat "$OUT/art-runtime.log"
   echo "- Execution CPU: $(uname -m) (native ARM64; no QEMU)"
   echo "- Host kernel: $(uname -r) (not the R36S kernel)"
   echo "- Android system partition: mounted read-only"
-  echo "- APEX modules: com.android.runtime, com.android.art, com.android.i18n, com.android.tzdata, com.android.conscrypt, com.android.os.statsd"
+  echo "- APEX modules: com.android.runtime, com.android.art, com.android.i18n, com.android.tzdata, com.android.conscrypt, com.android.os.statsd, com.android.tethering"
   echo "- Bionic linker smoke: $bionic_status"
   echo "- ART DEX execution: $art_status"
   echo
