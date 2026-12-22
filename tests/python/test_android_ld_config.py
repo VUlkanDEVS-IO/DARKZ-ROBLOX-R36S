@@ -43,7 +43,10 @@ class Android17LinkerConfigTests(unittest.TestCase):
             if "/bionic/bin/linker64" in line and '"$DALVIKVM"' in line
         ]
         self.assertEqual(len(art_invocations), 1)
-        self.assertNotIn("LD_LIBRARY_PATH=", art_invocations[0])
+        self.assertIn("LD_LIBRARY_PATH=/apex/com.android.art/lib64", art_invocations[0])
+        self.assertNotIn("DARKZ_LD_LIBRARY_PATH", art_invocations[0])
+        self.assertNotIn("/bionic/lib64", art_invocations[0])
+        self.assertNotIn("/system/lib64", art_invocations[0])
 
 
 if __name__ == "__main__":
