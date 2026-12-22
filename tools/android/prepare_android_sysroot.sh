@@ -146,6 +146,13 @@ for module in com.android.runtime com.android.art com.android.i18n com.android.c
 done
 
 echo "[4/4] Validating runtime layout"
+# The linker is part of the runtime APEX. SDK system images do not always
+# materialize the /system/bin/linker64 compatibility symlink. QEMU resolves
+# the ELF PT_INTERP from the rootfs, so recreate this Android mount-time link.
+mkdir -p "$SYSROOT/system/bin"
+if [[ ! -e "$SYSROOT/system/bin/linker64" ]]; then
+  ln -s /apex/com.android.runtime/bin/linker64 "$SYSROOT/system/bin/linker64"
+fi
 LINKER="$SYSROOT/system/bin/linker64"
 if [[ ! -e "$LINKER" ]]; then
   LINKER="$SYSROOT/apex/com.android.runtime/bin/linker64"
@@ -165,6 +172,15 @@ done
   echo "system_image=android-35;default;arm64-v8a"
   echo "linker=$LINKER"
   echo "dalvikvm=$DALVIK"
+  echo "linker64_symlink=$(readlink "$SYSROOT/system/bin/linker64" || true)"
+  echo "system_lib64_core:"
+  for lib in libc.so libdl.so libm.so liblog.so libandroid.so; do
+    if [[ -e "$SYSROOT/system/lib64/$lib" ]]; then
+      ls -l "$SYSROOT/system/lib64/$lib"
+    fi
+  done
+  echo "runtime_apex_lib64:"
+  find "$SYSROOT/apex/com.android.runtime/lib64" -maxdepth 3 -type f -o -type l 2>/dev/null | sort | head -n 100
   echo "runtime_apex=$SYSROOT/apex/com.android.runtime"
   echo "art_apex=$SYSROOT/apex/com.android.art"
   echo "system_framework=$SYSROOT/system/framework"
