@@ -6,6 +6,7 @@ SYSROOT="${1:-$PWD/out/android-rootfs}"
 IMAGE="$SDK_ROOT/system-images/android-35/default/arm64-v8a/system.img"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SPARSE_CONVERTER="$SCRIPT_DIR/sparse_image.py"
+GPT_EXTRACTOR="$SCRIPT_DIR/extract_gpt_partition.py"
 WORK="$PWD/out/android-image-work"
 
 for tool in debugfs unzip file qemu-aarch64; do
@@ -49,8 +50,19 @@ extract_filesystem() {
 }
 
 echo "[1/3] Expanding Android 15 ARM64 system image"
-materialize_image "$IMAGE" "$WORK/system.raw"
-extract_filesystem "$WORK/system.raw" "$SYSROOT/system" "$WORK/system-extract.log"
+materialize_image "$IMAGE" "$WORK/system.disk.raw"
+SYSTEM_FS="$WORK/system.disk.raw"
+SYSTEM_DESC="$(file -b "$SYSTEM_FS")"
+case "$SYSTEM_DESC" in
+  *ext4*|*ext2*|*ext3*|*EROFS*)
+    ;;
+  *)
+    echo "System image is a partitioned disk: $SYSTEM_DESC"
+    python3 "$GPT_EXTRACTOR" "$SYSTEM_FS" "$WORK/system.partition.raw" --label system
+    SYSTEM_FS="$WORK/system.partition.raw"
+    ;;
+esac
+extract_filesystem "$SYSTEM_FS" "$SYSROOT/system" "$WORK/system-extract.log"
 
 echo "[2/3] Extracting isolated Android runtime APEX modules"
 for module in com.android.runtime com.android.art com.android.i18n com.android.conscrypt com.android.tzdata; do

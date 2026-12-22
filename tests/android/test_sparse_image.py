@@ -3,10 +3,13 @@ import struct
 import sys
 import tempfile
 import unittest
+import uuid
+import zlib
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "android"))
 import sparse_image
+import extract_gpt_partition
 
 
 class SparseImageTests(unittest.TestCase):
@@ -40,6 +43,47 @@ class SparseImageTests(unittest.TestCase):
             source.write_bytes(b"not-a-sparse-image")
             with self.assertRaises(ValueError):
                 sparse_image.convert(str(source), str(output))
+
+
+class GptPartitionTests(unittest.TestCase):
+    def test_extracts_named_system_partition(self):
+        sector = 512
+        total_sectors = 64
+        entry_size = 128
+        entries = bytearray(4 * entry_size)
+
+        def entry(index, name, first, last):
+            off = index * entry_size
+            entries[off:off+16] = uuid.UUID("ebd0a0a2-b9e5-4433-87c0-68b6b72699c7").bytes_le
+            entries[off+16:off+32] = uuid.UUID(int=index+1).bytes_le
+            struct.pack_into("<QQQ", entries, off+32, first, last, 0)
+            entries[off+56:off+128] = name.encode("utf-16le").ljust(72, b"\0")
+
+        entry(0, "system", 8, 15)
+        entry(1, "userdata", 16, 23)
+        entries_crc = zlib.crc32(entries) & 0xFFFFFFFF
+
+        header = struct.pack(
+            extract_gpt_partition.GPT_HEADER_FORMAT,
+            extract_gpt_partition.GPT_SIGNATURE, 0x00010000, 92, 0, 0,
+            1, total_sectors-1, 34, total_sectors-34,
+            uuid.UUID(int=99).bytes_le, 2, 4, entry_size, entries_crc
+        )
+        header = bytearray(header)
+        struct.pack_into("<I", header, 16, zlib.crc32(header) & 0xFFFFFFFF)
+
+        disk = bytearray(total_sectors * sector)
+        disk[sector:sector+len(header)] = header
+        disk[2*sector:2*sector+len(entries)] = entries
+        disk[8*sector:16*sector] = b"S" * (8 * sector)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            source = pathlib.Path(tmp) / "disk.img"
+            output = pathlib.Path(tmp) / "system.img"
+            source.write_bytes(disk)
+            part = extract_gpt_partition.extract(str(source), str(output), "system")
+            self.assertEqual(part["first_lba"], 8)
+            self.assertEqual(output.read_bytes(), b"S" * (8 * sector))
 
 
 if __name__ == "__main__":
