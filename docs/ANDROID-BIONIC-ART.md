@@ -58,3 +58,4 @@ The ART process is launched without a global LD_LIBRARY_PATH: the AOSP-style nam
 ## Android 17 ART linker configuration
 
 The CI test now starts from the AOSP Android 17 product-enabled/com.android.art/ld.config.txt golden configuration (platform/system/linkerconfig, revision 1eeb1b0cb977a7b0f332d52c2768be96c492d1e4) committed as config/android17-art-ld.config.txt. The harness adds only temporary search and permitted paths for the merged diagnostic library directory and the Tethering APEX. It mounts com.android.resolv as well because the official graph declares and links its com_android_resolv namespace. This replaces the earlier handwritten namespace approximation.
+The isolated ART namespace adds libz.so to its explicit system-namespace shared-library link. The Android 17 ART runtime's libunwindstack dependency needs this platform library; exposing it through the namespace link preserves the one shared system copy rather than adding a global linker search path.

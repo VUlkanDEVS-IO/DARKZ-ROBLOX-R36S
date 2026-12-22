@@ -69,6 +69,7 @@ namespace.com_android_art.link.system.shared_libs += libdl.so
 namespace.com_android_art.link.system.shared_libs += libdl_android.so
 namespace.com_android_art.link.system.shared_libs += liblog.so
 namespace.com_android_art.link.system.shared_libs += libm.so
+namespace.com_android_art.link.system.shared_libs += libz.so
 namespace.com_android_art.link.system.shared_libs += libc.so
 namespace.com_android_art.link.system.shared_libs += libdl.so
 namespace.com_android_art.link.system.shared_libs += libdl_android.so
