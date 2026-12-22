@@ -128,8 +128,9 @@ mkdir -p "$DATA_DIR/dalvik-cache" "$DATA_DIR/local/tmp" "$DATA_DIR/misc/apexdata
 chmod -R u+rwX "$DATA_DIR"
 
 echo "Android system-as-root mapping: $SYSTEM_MOUNT/system -> /system" | tee -a "$OUT/bionic-linker.log"
-echo "[3c/5] Building a temporary merged Bionic library search view"
-sudo chown "$(id -u):$(id -g)" /bionic/lib64
+echo "[3c/5] Building a writable merged Bionic library view under /data"
+MERGED_LIB_DIR=/data/darkz-loader/lib64
+mkdir -p "$MERGED_LIB_DIR"
 MERGED_LIB_COUNT=0
 for root in \
   /apex/com.android.art/lib64 \
@@ -140,22 +141,22 @@ for root in \
   /system/lib64 \
   /system_ext/lib64; do
   [ -d "$root" ] || continue
-  while IFS= read -r -d '' library; do
+  while IFS= read -r -d "" library; do
     name="$(basename "$library")"
     case "$name" in libc.so|libm.so|libdl.so) continue ;; esac
-    destination="/bionic/lib64/$name"
+    destination="$MERGED_LIB_DIR/$name"
     if [ ! -e "$destination" ] && [ ! -L "$destination" ]; then
       ln -s "$library" "$destination"
       MERGED_LIB_COUNT=$((MERGED_LIB_COUNT + 1))
     fi
-  done < <(find "$root" -name '*.so' -print0 2>/dev/null)
+  done < <(find "$root" -name "*.so" -print0 2>/dev/null)
 done
 echo "Merged library symlinks created: $MERGED_LIB_COUNT"
-ls -l /bionic/lib64/libartpalette.so 2>/dev/null || true
+ls -l "$MERGED_LIB_DIR/libartpalette.so" 2>/dev/null || true
 echo "Scanning Android shared libraries for the isolated loader path:"
 find /system /system_ext /apex -name "*.so" -printf "%h\n" 2>/dev/null | sort -u > "$ROOT/android-lib-dirs.txt" || true
 ANDROID_NATIVE_LIB_DIRS="$(paste -sd: "$ROOT/android-lib-dirs.txt")"
-DARKZ_LD_LIBRARY_PATH="/bionic/lib64:/system/lib64:/system_ext/lib64:/apex/com.android.runtime/lib64/bionic:/apex/com.android.runtime/lib64:/apex/com.android.art/lib64:/apex/com.android.i18n/lib64:/apex/com.android.conscrypt/lib64:$ANDROID_NATIVE_LIB_DIRS"
+DARKZ_LD_LIBRARY_PATH="/data/darkz-loader/lib64:/bionic/lib64:/system/lib64:/system_ext/lib64:/apex/com.android.runtime/lib64/bionic:/apex/com.android.runtime/lib64:/apex/com.android.art/lib64:/apex/com.android.i18n/lib64:/apex/com.android.conscrypt/lib64:$ANDROID_NATIVE_LIB_DIRS"
 echo "libartpalette locations:" | tee -a "$OUT/bionic-linker.log"
 find /system /system_ext /apex -name libartpalette.so -print 2>/dev/null | tee -a "$OUT/bionic-linker.log" || true
 echo "Android shared-library directories: $(wc -l < "$ROOT/android-lib-dirs.txt")" | tee -a "$OUT/bionic-linker.log"
@@ -175,7 +176,7 @@ for config in /system/etc/ld.config.arm64-v8a.txt /system/etc/ld.config.txt /ape
   if [ -f "$config" ]; then echo "linker config present: $config" | tee -a "$OUT/bionic-linker.log"; fi
 done
 readelf -l "$BIONIC_BIN" | grep -F "/bionic/bin/linker64" | tee -a "$OUT/bionic-linker.log"
-if env ANDROID_ROOT=/system ANDROID_RUNTIME_ROOT=/apex/com.android.runtime ANDROID_I18N_ROOT=/apex/com.android.i18n ANDROID_TZDATA_ROOT=/apex/com.android.tzdata LD_LIBRARY_PATH=/bionic/lib64:/apex/com.android.runtime/lib64/bionic:/system/lib64 "$BIONIC_BIN" >>"$OUT/bionic-linker.log" 2>&1; then
+if env ANDROID_ROOT=/system ANDROID_RUNTIME_ROOT=/apex/com.android.runtime ANDROID_I18N_ROOT=/apex/com.android.i18n ANDROID_TZDATA_ROOT=/apex/com.android.tzdata LD_LIBRARY_PATH="$DARKZ_LD_LIBRARY_PATH" "$BIONIC_BIN" >>"$OUT/bionic-linker.log" 2>&1; then
   bionic_status="PASS"
 else
   bionic_rc=$?
