@@ -72,18 +72,53 @@ case "$SYSTEM_DESC" in
 esac
 extract_filesystem "$SYSTEM_FS" "$SYSROOT/system" "$WORK/system-extract.log"
 
-echo "[2/3] Extracting isolated Android runtime APEX modules"
+echo "[2/4] Expanding optional Android logical partitions that may hold APEX packages"
+if [[ -f "$WORK/super.partition.raw" ]]; then
+  for logical in system_ext product vendor; do
+    logical_image="$WORK/$logical.logical.raw"
+    if python3 "$LP_EXTRACTOR" "$WORK/super.partition.raw" "$logical_image" --partition "$logical" >"$WORK/$logical-lp.log" 2>&1; then
+      extract_filesystem "$logical_image" "$SYSROOT/$logical" "$WORK/$logical-extract.log" || {
+        echo "Optional partition $logical could not be expanded."
+        cat "$WORK/$logical-extract.log" >&2
+      }
+    else
+      echo "Optional logical partition $logical is absent or unavailable."
+      cat "$WORK/$logical-lp.log"
+    fi
+  done
+fi
+
+echo "[3/4] Locating and extracting isolated Android runtime APEX modules"
 for module in com.android.runtime com.android.art com.android.i18n com.android.conscrypt com.android.tzdata; do
   out="$SYSROOT/apex/$module"
-  flat="$SYSROOT/system/apex/$module"
-  if [[ -d "$flat" ]]; then
-    mkdir -p "$out"
+  mkdir -p "$out"
+  flat=""
+  package=""
+  for root in "$SYSROOT/system" "$SYSROOT/system_ext" "$SYSROOT/product" "$SYSROOT/vendor"; do
+    [[ -d "$root" ]] || continue
+    if [[ -z "$flat" ]]; then
+      flat="$(find -L "$root" -type d \( -name "$module" -o -name "$module@*" \) -print -quit 2>/dev/null || true)"
+    fi
+    if [[ -z "$package" ]]; then
+      package="$(find "$root" -type f \( -name "$module.apex" -o -name "$module.capex" -o -name "$module@*.apex" -o -name "$module@*.capex" \) -print -quit 2>/dev/null || true)"
+    fi
+  done
+
+  if [[ -n "$flat" ]]; then
+    echo "Using flattened APEX directory: $flat"
     cp -a "$flat/." "$out/"
     continue
   fi
 
-  package="$(find "$SYSROOT/system/apex" -maxdepth 1 -type f \( -name "$module.apex" -o -name "$module.capex" \) -print -quit)"
-  [[ -n "$package" ]] || { echo "Required APEX not found: $module" >&2; exit 3; }
+  [[ -n "$package" ]] || {
+    echo "Required APEX not found: $module" >&2
+    echo "APEX-related paths under extracted partitions:" >&2
+    for root in "$SYSROOT/system" "$SYSROOT/system_ext" "$SYSROOT/product" "$SYSROOT/vendor"; do
+      [[ -d "$root" ]] && find -L "$root" -maxdepth 5 \( -iname '*apex*' -o -iname '*runtime*' -o -iname '*art*' \) -print 2>/dev/null | head -n 160 >&2
+    done
+    exit 3
+  }
+  echo "Using APEX package: $package"
   apex="$WORK/$module.apex"
   if [[ "$package" == *.capex ]]; then
     unzip -p "$package" original_apex > "$apex"
@@ -98,7 +133,7 @@ for module in com.android.runtime com.android.art com.android.i18n com.android.c
   extract_filesystem "$payload_raw" "$out" "$WORK/$module-extract.log"
 done
 
-echo "[3/3] Validating runtime layout"
+echo "[4/4] Validating runtime layout"
 LINKER="$SYSROOT/system/bin/linker64"
 if [[ ! -e "$LINKER" ]]; then
   LINKER="$SYSROOT/apex/com.android.runtime/bin/linker64"
