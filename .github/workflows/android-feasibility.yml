@@ -13,6 +13,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
       - name: Install NDK and build tools
         run: sdkmanager "ndk;27.2.12479018" "build-tools;35.0.0" "platforms;android-35"
       - name: Build Bionic ARM64 executable
