@@ -24,3 +24,17 @@ Roblox does not officially support Linux. Luau alone is not the Roblox engine. A
 - Historical kernel report: 4.4.189 (must be verified on device)
 
 See docs/DARKZ-AR-ARCHITECTURE.md, docs/ANDROID-FEASIBILITY.md and docs/BUILD.md.
+
+
+## DARKZ-AR: isolated Bionic and ART validation
+
+A second GitHub Actions workflow, **DARKZ isolated Bionic and ART**, now separates cross-compilation from native ARM64 runtime testing:
+
+- An x86-64 runner builds the Android/Bionic ARM64 ELF with NDK r27d and generates DEX with D8.
+- A native ARM64 runner mounts a temporary AOSP system partition and the runtime/ART APEX modules, then runs the ELF through Android's real linker and invokes dalvikvm directly.
+- The GSI is downloaded for the run and SHA-256 checked. The GSI and its Android runtime libraries are not committed or uploaded as artifacts.
+- The test output contains only the small DARKZ ELF, DEX payload, and test logs.
+
+This is native ARM64 Linux execution on a modern GitHub runner, not QEMU. It is still not a test on the R36S: the runner's Linux kernel is much newer than the handheld's reported 4.4.189 kernel, and it does not provide the R36S Mali driver or Android framework services.
+
+See [docs/ANDROID-BIONIC-ART.md](docs/ANDROID-BIONIC-ART.md) for the runtime layout, test boundaries, and next milestones.

@@ -1,0 +1,27 @@
+# Isolated Android Bionic + ART test
+
+This stage uses an official AOSP-only ARM64 GSI as a temporary CI test fixture. The pinned image is Android 17 QPR2 (CP4A.261205.010, 8 December 2026). The image is downloaded from Google's Android developer distribution and SHA-256 checked before use. Neither the GSI nor extracted Android runtime files are committed or uploaded as workflow artifacts.
+
+## Execution model
+
+The workflow has two jobs:
+
+1. An x86-64 GitHub runner uses Android NDK r27d to compile a position-independent arm64-v8a ELF and D8 to convert the Java ART smoke test into DEX.
+2. A native ubuntu-24.04-arm GitHub runner mounts the GSI system image and selected APEX payloads, then executes the ARM64 ELF and dalvikvm directly. It does not use QEMU. This is real ARM64 execution on a modern Linux host, but it is not execution on the R36S or its 4.4-era kernel.
+
+The runtime fixture is a minimal userspace slice: system.img plus com.android.runtime, com.android.art, com.android.i18n, com.android.tzdata, and com.android.conscrypt APEXes. It is not a fully booted Android system and has no Android init, Binder services, SurfaceFlinger, vendor GPU stack, or device properties service.
+
+## Bionic test
+
+bionic_smoke.c is linked against Android/Bionic APIs, with ELF interpreter /system/bin/linker64. It must reach main, dynamically load libm.so through Bionic dlopen, resolve cos through dlsym, and execute the resolved ARM64 function. This tests the real Android linker and a real Bionic shared library rather than only verifying NDK link-time stubs.
+
+## ART test
+
+ArtSmoke.java is compiled to DEX with D8, then passed to the GSI's dalvikvm. A successful result proves that the selected ART runtime can initialize and execute this small DEX program in the isolated userspace slice. It does not prove Android Framework or Roblox compatibility.
+
+## Important boundaries
+
+- The Android GSI is used temporarily for developer validation. The GSI and runtime libraries are deliberately excluded from the repository and uploaded artifacts; consult the license terms shown on Google's download page.
+- GitHub's ARM64 runner uses a much newer Linux kernel than the R36S. Native success there does not establish compatibility with the R36S kernel 4.4.189.
+- No authentication, attestation, anti-cheat, or device-integrity bypasses are included.
+- A complete Android framework and graphics/audio bridge remain separate milestones.

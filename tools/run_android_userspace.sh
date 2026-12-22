@@ -1,0 +1,161 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+WORKSPACE="$(cd "$(dirname "$0")/.." && pwd)"
+OUT="$WORKSPACE/out"
+GSI_ZIP="$RUNNER_TEMP/darkz-gsi-cache/aosp-arm64-cp4a.zip"
+ROOT="$RUNNER_TEMP/darkz-android17-userspace"
+SYSTEM_SPARSE="$ROOT/system.img"
+SYSTEM_RAW="$ROOT/system.raw.img"
+SYSTEM_MOUNT="$ROOT/system"
+APEX_IMAGES="$ROOT/apex-images"
+APEX_MOUNT="$ROOT/apex"
+DATA_DIR="$ROOT/data"
+BIONIC_BIN="$OUT/native/darkz-bionic-smoke"
+DEX_FILE="$OUT/dex/classes.dex"
+GSI_SHA256="d7a143cd766466469078c68bad82ab4e97d0276b4c6da5059875692108ce98db"
+
+mkdir -p "$OUT" "$ROOT" "$SYSTEM_MOUNT" "$APEX_IMAGES" "$APEX_MOUNT" "$DATA_DIR"
+: > "$OUT/bionic-linker.log"
+: > "$OUT/art-runtime.log"
+REPORT="$OUT/runtime-report.md"
+bionic_status="NOT_RUN"
+art_status="NOT_RUN"
+
+cleanup() {
+  set +e
+  for target in /data /apex /system; do sudo umount -lf "$target" >/dev/null 2>&1; done
+  for module in com.android.conscrypt com.android.tzdata com.android.i18n com.android.art com.android.runtime; do
+    sudo umount -lf "$APEX_MOUNT/$module" >/dev/null 2>&1
+  done
+  if mountpoint -q "$SYSTEM_MOUNT"; then sudo umount -lf "$SYSTEM_MOUNT" >/dev/null 2>&1; fi
+}
+trap cleanup EXIT
+
+fail() {
+  echo "ERROR: $*" | tee -a "$OUT/bionic-linker.log" >&2
+  exit 1
+}
+[ -s "$GSI_ZIP" ] || fail "Official AOSP GSI archive not found at $GSI_ZIP"
+[ -x "$BIONIC_BIN" ] || fail "Bionic test executable missing: $BIONIC_BIN"
+[ -s "$DEX_FILE" ] || fail "DEX test payload missing: $DEX_FILE"
+echo "$GSI_SHA256  $GSI_ZIP" | sha256sum --check - || fail "GSI SHA-256 mismatch"
+
+echo "[1/5] Extracting the GSI system image"
+python3 - "$GSI_ZIP" "$SYSTEM_SPARSE" <<'PY'
+import sys, zipfile
+from pathlib import Path
+archive, destination = Path(sys.argv[1]), Path(sys.argv[2])
+with zipfile.ZipFile(archive) as z:
+    candidates = [n for n in z.namelist() if n.endswith("/system.img") or n == "system.img"]
+    if not candidates:
+        raise SystemExit("GSI ZIP contains no system.img")
+    member = min(candidates, key=len)
+    print(f"Using {member}; uncompressed bytes={z.getinfo(member).file_size}")
+    with z.open(member) as src, destination.open("wb") as dst:
+        while True:
+            block = src.read(1024 * 1024)
+            if not block:
+                break
+            dst.write(block)
+PY
+file "$SYSTEM_SPARSE" | tee -a "$OUT/bionic-linker.log"
+python3 "$WORKSPACE/tools/android_sparse.py" "$SYSTEM_SPARSE" "$SYSTEM_RAW" | tee -a "$OUT/bionic-linker.log"
+file "$SYSTEM_RAW" | tee -a "$OUT/bionic-linker.log"
+
+echo "[2/5] Mounting the system partition"
+sudo mount -t ext4 -o loop,ro,noload "$SYSTEM_RAW" "$SYSTEM_MOUNT" \
+  || fail "Could not mount GSI system.img as ext4"
+[ -d "$SYSTEM_MOUNT/apex" ] || fail "Mounted system image has no /apex directory"
+[ -e "$SYSTEM_MOUNT/bin/linker64" ] || [ -L "$SYSTEM_MOUNT/bin/linker64" ] || fail "GSI does not provide /system/bin/linker64"
+echo "linker64=$(readlink "$SYSTEM_MOUNT/bin/linker64" || true)" | tee -a "$OUT/bionic-linker.log"
+
+echo "[3/5] Extracting and mounting Bionic/ART APEX modules"
+python3 "$WORKSPACE/tools/extract_android_apex.py" \
+  --system-apex-dir "$SYSTEM_MOUNT/apex" \
+  --output-dir "$APEX_IMAGES" \
+  --modules com.android.runtime com.android.art com.android.i18n com.android.tzdata com.android.conscrypt \
+  | tee -a "$OUT/bionic-linker.log"
+
+for module in com.android.runtime com.android.art com.android.i18n com.android.tzdata com.android.conscrypt; do
+  image="$APEX_IMAGES/$module/apex_payload.raw.img"
+  target="$APEX_MOUNT/$module"
+  [ -s "$image" ] || fail "Missing raw APEX image for $module"
+  mkdir -p "$target"
+  sudo mount -t ext4 -o loop,ro,noload "$image" "$target" \
+    || fail "Could not mount APEX payload for $module"
+done
+
+echo "[4/5] Binding Android absolute paths for native Linux ARM64 execution"
+for target in /system /apex /data; do
+  if mountpoint -q "$target"; then fail "Refusing to replace existing mount at $target"; fi
+done
+sudo mkdir -p /system /apex /data
+sudo mount --bind "$SYSTEM_MOUNT" /system
+sudo mount --bind "$APEX_MOUNT" /apex
+sudo mount --bind "$DATA_DIR" /data
+mkdir -p "$DATA_DIR/dalvik-cache" "$DATA_DIR/local/tmp" "$DATA_DIR/misc/apexdata/com.android.art"
+chmod -R u+rwX "$DATA_DIR"
+
+echo "Host arch: $(uname -m)" | tee -a "$OUT/bionic-linker.log"
+echo "Host kernel: $(uname -r)" | tee -a "$OUT/bionic-linker.log"
+echo "Android linker: $(readlink -f /system/bin/linker64)" | tee -a "$OUT/bionic-linker.log"
+readelf -l "$BIONIC_BIN" | grep -F '/system/bin/linker64' | tee -a "$OUT/bionic-linker.log"
+if env ANDROID_ROOT=/system ANDROID_RUNTIME_ROOT=/apex/com.android.runtime ANDROID_I18N_ROOT=/apex/com.android.i18n ANDROID_TZDATA_ROOT=/apex/com.android.tzdata "$BIONIC_BIN" >>"$OUT/bionic-linker.log" 2>&1; then
+  bionic_status="PASS"
+else
+  bionic_rc=$?
+  bionic_status="FAIL (exit $bionic_rc)"
+fi
+cat "$OUT/bionic-linker.log"
+
+echo "[5/5] Launching ART dalvikvm with the generated DEX"
+DALVIKVM=""
+for candidate in \
+  /apex/com.android.art/bin/dalvikvm \
+  /apex/com.android.art/bin/dalvikvm64 \
+  /system/bin/dalvikvm \
+  /system/bin/dalvikvm64; do
+  if [ -x "$candidate" ]; then DALVIKVM="$candidate"; break; fi
+done
+if [ -z "$DALVIKVM" ]; then
+  echo "No dalvikvm executable found in system or ART APEX" > "$OUT/art-runtime.log"
+  art_status="NOT_AVAILABLE"
+else
+  if {
+    echo "dalvikvm=$DALVIKVM"
+    echo "ANDROID_ROOT=/system"
+    echo "ANDROID_ART_ROOT=/apex/com.android.art"
+    ANDROID_ROOT=/system \
+    ANDROID_DATA=/data \
+    ANDROID_ART_ROOT=/apex/com.android.art \
+    ANDROID_RUNTIME_ROOT=/apex/com.android.runtime \
+    ANDROID_I18N_ROOT=/apex/com.android.i18n \
+    ANDROID_TZDATA_ROOT=/apex/com.android.tzdata \
+    ANDROID_LOG_TAGS='*:e' \
+    "$DALVIKVM" -cp "$DEX_FILE" org.darkz.feasibility.ArtSmoke
+  } >"$OUT/art-runtime.log" 2>&1; then
+    art_status="PASS"
+  else
+    art_rc=$?
+    art_status="FAIL (exit $art_rc)"
+  fi
+fi
+cat "$OUT/art-runtime.log"
+
+{
+  echo "# DARKZ isolated Android userspace report"
+  echo
+  echo "- GSI: Android 17 QPR2 AOSP ARM64, CP4A.261205.010"
+  echo "- GSI SHA-256: $GSI_SHA256"
+  echo "- Execution CPU: $(uname -m) (native ARM64; no QEMU)"
+  echo "- Host kernel: $(uname -r) (not the R36S kernel)"
+  echo "- Android system partition: mounted read-only"
+  echo "- APEX modules: com.android.runtime, com.android.art, com.android.i18n, com.android.tzdata, com.android.conscrypt"
+  echo "- Bionic linker smoke: $bionic_status"
+  echo "- ART DEX execution: $art_status"
+  echo
+  echo "This test does not boot Android, emulate Android Framework services, test Mali/GLES, or prove compatibility with the R36S kernel."
+} > "$REPORT"
+echo "Bionic: $bionic_status"
+echo "ART: $art_status"
+[ "$bionic_status" = "PASS" ] && [ "$art_status" = "PASS" ] || exit 1

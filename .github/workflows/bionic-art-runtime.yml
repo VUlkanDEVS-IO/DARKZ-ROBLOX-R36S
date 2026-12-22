@@ -1,0 +1,128 @@
+name: DARKZ isolated Bionic and ART
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'tests/android/**'
+      - 'tests/python/**'
+      - 'tools/android_sparse.py'
+      - 'tools/extract_android_apex.py'
+      - 'tools/run_android_userspace.sh'
+      - 'docs/ANDROID-BIONIC-ART.md'
+      - '.github/workflows/bionic-art-runtime.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-android-payloads:
+    name: Build Android ARM64 ELF and DEX
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test Android image tooling
+        run: |
+          python3 -m py_compile tools/android_sparse.py tools/extract_android_apex.py
+          python3 -m unittest discover -s tests/python -v
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android NDK and D8
+        run: sdkmanager "ndk;27.2.12479018" "build-tools;35.0.0" "platforms;android-35"
+
+      - name: Build Bionic ARM64 executable
+        shell: bash
+        run: |
+          set -euo pipefail
+          NDK="$ANDROID_HOME/ndk/27.2.12479018"
+          mkdir -p out/native out/classes out/dex
+          "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android23-clang" \
+            -Wall -Wextra -Werror -O2 -fPIE -pie \
+            tests/android/bionic_smoke.c -ldl -o out/native/darkz-bionic-smoke
+          file out/native/darkz-bionic-smoke
+          readelf -h out/native/darkz-bionic-smoke
+          readelf -l out/native/darkz-bionic-smoke
+          readelf -d out/native/darkz-bionic-smoke
+          readelf -l out/native/darkz-bionic-smoke | grep -F '/system/bin/linker64'
+
+      - name: Compile Java and generate DEX
+        shell: bash
+        run: |
+          set -euo pipefail
+          javac --release 8 -Xlint:-options -d out/classes tests/android/ArtSmoke.java
+          "$ANDROID_HOME/build-tools/35.0.0/d8" --min-api 23 \
+            --output out/dex out/classes/org/darkz/feasibility/ArtSmoke.class
+          test -s out/dex/classes.dex
+          sha256sum out/native/darkz-bionic-smoke out/dex/classes.dex
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: darkz-arm64-elf-and-dex
+          path: |
+            out/native/darkz-bionic-smoke
+            out/dex/classes.dex
+          if-no-files-found: error
+          retention-days: 7
+
+  run-isolated-android-userspace:
+    name: Run real Bionic linker and ART on ARM64
+    needs: build-android-payloads
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: darkz-arm64-elf-and-dex
+          path: out
+
+      - name: Install image and filesystem tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y e2fsprogs file unzip binutils
+
+      - name: Download and verify official AOSP ARM64 GSI
+        shell: bash
+        env:
+          GSI_URL: https://dl.google.com/developers/android/cinnamonbun/images/gsi/aosp_arm64-exp-CP4A.261205.010-16984108-d7a143cd.zip
+          GSI_SHA256: d7a143cd766466469078c68bad82ab4e97d0276b4c6da5059875692108ce98db
+        run: |
+          set -euo pipefail
+          mkdir -p "${{ runner.temp }}/darkz-gsi-cache"
+          GSI_ZIP="${{ runner.temp }}/darkz-gsi-cache/aosp-arm64-cp4a.zip"
+          if [ ! -s "$GSI_ZIP" ]; then
+            curl --fail --location --retry 4 --connect-timeout 30 \
+              "$GSI_URL" --output "$GSI_ZIP"
+          fi
+          echo "$GSI_SHA256  $GSI_ZIP" | sha256sum --check -
+          echo "GSI archive verified; bytes=$(stat -c %s "$GSI_ZIP")"
+
+      - name: Mount minimal Bionic and ART userspace
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/run_android_userspace.sh
+
+      - name: Upload test evidence only (no GSI files)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: darkz-bionic-art-runtime-report
+          path: |
+            out/runtime-report.md
+            out/bionic-linker.log
+            out/art-runtime.log
+            out/native/darkz-bionic-smoke
+            out/dex/classes.dex
+          if-no-files-found: warn
+          retention-days: 14
