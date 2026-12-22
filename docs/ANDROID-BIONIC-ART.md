@@ -36,3 +36,6 @@ Android init does more than mount the Runtime APEX: on current Android it bind-m
 ## Runtime status
 
 The current native ARM64 CI report confirms that the Bionic linker reaches main, loads libm.so, resolves cos via dlsym, and executes it. ART starts through the same Bionic linker but has not yet executed DEX: the current blocker is liblog.so not being visible in the isolated userspace. The next diagnostic records the real liblog.so file/symlink locations and the DT_NEEDED list of dalvikvm64 before changing the mount set.
+## System-as-root layout
+
+The selected Android GSI uses a system-as-root directory layout inside system.img: the mounted image root contains a top-level system/ directory. The CI harness therefore binds system.img/system to /system (and system.img/system/system_ext to /system_ext when present), rather than binding the image root to /system. This exposes the actual platform libraries such as /system/lib64/liblog.so and the Android linker configuration paths.

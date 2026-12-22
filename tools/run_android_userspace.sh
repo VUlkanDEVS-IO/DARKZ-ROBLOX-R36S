@@ -30,6 +30,7 @@ cleanup() {
     sudo umount -lf "/apex/$module" >/dev/null 2>&1
   done
   sudo umount -lf /data >/dev/null 2>&1
+  sudo umount -lf /system_ext >/dev/null 2>&1
   sudo umount -lf /system >/dev/null 2>&1
   if mountpoint -q "$SYSTEM_MOUNT"; then sudo umount -lf "$SYSTEM_MOUNT" >/dev/null 2>&1; fi
 }
@@ -116,11 +117,17 @@ for libname in libc.so libm.so libdl.so; do
     || fail "Cannot bind runtime Bionic library: $libname"
 done
 echo "[4/5] Binding Android absolute paths for native Linux ARM64 execution"
-sudo mount --bind "$SYSTEM_MOUNT" /system
+[ -d "$SYSTEM_MOUNT/system" ] || fail "GSI system-as-root image has no top-level system/ directory"
+sudo mount --bind "$SYSTEM_MOUNT/system" /system
+if [ -d "$SYSTEM_MOUNT/system/system_ext" ]; then
+  sudo mkdir -p /system_ext
+  sudo mount --bind "$SYSTEM_MOUNT/system/system_ext" /system_ext
+fi
 sudo mount --bind "$DATA_DIR" /data
 mkdir -p "$DATA_DIR/dalvik-cache" "$DATA_DIR/local/tmp" "$DATA_DIR/misc/apexdata/com.android.art"
 chmod -R u+rwX "$DATA_DIR"
 
+echo "Android system-as-root mapping: $SYSTEM_MOUNT/system -> /system" | tee -a "$OUT/bionic-linker.log"
 echo "Bionic runtime mounts:" | tee -a "$OUT/bionic-linker.log"
 for path in /bionic/bin/linker64 /bionic/lib64/libc.so /bionic/lib64/libm.so /bionic/lib64/libdl.so /system/bin/linker64 /system/etc/ld.config.txt /apex/com.android.art/bin/dalvikvm /apex/com.android.art/bin/dalvikvm64; do
   if [ -L "$path" ]; then echo "$path -> $(readlink "$path")" | tee -a "$OUT/bionic-linker.log";
