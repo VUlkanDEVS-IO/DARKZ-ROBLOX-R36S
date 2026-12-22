@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+SYSROOT="${1:-$PWD/out/android-rootfs}"
+IMAGE="$SDK_ROOT/system-images/android-35/default/arm64-v8a/system.img"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SPARSE_CONVERTER="$SCRIPT_DIR/sparse_image.py"
+WORK="$PWD/out/android-image-work"
+
+for tool in debugfs unzip file qemu-aarch64; do
+  command -v "$tool" >/dev/null || { echo "Missing required tool: $tool" >&2; exit 2; }
+done
+[[ -f "$IMAGE" ]] || { echo "Android 35 ARM64 system image not found: $IMAGE" >&2; exit 2; }
+
+rm -rf "$SYSROOT" "$WORK"
+mkdir -p "$SYSROOT/system" "$SYSROOT/apex" "$WORK"
+
+materialize_image() {
+  local input="$1" output="$2"
+  python3 "$SPARSE_CONVERTER" "$input" "$output" 2>/dev/null || cp --reflink=auto "$input" "$output"
+}
+
+extract_filesystem() {
+  local image="$1" destination="$2" log="$3"
+  mkdir -p "$destination"
+  local desc
+  desc="$(file -b "$image")"
+  echo "Filesystem: $image :: $desc"
+  case "$desc" in
+    *ext4*|*ext2*|*ext3*)
+      debugfs -R "rdump / $destination" "$image" >"$log" 2>&1 || {
+        cat "$log" >&2
+        return 1
+      }
+      ;;
+    *EROFS*)
+      command -v fsck.erofs >/dev/null || { echo "fsck.erofs missing (install erofs-utils)" >&2; return 1; }
+      fsck.erofs --extract="$destination" "$image" >"$log" 2>&1 || {
+        cat "$log" >&2
+        return 1
+      }
+      ;;
+    *)
+      echo "Unsupported Android filesystem image: $desc" >&2
+      return 1
+      ;;
+  esac
+}
+
+echo "[1/3] Expanding Android 15 ARM64 system image"
+materialize_image "$IMAGE" "$WORK/system.raw"
+extract_filesystem "$WORK/system.raw" "$SYSROOT/system" "$WORK/system-extract.log"
+
+echo "[2/3] Extracting isolated Android runtime APEX modules"
+for module in com.android.runtime com.android.art com.android.i18n com.android.conscrypt com.android.tzdata; do
+  out="$SYSROOT/apex/$module"
+  flat="$SYSROOT/system/apex/$module"
+  if [[ -d "$flat" ]]; then
+    mkdir -p "$out"
+    cp -a "$flat/." "$out/"
+    continue
+  fi
+
+  package="$(find "$SYSROOT/system/apex" -maxdepth 1 -type f \( -name "$module.apex" -o -name "$module.capex" \) -print -quit)"
+  [[ -n "$package" ]] || { echo "Required APEX not found: $module" >&2; exit 3; }
+  apex="$WORK/$module.apex"
+  if [[ "$package" == *.capex ]]; then
+    unzip -p "$package" original_apex > "$apex"
+  else
+    cp "$package" "$apex"
+  fi
+  payload="$WORK/$module.payload"
+  unzip -p "$apex" apex_payload.img > "$payload"
+  [[ -s "$payload" ]] || { echo "APEX payload missing: $module" >&2; exit 3; }
+  payload_raw="$WORK/$module.payload.raw"
+  materialize_image "$payload" "$payload_raw"
+  extract_filesystem "$payload_raw" "$out" "$WORK/$module-extract.log"
+done
+
+echo "[3/3] Validating runtime layout"
+LINKER="$SYSROOT/system/bin/linker64"
+if [[ ! -e "$LINKER" ]]; then
+  LINKER="$SYSROOT/apex/com.android.runtime/bin/linker64"
+fi
+[[ -e "$LINKER" ]] || { echo "Android 64-bit linker not found" >&2; exit 4; }
+find "$SYSROOT/apex/com.android.art/bin" -maxdepth 1 \( -type f -o -type l \) 2>/dev/null | sort > "$WORK/art-binaries.txt"
+DALVIK="$(find "$SYSROOT/apex/com.android.art/bin" "$SYSROOT/system/bin" \( -type f -o -type l \) 2>/dev/null | grep -E '/dalvikvm64?$' | head -n1 || true)"
+[[ -n "$DALVIK" ]] || { echo "ART dalvikvm binary not found in ART APEX" >&2; cat "$WORK/art-binaries.txt"; exit 5; }
+
+mkdir -p "$SYSROOT/data/local/tmp" "$SYSROOT/dev"
+for spec in "null:1:3" "zero:1:5" "random:1:8" "urandom:1:9"; do
+  IFS=: read -r node major minor <<< "$spec"
+  if [[ ! -e "$SYSROOT/dev/$node" ]]; then sudo mknod -m 666 "$SYSROOT/dev/$node" c "$major" "$minor"; fi
+done
+
+{
+  echo "system_image=android-35;default;arm64-v8a"
+  echo "linker=$LINKER"
+  echo "dalvikvm=$DALVIK"
+  echo "runtime_apex=$SYSROOT/apex/com.android.runtime"
+  echo "art_apex=$SYSROOT/apex/com.android.art"
+  echo "system_framework=$SYSROOT/system/framework"
+  echo "boot_images:"
+  find "$SYSROOT/system/framework" "$SYSROOT/apex/com.android.art" -type f \( -name boot.art -o -name core.art \) -print | sort
+  echo "art_boot_jars:"
+  find "$SYSROOT/apex/com.android.art/javalib" "$SYSROOT/apex/com.android.i18n/javalib" "$SYSROOT/apex/com.android.conscrypt/javalib" -maxdepth 1 -type f -name '*.jar' -print 2>/dev/null | sort
+} | tee "$WORK/runtime-manifest.txt"
+
+mkdir -p "$PWD/out"
+cp "$WORK/runtime-manifest.txt" "$PWD/out/android-runtime-manifest.txt"
+echo "ANDROID_SYSROOT_READY=$SYSROOT"

@@ -8,9 +8,10 @@ DARKZ-AR investigates a specialized Android compatibility layer for Linux ARM64 
 ## Current development baseline
 - Upstream Luau builds on Windows and passes its smoke test.
 - darkz-platform-probe builds on Windows; target hardware facts still require a Linux ARM64 run.
-- GitHub Actions cross-compiles a minimal Android/Bionic ARM64 ELF and packages a minimal DEX payload.
-- The workflow does not execute Bionic or ART; it proves cross-compilation and DEX generation only.
-- No Android runtime, Android framework, Roblox client or Mali bridge has been integrated.
+- GitHub Actions cross-compiles an Android/Bionic ARM64 ELF and produces a minimal DEX payload.
+- The workflow now extracts a temporary Android 15 AOSP ARM64 userspace and runs linker/libc and ART DEX smoke tests through QEMU AArch64 user-mode.
+- The emulated userspace root is not uploaded; only the small test binaries and diagnostic reports are retained.
+- QEMU results are not native R36S results. Kernel syscalls, Mali-G31, GLES, audio, input, power and the 1 GB RAM budget remain untested.
 
 ## Reality check
 Roblox does not officially support Linux. Luau alone is not the Roblox engine. Android APKs require Bionic/linker, JNI, framework services and platform interfaces. The project will not bypass authentication, anti-cheat, integrity checks or platform security, and will not redistribute proprietary APKs or assets.

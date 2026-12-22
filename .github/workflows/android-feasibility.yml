@@ -1,22 +1,45 @@
 name: DARKZ Android ARM64 feasibility
+
 on:
   workflow_dispatch:
   push:
     paths:
       - 'tests/android/**'
+      - 'tools/android/**'
+      - 'docs/ANDROID-FEASIBILITY.md'
       - '.github/workflows/android-feasibility.yml'
+
 permissions:
   contents: read
+
 jobs:
-  build:
+  build-and-runtime-test:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Test Android sparse image parser
+        run: python -m unittest discover -s tests/android -p 'test_*.py' -v
+
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
-      - name: Install NDK and build tools
-        run: sdkmanager "ndk;27.2.12479018" "build-tools;35.0.0" "platforms;android-35"
+
+      - name: Install NDK, Android system image and build tools
+        run: |
+          sdkmanager "ndk;27.2.12479018" "build-tools;35.0.0" "platforms;android-35" "system-images;android-35;default;arm64-v8a"
+
+      - name: Install AArch64 user-mode runtime tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-user e2fsprogs erofs-utils
+          qemu-aarch64 --version
+          debugfs -V
+
       - name: Build Bionic ARM64 executable
         shell: bash
         run: |
@@ -26,7 +49,8 @@ jobs:
           readelf -h darkz-bionic-smoke
           readelf -l darkz-bionic-smoke
           readelf -d darkz-bionic-smoke
-      - name: Generate DEX payload
+
+      - name: Generate ART DEX payload
         shell: bash
         run: |
           mkdir -p art-out/dex
@@ -34,15 +58,74 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/d8" --min-api 23 --output art-out/dex art-out/org/darkz/feasibility/ArtSmoke.class
           test -s art-out/dex/classes.dex
           sha256sum art-out/dex/classes.dex
-      - name: Package reports
+
+      - name: Extract isolated AOSP Bionic and ART userspace
+        id: prepare
+        continue-on-error: true
         shell: bash
         run: |
           mkdir -p reports
-          printf '%s\n' '# DARKZ Android ARM64 build report' '- Bionic-target ELF cross-compiled for arm64-v8a, API 23.' '- Minimal DEX generated with D8.' '- Runtime execution on R36S: NOT TESTED.' '- Build proves compilation and packaging only.' > reports/android-feasibility.md
-          tar -czf darkz-android-feasibility.tar.gz darkz-bionic-smoke art-out/dex/classes.dex reports/android-feasibility.md
+          bash tools/android/prepare_android_sysroot.sh "$RUNNER_TEMP/darkz-android-rootfs" 2>&1 | tee reports/sysroot-extraction.log
+
+      - name: Execute Bionic linker and ART under QEMU AArch64
+        id: runtime
+        if: steps.prepare.outcome == 'success'
+        continue-on-error: true
+        shell: bash
+        run: |
+          mkdir -p reports
+          set +e
+          bash tools/android/run_android_runtime_tests.sh "$RUNNER_TEMP/darkz-android-rootfs" "$PWD/darkz-bionic-smoke" "$PWD/art-out/dex/classes.dex" "$PWD/reports/android-runtime-report.txt" > reports/runtime-test.log 2>&1
+          status=$?
+          cat reports/runtime-test.log
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - name: Create feasibility report
+        if: always()
+        shell: bash
+        env:
+          PREPARE_OUTCOME: ${{ steps.prepare.outcome }}
+          RUNTIME_STATUS: ${{ steps.runtime.outputs.status }}
+        run: |
+          mkdir -p reports
+          {
+            echo "# DARKZ Android ARM64 runtime feasibility"
+            echo
+            echo "- Android SDK system image: Android 15 AOSP, arm64-v8a."
+            echo "- Native target: ARM64 Android/Bionic, API 23 minimum."
+            echo "- Bionic runtime extraction: ${PREPARE_OUTCOME:-not-run}."
+            echo "- QEMU Bionic + ART runtime status: ${RUNTIME_STATUS:-not-run}."
+            echo "- Execution environment: QEMU user-mode AArch64 on Ubuntu x86_64."
+            echo "- This does not establish native execution on the R36S or kernel/GPU compatibility."
+            echo "- No Google Play image, Roblox APK, vendor APK or device secrets are included."
+          } > reports/android-feasibility.md
+          if [[ -f out/android-runtime-manifest.txt ]]; then cp out/android-runtime-manifest.txt reports/; fi
+          tar -czf darkz-android-arm64-feasibility.tar.gz darkz-bionic-smoke art-out/dex/classes.dex reports/
+
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: darkz-android-arm64-feasibility
           path: |
-            darkz-android-feasibility.tar.gz
-            reports/android-feasibility.md
+            darkz-android-arm64-feasibility.tar.gz
+            darkz-bionic-smoke
+            art-out/dex/classes.dex
+            reports/
+
+      - name: Enforce runtime test results
+        if: always()
+        shell: bash
+        env:
+          PREPARE_OUTCOME: ${{ steps.prepare.outcome }}
+          RUNTIME_STATUS: ${{ steps.runtime.outputs.status }}
+        run: |
+          if [[ "$PREPARE_OUTCOME" != "success" ]]; then
+            echo "Bionic/ART userspace extraction failed; inspect the uploaded logs."
+            exit 1
+          fi
+          if [[ "$RUNTIME_STATUS" != "0" ]]; then
+            echo "Bionic linker or ART execution failed; inspect the uploaded logs."
+            exit 1
+          fi
+          echo "Bionic linker and ART runtime smoke tests passed under QEMU AArch64."
