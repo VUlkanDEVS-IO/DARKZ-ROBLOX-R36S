@@ -47,7 +47,7 @@ audio_test() {
     AUDIO="$BIN/darkz-ar-alsa-probe"
     [ -x "$LOADER" ] || { say "DARKZ-AR: private musl loader missing"; return 1; }
     [ -x "$AUDIO" ] || { say "DARKZ-AR: ALSA probe missing"; return 1; }
-    "$LOADER" --library-path "$RUNTIME/lib:$RUNTIME/usr/lib" "$AUDIO" --tone 2>&1 | tee -a "$LOG"
+    ALSA_CONFIG_DIR="$RUNTIME/usr/share/alsa" ALSA_PLUGIN_DIR="$RUNTIME/usr/lib/alsa-lib" \\\n        "$LOADER" --library-path "$RUNTIME/lib:$RUNTIME/usr/lib" "$AUDIO" --tone 2>&1 | tee -a "$LOG"
 }
 
 capture_controls() {
