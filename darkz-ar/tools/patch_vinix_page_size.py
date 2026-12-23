@@ -175,9 +175,15 @@ static inline int vinix_probe_sigaddset(void *set, int signal_number) {
         'fn C.vinix_probe_sigaddset(voidptr, int) int\n'
         'fn C.posix_spawn(&i32, &char, voidptr, voidptr, &&char, &&char) i32')
     replace_once(probe_build, 'mut defaults := C.sigset_t{}', 'mut defaults := ProbeSigSet{}')
-    replace_once(probe_build, 'C.sigemptyset(&defaults)', 'C.vinix_probe_sigemptyset(&defaults)')
-    replace_all(probe_build, 'C.sigaddset(&defaults,', 'C.vinix_probe_sigaddset(&defaults,')
-
+    replace_once(
+        probe_build,
+        "\t\tC.sigemptyset(&defaults)\n\t\tC.sigaddset(&defaults, C.SIGPIPE)\n"
+        "\t\tif C.VINIX_PROBE_SIGXFZ != 0 { C.sigaddset(&defaults, C.VINIX_PROBE_SIGXFZ) }\n"
+        "\t\tif C.VINIX_PROBE_SIGXFSZ != 0 { C.sigaddset(&defaults, C.VINIX_PROBE_SIGXFSZ) }",
+        "\t\tC.vinix_probe_sigemptyset(&defaults)\n\t\tC.vinix_probe_sigaddset(&defaults, C.SIGPIPE)\n"
+        "\t\tif C.VINIX_PROBE_SIGXFZ != 0 { C.vinix_probe_sigaddset(&defaults, C.VINIX_PROBE_SIGXFZ) }\n"
+        "\t\tif C.VINIX_PROBE_SIGXFSZ != 0 { C.vinix_probe_sigaddset(&defaults, C.VINIX_PROBE_SIGXFSZ) }")
+ 
     p = root / "tests/native-android-tools/androidtools/build_metadata.v"
     replace_once(p, 'fn builder_elf(data []u8, path string, kind string) ! {',
         'fn target_page_size() !u64 {\n'
