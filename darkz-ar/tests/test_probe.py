@@ -29,7 +29,7 @@ class ProbeFixtureTests(unittest.TestCase):
         write(self.root, "/sys/module/mali_kbase/version", "r12p0\n")
         write(self.root, "/sys/class/graphics/fb0/virtual_size", "640,480\n")
         write(self.root, "/proc/device-tree/compatible", "rockchip,rk3326\0vendor,r36s\n")
-        (self.root / "dev").mkdir(exist_ok=True)
+        (self.root / "dev/input").mkdir(parents=True, exist_ok=True)
         (self.root / "dev/mali0").write_text("fixture only", encoding="utf-8")
         (self.root / "roms/ports").mkdir(parents=True, exist_ok=True)
 
