@@ -3,25 +3,105 @@
   "profile": "darkz-r36s-android-gamepad",
   "status": "proposed-until-evdev-capture",
   "backend": "evdev-to-android-input-bridge",
-  "display": { "width": 640, "height": 480, "orientation": "landscape" },
-  "buttons": {
-    "physical_b": { "android_keycode": 96, "name": "BUTTON_A", "action": "confirm" },
-    "physical_a": { "android_keycode": 97, "name": "BUTTON_B", "action": "back" },
-    "physical_x": { "android_keycode": 99, "name": "BUTTON_X" },
-    "physical_y": { "android_keycode": 100, "name": "BUTTON_Y" },
-    "start": { "android_keycode": 108, "name": "BUTTON_START" },
-    "select": { "android_keycode": 109, "name": "BUTTON_SELECT" },
-    "fn": { "android_keycode": 110, "name": "BUTTON_MODE" }
+  "display": {
+    "width": 640,
+    "height": 480,
+    "orientation": "landscape"
   },
-  "dpad": { "up": 19, "down": 20, "left": 21, "right": 22 },
+  "buttons": {
+    "physical_b": {
+      "android_keycode": 96,
+      "name": "BUTTON_A",
+      "action": "confirm"
+    },
+    "physical_a": {
+      "android_keycode": 97,
+      "name": "BUTTON_B",
+      "action": "back"
+    },
+    "physical_x": {
+      "android_keycode": 99,
+      "name": "BUTTON_X"
+    },
+    "physical_y": {
+      "android_keycode": 100,
+      "name": "BUTTON_Y"
+    },
+    "start": {
+      "android_keycode": 108,
+      "name": "BUTTON_START"
+    },
+    "select": {
+      "android_keycode": 109,
+      "name": "BUTTON_SELECT"
+    },
+    "fn": {
+      "android_keycode": 110,
+      "name": "BUTTON_MODE"
+    },
+    "physical_l1": {
+      "android_keycode": 102,
+      "name": "BUTTON_L1"
+    },
+    "physical_r1": {
+      "android_keycode": 103,
+      "name": "BUTTON_R1"
+    },
+    "physical_l2": {
+      "android_keycode": 104,
+      "name": "BUTTON_L2"
+    },
+    "physical_r2": {
+      "android_keycode": 105,
+      "name": "BUTTON_R2"
+    },
+    "left_stick_click": {
+      "android_keycode": 106,
+      "name": "BUTTON_THUMBL"
+    },
+    "right_stick_click": {
+      "android_keycode": 107,
+      "name": "BUTTON_THUMBR"
+    }
+  },
+  "dpad": {
+    "up": 19,
+    "down": 20,
+    "left": 21,
+    "right": 22
+  },
   "sticks": {
-    "left": { "x_axis": "ABS_X", "y_axis": "ABS_Y", "invert_x": false, "invert_y": true, "deadzone": 0.18 },
-    "right": { "x_axis": "ABS_RX", "y_axis": "ABS_RY", "invert_x": false, "invert_y": false, "deadzone": 0.12 }
+    "left": {
+      "x_axis": "ABS_X",
+      "y_axis": "ABS_Y",
+      "invert_x": false,
+      "invert_y": true,
+      "deadzone": 0.18,
+      "trigger_axis": {
+        "linux": "ABS_Z",
+        "android_axis": 17,
+        "unipolar": true
+      }
+    },
+    "right": {
+      "x_axis": "ABS_RX",
+      "y_axis": "ABS_RY",
+      "invert_x": false,
+      "invert_y": false,
+      "deadzone": 0.12,
+      "trigger_axis": {
+        "linux": "ABS_RZ",
+        "android_axis": 18,
+        "unipolar": true
+      }
+    }
   },
   "notes": [
     "B físico confirma como Android BUTTON_A; A físico retorna como BUTTON_B.",
     "A inversão vertical do analógico esquerdo é provisória, baseada em observação anterior.",
     "Os códigos EVDEV reais precisam ser capturados no R36S antes de ativar a injeção.",
-    "Este arquivo descreve o mapeamento; ainda não injeta eventos nem cria dispositivos uinput."
+    "Este arquivo descreve o mapeamento; ainda não injeta eventos nem cria dispositivos uinput.",
+    "L1/R1/L2/R2 e cliques L3/R3 são encaminhados para os keycodes Android correspondentes quando o kernel os apresenta como BTN_TL/TR/TL2/TR2/THUMBL/THUMBR.",
+    "Gatilhos analógicos ABS_Z/ABS_RZ são encaminhados como AXIS_LTRIGGER/AXIS_RTRIGGER sem deadzone bipolar."
   ]
 }
