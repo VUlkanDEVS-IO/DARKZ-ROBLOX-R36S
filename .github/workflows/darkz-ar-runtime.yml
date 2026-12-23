@@ -12,6 +12,10 @@ on:
       - 'darkz-ar/tools/verify_runtime_candidate.py'
       - '.github/workflows/darkz-ar-runtime.yml'
 
+concurrency:
+  group: darkz-ar-runtime-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
