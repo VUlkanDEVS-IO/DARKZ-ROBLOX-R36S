@@ -24,9 +24,10 @@ static uint32_t load_u32(const volatile uint32_t *p) {
 }
 
 static uint32_t pack_component(uint32_t value, struct fb_bitfield field) {
-    if (field.length == 0) return 0;
-    uint32_t max = field.length >= 32 ? 0xffffffffu : ((1u << field.length) - 1u);
-    uint32_t scaled = (value * max + 127u) / 255u;
+    if (field.length == 0 || field.length > 32 || field.offset >= 32 ||
+        field.length + field.offset > 32) return 0;
+    uint32_t max = field.length == 32 ? 0xffffffffu : ((1u << field.length) - 1u);
+    uint32_t scaled = (uint32_t)(((uint64_t)value * (uint64_t)max + 127u) / 255u);
     if (field.msb_right) {
         uint32_t reversed = 0;
         for (uint32_t i = 0; i < field.length; ++i) {
@@ -42,7 +43,7 @@ static uint32_t pack_pixel(uint32_t xrgb, const struct fb_var_screeninfo *v) {
     uint32_t g = (xrgb >> 8) & 255u;
     uint32_t b = xrgb & 255u;
     uint32_t out = 0;
-out |= pack_component(r, v->red);
+    out |= pack_component(r, v->red);
     out |= pack_component(g, v->green);
     out |= pack_component(b, v->blue);
     out |= pack_component(255u, v->transp);
@@ -51,9 +52,9 @@ out |= pack_component(r, v->red);
 
 static uint32_t claim_reader(volatile uint32_t *active, volatile uint32_t *reader) {
     for (;;) {
-        uint32_t current = __atomic_load_n(active, __ATOMIC_ACQUIRE) & 1u;
+        uint32_t current = __atomic_load_n(active, __ATOMIC_ACQUIRE);
         __atomic_store_n(reader, current, __ATOMIC_RELEASE);
-        if ((__atomic_load_n(active, __ATOMIC_ACQUIRE) & 1u) == current) return current;
+        if (__atomic_load_n(active, __ATOMIC_ACQUIRE) == current) return current;
     }
 }
 
@@ -137,9 +138,12 @@ int main(int argc, char **argv) {
     uint32_t height = load_u32(&header[4]);
     uint32_t stride = load_u32(&header[5]);
     uint32_t buffer_size = load_u32(&header[10]);
-    if (!width || !height || width > 4096 || height > 4096 ||
-        stride < width * 4u || buffer_size < stride * height ||
-        (uint64_t)VSF1_HEADER_BYTES + (uint64_t)buffer_size * 2u > length) {
+    uint64_t expected_buffer_size = (uint64_t)stride * (uint64_t)height;
+    if (!width || !height || width > 8192 || height > 8192 ||
+        stride < width * 4u || (stride & 3u) != 0 ||
+        expected_buffer_size > UINT32_MAX || buffer_size != expected_buffer_size ||
+        (uint64_t)VSF1_HEADER_BYTES + (uint64_t)buffer_size * 2u > length ||
+        load_u32(&header[7]) > 1u) {
         fprintf(stderr, "invalid VSF1 dimensions or buffer size\n");
         munmap(mapping, length);
         return 5;
@@ -156,8 +160,14 @@ int main(int argc, char **argv) {
         perror("read framebuffer mode");
         close(ffd); munmap(mapping, length); return 6;
     }
+    uint64_t visible_rows = (uint64_t)var.yoffset + (uint64_t)var.yres;
+    uint64_t visible_columns = (uint64_t)var.xoffset +
+        ((uint64_t)var.xres * ((uint64_t)var.bits_per_pixel + 7u) / 8u + 3u) / 4u;
+    uint64_t bytes_per_pixel = ((uint64_t)var.bits_per_pixel + 7u) / 8u;
     if (!var.xres || !var.yres || fix.smem_len == 0 ||
-        (uint64_t)fix.line_length * var.yres > fix.smem_len) {
+        (var.bits_per_pixel != 16 && var.bits_per_pixel != 24 && var.bits_per_pixel != 32) ||
+        visible_rows * (uint64_t)fix.line_length > fix.smem_len ||
+        ((uint64_t)var.xoffset * bytes_per_pixel) + ((uint64_t)var.xres * bytes_per_pixel) > fix.line_length) {
         fprintf(stderr, "framebuffer memory geometry is invalid\n");
         close(ffd); munmap(mapping, length); return 6;
     }
@@ -166,24 +176,22 @@ int main(int argc, char **argv) {
 
     fprintf(stderr, "DARKZ-AR fbdev: VSF1 %ux%u -> fb %ux%u %ubpp stride=%u\n",
             width, height, var.xres, var.yres, var.bits_per_pixel, fix.line_length);
-    uint32_t last_sequence = 0;
     while (running) {
-        uint32_t sequence = load_u32(&header[9]);
-        if (sequence != last_sequence) {
-            volatile uint32_t *active_ptr = (volatile uint32_t *)&header[7];
-            volatile uint32_t *reader_ptr = (volatile uint32_t *)&header[8];
-            uint32_t active = claim_reader(active_ptr, reader_ptr);
-            sequence = load_u32(&header[9]);
-            const uint32_t *pixels = (const uint32_t *)((const uint8_t *)mapping +
-                VSF1_HEADER_BYTES + (uint64_t)active * buffer_size);
-            int result = present_frame(pixels, width, height, stride, fb, &fix, &var);
+        volatile uint32_t *active_ptr = (volatile uint32_t *)&header[7];
+        volatile uint32_t *reader_ptr = (volatile uint32_t *)&header[8];
+        uint32_t active = claim_reader(active_ptr, reader_ptr);
+        if (active > 1u) {
             release_reader(reader_ptr);
-            if (result != 0) {
-                fprintf(stderr, "unsupported framebuffer bits-per-pixel: %u\n", var.bits_per_pixel);
-                break;
-            }
-            __sync_synchronize();
-            last_sequence = sequence;
+            fprintf(stderr, "invalid VSF1 active buffer index: %u\n", active);
+            break;
+        }
+        const uint32_t *pixels = (const uint32_t *)((const uint8_t *)mapping +
+            VSF1_HEADER_BYTES + (uint64_t)active * buffer_size);
+        int result = present_frame(pixels, width, height, stride, fb, &fix, &var);
+        release_reader(reader_ptr);
+        if (result != 0) {
+            fprintf(stderr, "unsupported framebuffer bits-per-pixel: %u\n", var.bits_per_pixel);
+            break;
         }
         struct timespec ts = { .tv_sec = 0, .tv_nsec = 16000000 };
         nanosleep(&ts, NULL);
