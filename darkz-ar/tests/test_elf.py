@@ -1,5 +1,4 @@
 import pathlib
-import struct
 import tempfile
 import unittest
 
@@ -13,7 +12,8 @@ SPEC.loader.exec_module(MODULE)
 
 def make_elf(machine=183, load_align=4096, load_offset=0, load_vaddr=0):
     interp = b"/system/bin/linker64\0"
-    total = 0x300
+    total = 0x500
+    load_filesz = total - load_offset
     ident = bytearray(16)
     ident[:4] = b"\x7fELF"
     ident[4] = 2
@@ -23,7 +23,7 @@ def make_elf(machine=183, load_align=4096, load_offset=0, load_vaddr=0):
         bytes(ident), 3, machine, 1, 0, 64, 0, 0, 64, 56, 2, 0, 0, 0
     )
     load = MODULE.PROGRAM_HEADER.pack(
-        MODULE.PT_LOAD, 5, load_offset, load_vaddr, 0, total, total, load_align
+        MODULE.PT_LOAD, 5, load_offset, load_vaddr, 0, load_filesz, load_filesz, load_align
     )
     interp_ph = MODULE.PROGRAM_HEADER.pack(
         MODULE.PT_INTERP, 4, 0x200, 0x200, 0, len(interp), len(interp), 1
@@ -64,7 +64,7 @@ class ELFInspectionTests(unittest.TestCase):
     def test_rejects_misaligned_load_segment(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = pathlib.Path(tmp) / "misaligned.so"
-            path.write_bytes(make_elf(load_offset=4096, load_vaddr=0))
+            path.write_bytes(make_elf(load_offset=0x100, load_vaddr=0))
             result = MODULE.inspect(path, 4096)
             self.assertFalse(result["page_compatible"])
 
