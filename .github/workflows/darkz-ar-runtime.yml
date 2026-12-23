@@ -8,6 +8,13 @@ on:
     paths:
       - 'darkz-ar/build/**'
       - 'darkz-ar/tools/patch_vinix_page_size.py'
+      - 'darkz-ar/tools/patch_vinix_r36s.py'
+      - 'darkz-ar/tools/patch_vinix_splits.py'
+      - 'darkz-ar/ports/**'
+      - 'darkz-ar/input/**'
+      - 'darkz-ar/surface/**'
+      - 'darkz-ar/audio/**'
+      - 'darkz-ar/config/**'
       - 'darkz-ar/tools/inspect_elf.py'
       - 'darkz-ar/tools/verify_runtime_candidate.py'
       - '.github/workflows/darkz-ar-runtime.yml'
