@@ -112,6 +112,8 @@ def patch(root: pathlib.Path, page: int) -> None:
         "return ProbeExit{'fixture native library cannot load with selected page size'}")
     replace_once(p, "'-Wl,-z,max-page-size=16384', '-I' + jni,",
         "'-Wl,-z,max-page-size=' + page_size.str(), '-I' + jni,")
+    replace_once(p, 'native_command := if split {',
+        '\\tpage_size := android_target_page_size()!\\n\\tnative_command := if split {')
 
     p = root / "build-support/android/androidhost/runtime.v"
     replace_once(p, '\tpatch  string\n\tflag   string',
@@ -134,12 +136,23 @@ def patch(root: pathlib.Path, page: int) -> None:
         "\t\tpolicy := runtime_policy(prefix == 'BIONIC_', prefix == 'ATL_', page_size)")
     replace_once(p, '\tpolicy := runtime_policy(bionic, atl)',
         '\tpage_size := android_target_page_size()!\n\tpolicy := runtime_policy(bionic, atl, page_size)')
+    replace_once(p, '\tlabel := runtime_policy(bionic, atl).label',
+        '\tpage_size := android_target_page_size()!\n\tlabel := runtime_policy(bionic, atl, page_size).label')
     replace_once(p, "!number_equals(field(row, 'page_size'), 16384)",
         "!number_equals(field(row, 'page_size'), page_size)")
     old_runtime_error = "return error('" + DOLLAR + "{label} runtime must be format 1, native ARM64, and built for 16 KiB pages')"
     replace_once(p, old_runtime_error, "return error('Runtime must match selected DARKZ target page size')")
     old_flag_error = "return error('" + DOLLAR + "{label} runtime manifest is missing its 16 KiB compiler flag')"
     replace_once(p, old_flag_error, "return error('Runtime manifest is missing its page-size compiler flag')")
+
+    # Avoid V's private imported C.sigset_t type while preserving the
+    # 128-byte Linux POSIX sigset_t ABI used by posix_spawnattr_setsigdefault.
+    probe_build = root / "build-support/android/androidhost/probe_build.v"
+    replace_once(probe_build, 'fn C.posix_spawn(&i32, &char, voidptr, voidptr, &&char, &&char) i32',
+        'struct ProbeSigSet { words [16]u64 }\n\n'
+        'fn C.sigemptyset(voidptr) int\nfn C.sigaddset(voidptr, int) int\n'
+        'fn C.posix_spawn(&i32, &char, voidptr, voidptr, &&char, &&char) i32')
+    replace_once(probe_build, 'mut defaults := C.sigset_t{}', 'mut defaults := ProbeSigSet{}')
 
     p = root / "tests/native-android-tools/androidtools/build_metadata.v"
     replace_once(p, 'fn builder_elf(data []u8, path string, kind string) ! {',
