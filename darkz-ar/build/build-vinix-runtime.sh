@@ -81,6 +81,20 @@ RUNTIME="$STAGING/opt/vinix-android-aarch64"
 [ -x "$RUNTIME/usr/bin/run-android-native" ] || { echo "native Android WS launcher missing" >&2; exit 20; }
 python3 "$DARKZ_ROOT/darkz-ar/tools/verify_runtime_candidate.py" "$RUNTIME" "$PAGE_SIZE"
 
+echo "=== Stage ALSA runtime provider/config for optional hardware test ==="
+mkdir -p "$RUNTIME/usr/lib" "$RUNTIME/usr/lib/alsa-lib" "$RUNTIME/usr/share/alsa"
+if [ ! -e "$RUNTIME/usr/lib/libasound.so.2" ]; then
+    [ -e /usr/lib/libasound.so.2 ] || { echo "libasound.so.2 is missing from Alpine build host" >&2; exit 22; }
+    cp -L /usr/lib/libasound.so.2 "$RUNTIME/usr/lib/libasound.so.2"
+fi
+if [ -d /usr/lib/alsa-lib ]; then
+    cp -an /usr/lib/alsa-lib/. "$RUNTIME/usr/lib/alsa-lib/"
+fi
+if [ -d /usr/share/alsa ]; then
+    cp -an /usr/share/alsa/. "$RUNTIME/usr/share/alsa/"
+fi
+[ -e "$RUNTIME/usr/lib/libasound.so.2" ] || { echo "ALSA playback provider was not staged" >&2; exit 22; }
+
 echo "=== Build Roblox APK launchers against the exact same runtime ==="
 export VINIX_ANDROID_STAGING="$STAGING"
 export VINIX_ROBLOX_STAGING="$ROBLOX_BUILD/staging"
