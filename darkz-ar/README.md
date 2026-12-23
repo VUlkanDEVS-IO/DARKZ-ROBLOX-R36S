@@ -12,7 +12,7 @@ The \`platform/r36s_probe.c\` program is a read-only diagnostic. It reports:
 - Device-tree board compatibility.
 - Mali, DRM and framebuffer nodes; kernel GPU module versions and candidate EGL/GLES libraries.
 - Read-only evdev device names and gamepad/analog capabilities.
-- Wi-Fi interface state, wireless-interface presence and default route.
+- Wi-Fi interface state, SSID through Wireless Extensions, IPv4 address and default route (no credentials or settings changes).
 - \`/roms/ports\` storage and write access.
 
 Build on the target or with an AArch64 cross compiler:
@@ -22,7 +22,9 @@ cc -O2 -Wall -Wextra -Werror platform/r36s_probe.c -o darkz-ar-r36s-probe
 ./darkz-ar-r36s-probe
 \`\`\`
 
-The probe never configures Wi-Fi, opens a graphics context, writes to input devices, changes GPU drivers, mounts filesystems or modifies ArkOS.
+The probe never configures Wi-Fi, changes credentials, opens a graphics context, writes to input devices, changes GPU drivers, mounts filesystems or modifies ArkOS.
+
+`tools/inspect_elf.py` reads ELF64/AArch64 headers and checks the Android dynamic dependencies and PT_LOAD alignment against a 4 KiB or 16 KiB target. The 8 host fixture tests pass in CI. A static AArch64 build of the probe also passes its QEMU smoke test. This artifact is a hardware diagnostic, not the Android runtime.
 
 ## Controls
 
@@ -41,3 +43,11 @@ The probe never configures Wi-Fi, opens a graphics context, writes to input devi
 - [ ] Validate APK startup, sign-in and gameplay separately.
 
 **No Roblox client compatibility is claimed at this stage.** The project will not bypass authentication, integrity or anti-cheat controls and will not redistribute the proprietary APK.
+
+
+## Vinix adaptation references
+
+- `docs/VINIX-ADAPTATION.md` describes the Android runtime architecture and components.
+- `docs/R36S-4K-PORTING.md` records the page-size build contract and pinned source revisions.
+- `docs/ARKOS-GPU-BACKEND.md` defines the no-driver-replacement Mali-G31 graphics qualification path.
+- `config/upstream-pins.json` preserves source commit and patch provenance.
