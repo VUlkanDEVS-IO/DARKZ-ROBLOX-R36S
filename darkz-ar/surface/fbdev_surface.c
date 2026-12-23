@@ -161,12 +161,10 @@ int main(int argc, char **argv) {
         close(ffd); munmap(mapping, length); return 6;
     }
     uint64_t visible_rows = (uint64_t)var.yoffset + (uint64_t)var.yres;
-    uint64_t visible_columns = (uint64_t)var.xoffset +
-        ((uint64_t)var.xres * ((uint64_t)var.bits_per_pixel + 7u) / 8u + 3u) / 4u;
     uint64_t bytes_per_pixel = ((uint64_t)var.bits_per_pixel + 7u) / 8u;
-    if (!var.xres || !var.yres || fix.smem_len == 0 ||
+    if (!var.xres || !var.yres || fix.smem_len == 0 || fix.line_length == 0 ||
         (var.bits_per_pixel != 16 && var.bits_per_pixel != 24 && var.bits_per_pixel != 32) ||
-        visible_rows * (uint64_t)fix.line_length > fix.smem_len ||
+        visible_rows > (uint64_t)fix.smem_len / (uint64_t)fix.line_length ||
         ((uint64_t)var.xoffset * bytes_per_pixel) + ((uint64_t)var.xres * bytes_per_pixel) > fix.line_length) {
         fprintf(stderr, "framebuffer memory geometry is invalid\n");
         close(ffd); munmap(mapping, length); return 6;
