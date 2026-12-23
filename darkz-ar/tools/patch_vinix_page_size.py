@@ -236,11 +236,12 @@ static inline int vinix_probe_sigaddset(void *set, int signal_number) {
     launcher = root / "build-support/roblox/run-roblox"
     replace_once(launcher, "[ -x /usr/bin/run-android ] \\\n    || { echo 'run-roblox: native Android runtime launcher is missing' >&2; exit 127; }",
         'runtime="${VINIX_ANDROID_ROOT:-/opt/vinix-android-aarch64}"' + chr(10) +
-        'native_launcher="$runtime/usr/bin/run-android-native"' + chr(10) +
-        '[ -x "$native_launcher" ] || { echo "run-roblox: native WS runtime launcher is missing: $native_launcher" >&2; exit 127; }')
-    replace_once(launcher, 'exec /usr/bin/run-android "$apk"',
-        'exec "$native_launcher" "$apk"')
-    replace_once(launcher, "-w 1280 -h 720", "-w 640 -h 480")
+        'loader="$runtime/lib/ld-musl-aarch64.so.1"' + chr(10) +
+        'native_launcher="$runtime/usr/bin/run-android"' + chr(10) +
+        '[ -x "$loader" ] && [ -x "$native_launcher" ] || { echo "run-roblox: private musl loader or run-android wrapper is missing" >&2; exit 127; }')
+    replace_once(launcher,
+        'exec /usr/bin/run-android "$apk" -l com/roblox/client/startup/ActivitySplash -w 1280 -h 720 "$@"',
+        'exec "$loader" --library-path "$runtime/lib:$runtime/usr/lib:$runtime/usr/lib/art:$runtime/usr/lib/art/native-ws:$runtime/usr/lib/java/dex/art/natives" "$native_launcher" "$apk" -l com/roblox/client/startup/ActivitySplash -w 640 -h 480 "$@"')
 
     client_launcher = root / "build-support/roblox/run-roblox-client"
     replace_once(client_launcher, 'exec /usr/bin/run-roblox "$apk" "$@"',
