@@ -30,7 +30,7 @@ def replace_all(path: pathlib.Path, old: str, new: str) -> None:
     count = source.count(old)
     if count < 1:
         raise PatchError(f"{path}: expected at least one patch anchor, found 0")
-    path.write_text(source.replace(old, new), encoding="utf-8", newline="\\n")
+    path.write_text(source.replace(old, new), encoding="utf-8", newline="\n")
 
 def patch(root: pathlib.Path, page: int) -> None:
     if page not in (4096, 16384):
