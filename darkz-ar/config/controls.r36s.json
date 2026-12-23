@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "profile": "darkz-r36s-android-gamepad",
+  "status": "proposed-until-evdev-capture",
+  "backend": "evdev-to-android-input-bridge",
+  "display": { "width": 640, "height": 480, "orientation": "landscape" },
+  "buttons": {
+    "physical_b": { "android_keycode": 96, "name": "BUTTON_A", "action": "confirm" },
+    "physical_a": { "android_keycode": 97, "name": "BUTTON_B", "action": "back" },
+    "physical_x": { "android_keycode": 99, "name": "BUTTON_X" },
+    "physical_y": { "android_keycode": 100, "name": "BUTTON_Y" },
+    "start": { "android_keycode": 108, "name": "BUTTON_START" },
+    "select": { "android_keycode": 109, "name": "BUTTON_SELECT" },
+    "fn": { "android_keycode": 110, "name": "BUTTON_MODE" }
+  },
+  "dpad": { "up": 19, "down": 20, "left": 21, "right": 22 },
+  "sticks": {
+    "left": { "x_axis": "ABS_X", "y_axis": "ABS_Y", "invert_x": false, "invert_y": true, "deadzone": 0.18 },
+    "right": { "x_axis": "ABS_RX", "y_axis": "ABS_RY", "invert_x": false, "invert_y": false, "deadzone": 0.12 }
+  },
+  "notes": [
+    "B físico confirma como Android BUTTON_A; A físico retorna como BUTTON_B.",
+    "A inversão vertical do analógico esquerdo é provisória, baseada em observação anterior.",
+    "Os códigos EVDEV reais precisam ser capturados no R36S antes de ativar a injeção.",
+    "Este arquivo descreve o mapeamento; ainda não injeta eventos nem cria dispositivos uinput."
+  ]
+}
