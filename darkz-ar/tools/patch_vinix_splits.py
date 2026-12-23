@@ -28,9 +28,9 @@ def patch(root: pathlib.Path) -> None:
     head = git(root, "rev-parse", "HEAD")
     if head != PIN:
         raise PatchError(f"expected Vinix {PIN}, got {head}")
-    if git(root, "status", "--porcelain"):
-        raise PatchError("Vinix checkout must be clean before applying split patch")
-
+    # This patcher runs after the page-size and R36S input patchers, so the
+    # working tree is intentionally modified. The immutable upstream HEAD
+    # check above is the provenance boundary for this sequence.
     runner = root / "build-support/android/native-run.v"
     replace_once(runner, "\tmut at := 2\n", "\tmut at := 2\n\tmut split_apks := []string{}\n")
     replace_once(runner,
