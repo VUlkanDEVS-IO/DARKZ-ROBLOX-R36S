@@ -60,7 +60,8 @@ class ProbeFixtureTests(unittest.TestCase):
         output = self.run_probe()
         self.assertIn("interface wlan0: state=up, wireless=yes", output)
         self.assertIn("default IPv4 route: wlan0", output)
-        self.assertIn("SSID/authentication: not queried", output)
+        self.assertIn("SSID: not queried in fixture", output)
+        self.assertIn("No Wi-Fi credentials or network settings were read or changed.", output)
 
     def test_missing_apparatus_is_reported_not_fatal(self):
         output = self.run_probe()
