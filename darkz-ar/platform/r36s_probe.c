@@ -101,7 +101,9 @@ static void report_wireless_details(const char *ifname) {
 
     struct iwreq wireless;
     memset(&wireless, 0, sizeof(wireless));
-    snprintf(wireless.ifr_name, sizeof(wireless.ifr_name), "%s", ifname);
+    size_t ifname_len = strnlen(ifname, sizeof(wireless.ifr_name) - 1);
+    memcpy(wireless.ifr_name, ifname, ifname_len);
+    wireless.ifr_name[ifname_len] = '\0';
     wireless.u.essid.pointer = ssid;
     wireless.u.essid.length = IW_ESSID_MAX_SIZE;
     wireless.u.essid.flags = 0;
@@ -118,7 +120,9 @@ static void report_wireless_details(const char *ifname) {
 
     struct ifreq interface_request;
     memset(&interface_request, 0, sizeof(interface_request));
-    snprintf(interface_request.ifr_name, sizeof(interface_request.ifr_name), "%s", ifname);
+    size_t ifname_len2 = strnlen(ifname, sizeof(interface_request.ifr_name) - 1);
+    memcpy(interface_request.ifr_name, ifname, ifname_len2);
+    interface_request.ifr_name[ifname_len2] = '\0';
     if (ioctl(fd, SIOCGIFADDR, &interface_request) == 0) {
         struct sockaddr_in *ipv4 = (struct sockaddr_in *)&interface_request.ifr_addr;
         if (inet_ntop(AF_INET, &ipv4->sin_addr, address, sizeof(address)) == NULL) {
