@@ -23,11 +23,18 @@ static uint32_t load_u32(const volatile uint32_t *p) {
     return __atomic_load_n(p, __ATOMIC_ACQUIRE);
 }
 
-static uint32_t channel(uint32_t value, struct fb_bitfield field) {
+static uint32_t pack_component(uint32_t value, struct fb_bitfield field) {
     if (field.length == 0) return 0;
     uint32_t max = field.length >= 32 ? 0xffffffffu : ((1u << field.length) - 1u);
-    uint32_t component = (value * max + 127u) / 255u;
-    return (component << field.offset) & field.msb_right ? 0u : (component << field.offset);
+    uint32_t scaled = (value * max + 127u) / 255u;
+    if (field.msb_right) {
+        uint32_t reversed = 0;
+        for (uint32_t i = 0; i < field.length; ++i) {
+            reversed = (reversed << 1) | ((scaled >> i) & 1u);
+        }
+        scaled = reversed;
+    }
+    return scaled << field.offset;
 }
 
 static uint32_t pack_pixel(uint32_t xrgb, const struct fb_var_screeninfo *v) {
@@ -35,13 +42,23 @@ static uint32_t pack_pixel(uint32_t xrgb, const struct fb_var_screeninfo *v) {
     uint32_t g = (xrgb >> 8) & 255u;
     uint32_t b = xrgb & 255u;
     uint32_t out = 0;
-#define PACK(c, f) ((f).length ? (((c) * ((1u << (f).length) - 1u) / 255u) << (f).offset) : 0u)
-    out |= PACK(r, v->red);
-    out |= PACK(g, v->green);
-    out |= PACK(b, v->blue);
-    if (v->transp.length) out |= PACK(255u, v->transp);
-#undef PACK
+out |= pack_component(r, v->red);
+    out |= pack_component(g, v->green);
+    out |= pack_component(b, v->blue);
+    out |= pack_component(255u, v->transp);
     return out;
+}
+
+static uint32_t claim_reader(volatile uint32_t *active, volatile uint32_t *reader) {
+    for (;;) {
+        uint32_t current = __atomic_load_n(active, __ATOMIC_ACQUIRE) & 1u;
+        __atomic_store_n(reader, current, __ATOMIC_RELEASE);
+        if ((__atomic_load_n(active, __ATOMIC_ACQUIRE) & 1u) == current) return current;
+    }
+}
+
+static void release_reader(volatile uint32_t *reader) {
+    __atomic_store_n(reader, UINT32_MAX, __ATOMIC_RELEASE);
 }
 
 static int present_frame(const uint32_t *source, uint32_t sw, uint32_t sh,
@@ -106,7 +123,7 @@ int main(int argc, char **argv) {
         return 4;
     }
     size_t length = (size_t)st.st_size;
-    void *mapping = mmap(NULL, length, PROT_READ, MAP_SHARED, sfd, 0);
+    void *mapping = mmap(NULL, length, PROT_READ | PROT_WRITE, MAP_SHARED, sfd, 0);
     close(sfd);
     if (mapping == MAP_FAILED) { perror("mmap surface"); return 4; }
     volatile uint32_t *header = (volatile uint32_t *)mapping;
@@ -153,10 +170,15 @@ int main(int argc, char **argv) {
     while (running) {
         uint32_t sequence = load_u32(&header[9]);
         if (sequence != last_sequence) {
-            uint32_t active = load_u32(&header[7]) & 1u;
+            volatile uint32_t *active_ptr = (volatile uint32_t *)&header[7];
+            volatile uint32_t *reader_ptr = (volatile uint32_t *)&header[8];
+            uint32_t active = claim_reader(active_ptr, reader_ptr);
+            sequence = load_u32(&header[9]);
             const uint32_t *pixels = (const uint32_t *)((const uint8_t *)mapping +
                 VSF1_HEADER_BYTES + (uint64_t)active * buffer_size);
-            if (present_frame(pixels, width, height, stride, fb, &fix, &var) != 0) {
+            int result = present_frame(pixels, width, height, stride, fb, &fix, &var);
+            release_reader(reader_ptr);
+            if (result != 0) {
                 fprintf(stderr, "unsupported framebuffer bits-per-pixel: %u\n", var.bits_per_pixel);
                 break;
             }
