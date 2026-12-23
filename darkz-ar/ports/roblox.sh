@@ -181,7 +181,7 @@ PRESENTER_PID=$!
 
 # The native Android launcher reads VNI1 records from stdin. The FIFO joins the
 # gamepad producer and app consumer without an X11 or Wayland session.
-"$ROBLOX" "$BASE" --split-apk "$SPLIT" < "$FIFO" >> "$LOG" 2>&1 &
+"$ROBLOX" "$BASE" < "$FIFO" >> "$LOG" 2>&1 &
 APP_PID=$!
 
 "$INPUT" --device "$GAMEPAD" --output-fd 1 > "$FIFO" 2>> "$LOG" &
