@@ -25,6 +25,13 @@ def replace_once(path: pathlib.Path, old: str, new: str) -> None:
         raise PatchError(f"{path}: expected one patch anchor, found {n}")
     path.write_text(text.replace(old, new), encoding="utf-8", newline="\n")
 
+def replace_all(path: pathlib.Path, old: str, new: str) -> None:
+    source = path.read_text(encoding="utf-8")
+    count = source.count(old)
+    if count < 1:
+        raise PatchError(f"{path}: expected at least one patch anchor, found 0")
+    path.write_text(source.replace(old, new), encoding="utf-8", newline="\\n")
+
 def patch(root: pathlib.Path, page: int) -> None:
     if page not in (4096, 16384):
         raise PatchError("page size must be 4096 or 16384")
@@ -169,7 +176,7 @@ static inline int vinix_probe_sigaddset(void *set, int signal_number) {
         'fn C.posix_spawn(&i32, &char, voidptr, voidptr, &&char, &&char) i32')
     replace_once(probe_build, 'mut defaults := C.sigset_t{}', 'mut defaults := ProbeSigSet{}')
     replace_once(probe_build, 'C.sigemptyset(&defaults)', 'C.vinix_probe_sigemptyset(&defaults)')
-    replace_once(probe_build, 'C.sigaddset(&defaults,', 'C.vinix_probe_sigaddset(&defaults,')
+    replace_all(probe_build, 'C.sigaddset(&defaults,', 'C.vinix_probe_sigaddset(&defaults,')
 
     p = root / "tests/native-android-tools/androidtools/build_metadata.v"
     replace_once(p, 'fn builder_elf(data []u8, path string, kind string) ! {',
