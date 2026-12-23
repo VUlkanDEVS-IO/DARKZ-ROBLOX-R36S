@@ -191,18 +191,18 @@ def patch(root: pathlib.Path, page: int) -> None:
     # The launch surface is the R36S panel, not Vinix desktop's 1280x720.
     launcher = root / "build-support/roblox/run-roblox"
     replace_once(launcher, "[ -x /usr/bin/run-android ] \\\n    || { echo 'run-roblox: native Android runtime launcher is missing' >&2; exit 127; }",
-        'runtime="${VINIX_ANDROID_ROOT:-/opt/vinix-android-aarch64}"\\n'
-        'native_launcher="$runtime/usr/bin/run-android-native"\\n'
-        '[ -x "$native_launcher" ] \\\n'
-        '    || { echo "run-roblox: native WS runtime launcher is missing: $native_launcher" >&2; exit 127; }')
+        'runtime="${VINIX_ANDROID_ROOT:-/opt/vinix-android-aarch64}"' + chr(10) +
+        'native_launcher="$runtime/usr/bin/run-android-native"' + chr(10) +
+        '[ -x "$native_launcher" ] || { echo "run-roblox: native WS runtime launcher is missing: $native_launcher" >&2; exit 127; }')
     replace_once(launcher, 'exec /usr/bin/run-android "$apk"',
         'exec "$native_launcher" "$apk"')
     replace_once(launcher, "-w 1280 -h 720", "-w 640 -h 480")
 
     client_launcher = root / "build-support/roblox/run-roblox-client"
     replace_once(client_launcher, 'exec /usr/bin/run-roblox "$apk" "$@"',
-        'runtime="${VINIX_ANDROID_ROOT:-/opt/vinix-android-aarch64}"\\n'
+        'runtime="${VINIX_ANDROID_ROOT:-/opt/vinix-android-aarch64}"' + chr(10) +
         'exec "$runtime/usr/bin/run-roblox" "$apk" "$@"')
+
 
     print(f"Applied DARKZ-AR {page}-byte page-size patch to Vinix {PIN}")
 
