@@ -22,6 +22,12 @@
 #define ANDROID_KEYCODE_BUTTON_START 108
 #define ANDROID_KEYCODE_BUTTON_SELECT 109
 #define ANDROID_KEYCODE_BUTTON_MODE 110
+#define ANDROID_KEYCODE_BUTTON_L1 102
+#define ANDROID_KEYCODE_BUTTON_R1 103
+#define ANDROID_KEYCODE_BUTTON_L2 104
+#define ANDROID_KEYCODE_BUTTON_R2 105
+#define ANDROID_KEYCODE_BUTTON_THUMBL 106
+#define ANDROID_KEYCODE_BUTTON_THUMBR 107
 #define ANDROID_KEYCODE_DPAD_UP 19
 #define ANDROID_KEYCODE_DPAD_DOWN 20
 #define ANDROID_KEYCODE_DPAD_LEFT 21
@@ -78,6 +84,12 @@ static int key_mapping(unsigned int code, int *android_key, int *source) {
         case BTN_START: *android_key = ANDROID_KEYCODE_BUTTON_START; return 1;
         case BTN_SELECT: *android_key = ANDROID_KEYCODE_BUTTON_SELECT; return 1;
         case BTN_MODE: *android_key = ANDROID_KEYCODE_BUTTON_MODE; return 1;
+        case BTN_TL: *android_key = ANDROID_KEYCODE_BUTTON_L1; return 1;
+        case BTN_TR: *android_key = ANDROID_KEYCODE_BUTTON_R1; return 1;
+        case BTN_TL2: *android_key = ANDROID_KEYCODE_BUTTON_L2; return 1;
+        case BTN_TR2: *android_key = ANDROID_KEYCODE_BUTTON_R2; return 1;
+        case BTN_THUMBL: *android_key = ANDROID_KEYCODE_BUTTON_THUMBL; return 1;
+        case BTN_THUMBR: *android_key = ANDROID_KEYCODE_BUTTON_THUMBR; return 1;
         case BTN_DPAD_UP: *android_key = ANDROID_KEYCODE_DPAD_UP; *source = ANDROID_SOURCE_DPAD; return 1;
         case BTN_DPAD_DOWN: *android_key = ANDROID_KEYCODE_DPAD_DOWN; *source = ANDROID_SOURCE_DPAD; return 1;
         case BTN_DPAD_LEFT: *android_key = ANDROID_KEYCODE_DPAD_LEFT; *source = ANDROID_SOURCE_DPAD; return 1;
@@ -96,14 +108,17 @@ struct axis_map {
     int invert;
     struct input_absinfo info;
     int present;
+    int unipolar;
 };
 
 /* Android Gamepad axes: X/Y left stick, Z/RZ right stick. */
 static struct axis_map axes[] = {
-    { ABS_X, 0, 0, {0}, 0 },
-    { ABS_Y, 1, 1, {0}, 0 },
-    { ABS_RX, 11, 0, {0}, 0 },
-    { ABS_RY, 14, 0, {0}, 0 }
+    { ABS_X, 0, 0, {0}, 0, 0 },
+    { ABS_Y, 1, 1, {0}, 0, 0 },
+    { ABS_RX, 11, 0, {0}, 0, 0 },
+    { ABS_RY, 14, 0, {0}, 0, 0 },
+    { ABS_Z, 17, 0, {0}, 0, 1 },
+    { ABS_RZ, 18, 0, {0}, 0, 1 }
 };
 
 static int emit_key(int fd, const struct input_event *event) {
@@ -118,6 +133,13 @@ static int emit_key(int fd, const struct input_event *event) {
 static int normalize_axis(const struct axis_map *axis, int value) {
     long long min = axis->info.minimum;
     long long max = axis->info.maximum;
+    if (max <= min) return 0;
+    if (axis->unipolar) {
+        long long delta = (long long)value - min;
+        if (delta < 0) delta = 0;
+        if (delta > max - min) delta = max - min;
+        return (int)((delta * 32767LL) / (max - min));
+    }
     long long center = (min + max) / 2;
     long long half = value >= center ? max - center : center - min;
     if (half <= 0) return 0;
@@ -126,7 +148,7 @@ static int normalize_axis(const struct axis_map *axis, int value) {
     if (scaled > 32767) scaled = 32767;
     if (scaled < -32767) scaled = -32767;
     if (axis->invert) scaled = -scaled;
-    if (scaled > -3900 && scaled < 3900) scaled = 0; /* ~12% deadzone */
+    if (scaled > -3900 && scaled < 3900) scaled = 0;
     return (int)scaled;
 }
 
