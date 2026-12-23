@@ -80,7 +80,8 @@ echo "=== Stage coherent private Android userspace ==="
 STAGING="$VINIX_SOURCE/build-aarch64-android/aarch64/staging"
 RUNTIME="$STAGING/opt/vinix-android-aarch64"
 [ -x "$RUNTIME/lib/ld-musl-aarch64.so.1" ] || { echo "private Android musl loader missing" >&2; exit 20; }
-[ -x "$RUNTIME/usr/bin/run-android-native" ] || { echo "native Android WS launcher missing" >&2; exit 20; }
+[ -x "$RUNTIME/usr/bin/vinix-android-native" ] || { echo "native Android WS executable missing" >&2; exit 20; }
+[ -x "$STAGING/usr/bin/run-android" ] || { echo "run-android APK wrapper missing" >&2; exit 20; }
 python3 "$DARKZ_ROOT/darkz-ar/tools/verify_runtime_candidate.py" "$RUNTIME" "$PAGE_SIZE"
 
 echo "=== Stage ALSA runtime provider/config for optional hardware test ==="
@@ -126,6 +127,7 @@ readelf -h "$PACKAGE/roblox/bin/darkz-ar-fbdev-surface" | grep -E 'Class:|Machin
 echo "=== Assemble /roms/ports/Roblox ==="
 mkdir -p "$PACKAGE/roblox/runtime"
 cp -a "$RUNTIME/." "$PACKAGE/roblox/runtime/"
+install -m 0755 "$STAGING/usr/bin/run-android" "$PACKAGE/roblox/runtime/usr/bin/run-android"
 install -m 0755 "$ROBLOX_STAGE/usr/bin/run-roblox" "$PACKAGE/roblox/runtime/usr/bin/run-roblox"
 install -m 0755 "$ROBLOX_STAGE/usr/bin/run-roblox-client" "$PACKAGE/roblox/runtime/usr/bin/run-roblox-client"
 install -m 0644 "$DARKZ_ROOT/darkz-ar/config/controls.r36s.json" "$PACKAGE/roblox/config/controls.r36s.json"
