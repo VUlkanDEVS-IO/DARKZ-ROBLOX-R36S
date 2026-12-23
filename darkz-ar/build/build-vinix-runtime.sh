@@ -15,7 +15,7 @@ ART_RUNTIME="$OUT_ROOT/art-runtime"
 BIONIC_RUNTIME="$OUT_ROOT/bionic-runtime"
 ATL_RUNTIME="$OUT_ROOT/atl-runtime"
 mkdir -p "$OUT_ROOT"
-exec > "$OUT_ROOT/build.log" 2>&1
+exec > >(tee -a "$OUT_ROOT/build.log") 2>&1
 echo "DARKZ-AR ARM64 runtime; page_size=$PAGE_SIZE; output=$OUT_ROOT"
 case "$(uname -s):$(uname -m)" in Linux:aarch64|Linux:arm64) ;; *) echo "ERROR: native ARM64 Linux required" >&2; exit 10 ;; esac
 [ -f /etc/alpine-release ] || { echo "ERROR: Alpine/musl build host required" >&2; exit 11; }
