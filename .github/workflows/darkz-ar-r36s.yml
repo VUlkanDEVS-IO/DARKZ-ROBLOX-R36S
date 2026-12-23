@@ -29,6 +29,7 @@ jobs:
           DARKZ_AR_PROBE: out/host/darkz-ar-r36s-probe
         run: |
           python3 -m unittest discover -s darkz-ar/tests -p 'test_*.py' -v
+          python3 -m py_compile darkz-ar/tools/patch_vinix_page_size.py darkz-ar/tools/patch_vinix_r36s.py darkz-ar/tools/patch_vinix_splits.py darkz-ar/tools/verify_runtime_candidate.py
           out/host/darkz-ar-r36s-probe --help
           python3 darkz-ar/tools/inspect_elf.py --help
 
