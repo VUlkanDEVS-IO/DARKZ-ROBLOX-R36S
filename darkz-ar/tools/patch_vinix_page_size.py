@@ -148,11 +148,28 @@ def patch(root: pathlib.Path, page: int) -> None:
     # Avoid V's private imported C.sigset_t type while preserving the
     # 128-byte Linux POSIX sigset_t ABI used by posix_spawnattr_setsigdefault.
     probe_build = root / "build-support/android/androidhost/probe_build.v"
+    spawn_header = root / "build-support/android/androidhost/probe_spawn_abi.h"
+    header_anchor = "#endif\n\n#endif\n"
+    header_helpers = """#endif
+
+static inline int vinix_probe_sigemptyset(void *set) {
+    return sigemptyset((sigset_t *)set);
+}
+static inline int vinix_probe_sigaddset(void *set, int signal_number) {
+    return sigaddset((sigset_t *)set, signal_number);
+}
+
+#endif
+"""
+    replace_once(spawn_header, header_anchor, header_helpers)
     replace_once(probe_build, 'fn C.posix_spawn(&i32, &char, voidptr, voidptr, &&char, &&char) i32',
         'struct ProbeSigSet { words [16]u64 }\n\n'
-        'fn C.sigemptyset(voidptr) int\nfn C.sigaddset(voidptr, int) int\n'
+        'fn C.vinix_probe_sigemptyset(voidptr) int\n'
+        'fn C.vinix_probe_sigaddset(voidptr, int) int\n'
         'fn C.posix_spawn(&i32, &char, voidptr, voidptr, &&char, &&char) i32')
     replace_once(probe_build, 'mut defaults := C.sigset_t{}', 'mut defaults := ProbeSigSet{}')
+    replace_once(probe_build, 'C.sigemptyset(&defaults)', 'C.vinix_probe_sigemptyset(&defaults)')
+    replace_once(probe_build, 'C.sigaddset(&defaults,', 'C.vinix_probe_sigaddset(&defaults,')
 
     p = root / "tests/native-android-tools/androidtools/build_metadata.v"
     replace_once(p, 'fn builder_elf(data []u8, path string, kind string) ! {',
