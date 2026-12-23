@@ -68,6 +68,8 @@ def inspect(path: pathlib.Path, page_size: int) -> dict:
         p_type, p_flags, p_offset, p_vaddr, p_paddr, p_filesz, p_memsz, p_align = PROGRAM_HEADER.unpack_from(data, off)
         if p_offset + p_filesz > len(data):
             raise ELFError(f"program header {index} payload extends beyond end of file")
+        if p_memsz < p_filesz:
+            raise ELFError(f"program header {index} has p_memsz smaller than p_filesz")
         segments.append({
             "type": p_type, "flags": p_flags, "offset": p_offset, "vaddr": p_vaddr,
             "filesz": p_filesz, "memsz": p_memsz, "align": p_align
@@ -125,6 +127,9 @@ def inspect(path: pathlib.Path, page_size: int) -> dict:
         if (segment["offset"] - segment["vaddr"]) % page_size != 0:
             alignment_ok = False
             warnings.append(f"PT_LOAD[{index}] p_offset and p_vaddr are not congruent at {page_size}-byte pages")
+        if align not in (0, 1) and (segment["offset"] - segment["vaddr"]) % align != 0:
+            alignment_ok = False
+            warnings.append(f"PT_LOAD[{index}] p_offset and p_vaddr are not congruent at p_align={align}")
         if align < page_size:
             alignment_ok = False
             warnings.append(f"PT_LOAD[{index}] p_align={align} is below target page size {page_size}")
