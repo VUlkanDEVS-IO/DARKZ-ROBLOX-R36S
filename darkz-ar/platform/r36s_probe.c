@@ -6,7 +6,7 @@
 #include <limits.h>
 #include <arpa/inet.h>
 #include <linux/wireless.h>
-#include <net/if.h>
+#include <linux/if.h>
 #include <sys/socket.h>
 #include <stdio.h>
 #include <stdlib.h>
