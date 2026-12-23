@@ -174,12 +174,13 @@ static inline int vinix_probe_sigaddset(void *set, int signal_number) {
         'fn C.vinix_probe_sigemptyset(voidptr) int\n'
         'fn C.vinix_probe_sigaddset(voidptr, int) int\n'
         'fn C.posix_spawn(&i32, &char, voidptr, voidptr, &&char, &&char) i32')
-    replace_once(probe_build, 'mut defaults := C.sigset_t{}', 'mut defaults := ProbeSigSet{}')
     replace_once(
         probe_build,
+        "\t\tmut defaults := C.sigset_t{}\n"
         "\t\tC.sigemptyset(&defaults)\n\t\tC.sigaddset(&defaults, C.SIGPIPE)\n"
         "\t\tif C.VINIX_PROBE_SIGXFZ != 0 { C.sigaddset(&defaults, C.VINIX_PROBE_SIGXFZ) }\n"
         "\t\tif C.VINIX_PROBE_SIGXFSZ != 0 { C.sigaddset(&defaults, C.VINIX_PROBE_SIGXFSZ) }",
+        "\t\tmut defaults := ProbeSigSet{}\n"
         "\t\tC.vinix_probe_sigemptyset(&defaults)\n\t\tC.vinix_probe_sigaddset(&defaults, C.SIGPIPE)\n"
         "\t\tif C.VINIX_PROBE_SIGXFZ != 0 { C.vinix_probe_sigaddset(&defaults, C.VINIX_PROBE_SIGXFZ) }\n"
         "\t\tif C.VINIX_PROBE_SIGXFSZ != 0 { C.vinix_probe_sigaddset(&defaults, C.VINIX_PROBE_SIGXFSZ) }")
