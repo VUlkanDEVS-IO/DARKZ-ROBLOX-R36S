@@ -32,6 +32,18 @@ jobs:
           out/host/darkz-ar-r36s-probe --help
           python3 darkz-ar/tools/inspect_elf.py --help
 
+      - name: Compile R36S input, framebuffer and audio helpers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev
+          cc -O2 -Wall -Wextra -Werror darkz-ar/input/evdev_vni1_bridge.c -o out/host/darkz-ar-evdev-vni1
+          cc -O2 -Wall -Wextra -Werror darkz-ar/surface/fbdev_surface.c -o out/host/darkz-ar-fbdev-surface
+          cc -O2 -Wall -Wextra -Werror darkz-ar/audio/alsa_probe.c -lasound -lm -o out/host/darkz-ar-alsa-probe
+          sh -n darkz-ar/ports/roblox.sh
+          out/host/darkz-ar-evdev-vni1 --help
+          out/host/darkz-ar-fbdev-surface --help
+          out/host/darkz-ar-alsa-probe --help
+
       - name: Install ARM64 cross compiler and QEMU
         run: |
           sudo apt-get update
