@@ -96,7 +96,8 @@ case "$ARCH" in
 esac
 
 LOADER="$RUNTIME/lib/ld-musl-aarch64.so.1"
-NATIVE="$RUNTIME/usr/bin/run-android-native"
+NATIVE="$RUNTIME/usr/bin/vinix-android-native"
+APK_LAUNCHER="$RUNTIME/usr/bin/run-android"
 ROBLOX="$RUNTIME/usr/bin/run-roblox"
 INPUT="$BIN/darkz-ar-evdev-vni1"
 PRESENTER="$BIN/darkz-ar-fbdev-surface"
@@ -104,7 +105,7 @@ PROBE="$BIN/darkz-ar-r36s-probe"
 BASE="$APK_DIR/base.apk"
 SPLIT="$APK_DIR/config.arm64_v8a.apk"
 
-for required in "$LOADER" "$NATIVE" "$ROBLOX" "$INPUT" "$PRESENTER" "$PROBE"; do
+for required in "$LOADER" "$NATIVE" "$APK_LAUNCHER" "$ROBLOX" "$INPUT" "$PRESENTER" "$PROBE"; do
     [ -x "$required" ] || { say "DARKZ-AR: required executable missing: $required"; exit 21; }
 done
 [ -r "$BASE" ] || {
