@@ -136,10 +136,8 @@ fi
 }
 
 # Runtime state lives entirely under the port folder, never in ArkOS system paths.
-FIFO="$DATA/input.vni1"
 SURFACE="$DATA/surface.vsf1"
-rm -f "$FIFO" "$SURFACE"
-mkfifo "$FIFO"
+rm -f "$SURFACE"
 VINIX_ANDROID_ROOT="$RUNTIME"
 VINIX_SURFACE_PATH="$SURFACE"
 VINIX_SURFACE_WIDTH=640
@@ -156,16 +154,13 @@ export HOME XDG_DATA_HOME XDG_RUNTIME_DIR
 export VINIX_ANDROID_STACK_KB="\${DARKZ_ANDROID_STACK_KB:-16384}"
 
 APP_PID=""
-INPUT_PID=""
 PRESENTER_PID=""
 cleanup() {
-    [ -z "$INPUT_PID" ] || kill "$INPUT_PID" 2>/dev/null || true
     [ -z "$PRESENTER_PID" ] || kill "$PRESENTER_PID" 2>/dev/null || true
     [ -z "$APP_PID" ] || kill "$APP_PID" 2>/dev/null || true
-    [ -z "$INPUT_PID" ] || wait "$INPUT_PID" 2>/dev/null || true
     [ -z "$PRESENTER_PID" ] || wait "$PRESENTER_PID" 2>/dev/null || true
     [ -z "$APP_PID" ] || wait "$APP_PID" 2>/dev/null || true
-    rm -f "$FIFO" "$SURFACE"
+    rm -f "$SURFACE"
 }
 trap cleanup EXIT HUP INT TERM
 
@@ -179,13 +174,13 @@ say "No ArkOS system files, Wi-Fi settings or GPU drivers will be modified."
 "$PRESENTER" --surface "$SURFACE" --timeout 90 >> "$LOG" 2>&1 &
 PRESENTER_PID=$!
 
-# The native Android launcher reads VNI1 records from stdin. The FIFO joins the
-# gamepad producer and app consumer without an X11 or Wayland session.
-"$ROBLOX" "$BASE" < "$FIFO" >> "$LOG" 2>&1 &
+# Vinix native WS consumes VNI1 records directly from inherited stdin.
+# A process pipe avoids FIFO-open deadlocks and does not need X11/Wayland.
+(
+    "$INPUT" --device "$GAMEPAD" --output-fd 1 2>> "$LOG" |
+        "$ROBLOX" "$BASE" >> "$LOG" 2>&1
+) &
 APP_PID=$!
-
-"$INPUT" --device "$GAMEPAD" --output-fd 1 > "$FIFO" 2>> "$LOG" &
-INPUT_PID=$!
 
 set +e
 wait "$APP_PID"
