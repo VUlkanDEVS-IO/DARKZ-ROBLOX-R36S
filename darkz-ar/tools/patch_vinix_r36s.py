@@ -77,17 +77,17 @@ fn ws_gamepad_axis(e voidptr, event &WsEvent) {
 \t\tnow := ws_millis()
 \t\tnormalized := f32(event.value) / 32767.0
 \t\targs := [
-\t\t\tValue{ j: now },
-\t\t\tValue{ j: now },
+\t\t\tValue{ i: int(event.y) },
 \t\t\tValue{ i: 2 },
+\t\t\tValue{ j: now },
 \t\t\tValue{ f: f32(0) },
 \t\t\tValue{ f: f32(0) },
-\t\t\tValue{ i: 0 }
+\t\t\tValue{ f: f32(0) },
+\t\t\tValue{ f: f32(0) }
 \t\t]!
-\t\tmotion := new_object(e, c'android/view/MotionEvent', c'(JJIFFI)V', &args[0])
+\t\tmotion := new_object(e, c'android/view/MotionEvent', c'(IIJFFFF)V', &args[0])
 \t\tif motion == nil || pending(e) { return }
-\t\tsource_args := [Value{ i: int(event.y) }]!
-\t\tcall(e, motion, c'android/view/InputEvent', c'setSource', c'(I)V', &source_args[0])
+\t\tws_put_long(e, motion, c'android/view/MotionEvent', c'vinixDownTime', now)
 \t\taxis_args := [
 \t\t\tValue{ i: int(event.x) },
 \t\t\tValue{ f: normalized },
