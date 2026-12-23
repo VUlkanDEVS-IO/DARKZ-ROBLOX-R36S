@@ -4,7 +4,10 @@
 #include <fcntl.h>
 #include <linux/input.h>
 #include <limits.h>
-#include <linux/if.h>
+#include <arpa/inet.h>
+#include <linux/wireless.h>
+#include <net/if.h>
+#include <sys/socket.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -80,6 +83,57 @@ static void report_device(const char *path) {
     } else printf("  %s: absent\n", path);
 }
 
+static void report_wireless_details(const char *ifname) {
+    char ssid[IW_ESSID_MAX_SIZE + 1] = {0};
+    char address[INET_ADDRSTRLEN] = "unavailable";
+
+    if (custom_root) {
+        printf("    SSID: not queried in fixture; IPv4: not queried in fixture\n");
+        return;
+    }
+
+    int fd = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+    if (fd < 0) {
+        printf("    SSID: unavailable (socket: %s)\n", strerror(errno));
+        printf("    IPv4: unavailable\n");
+        return;
+    }
+
+    struct iwreq wireless;
+    memset(&wireless, 0, sizeof(wireless));
+    snprintf(wireless.ifr_name, sizeof(wireless.ifr_name), "%s", ifname);
+    wireless.u.essid.pointer = ssid;
+    wireless.u.essid.length = IW_ESSID_MAX_SIZE;
+    wireless.u.essid.flags = 0;
+    int ssid_ok = ioctl(fd, SIOCGIWESSID, &wireless) == 0;
+    if (ssid_ok) {
+        size_t length = wireless.u.essid.length;
+        if (length > IW_ESSID_MAX_SIZE) length = IW_ESSID_MAX_SIZE;
+        ssid[length] = '\0';
+        if (length > 0) printf("    SSID: %s\n", ssid);
+        else puts("    SSID: not associated or hidden");
+    } else {
+        printf("    SSID: unavailable (Wireless Extensions ioctl: %s)\n", strerror(errno));
+    }
+
+    struct ifreq interface_request;
+    memset(&interface_request, 0, sizeof(interface_request));
+    snprintf(interface_request.ifr_name, sizeof(interface_request.ifr_name), "%s", ifname);
+    if (ioctl(fd, SIOCGIFADDR, &interface_request) == 0) {
+        struct sockaddr_in *ipv4 = (struct sockaddr_in *)&interface_request.ifr_addr;
+        if (inet_ntop(AF_INET, &ipv4->sin_addr, address, sizeof(address)) == NULL) {
+            strcpy(address, "unavailable");
+        }
+    }
+    printf("    IPv4: %s\n", address);
+    if (ssid_ok && ssid[0] && strcmp(address, "unavailable") != 0) {
+        puts("    link assessment: associated with IPv4 address");
+    } else {
+        puts("    link assessment: not fully connected or driver details unavailable");
+    }
+    close(fd);
+}
+
 static void report_network(void) {
     char dirpath[PATH_MAX];
     target_path(dirpath, sizeof(dirpath), "/sys/class/net");
@@ -99,6 +153,7 @@ static void report_network(void) {
             if (wireless) wireless_seen++;
             if (strcmp(value, "up") == 0) active_seen++;
             printf("  interface %s: state=%s, wireless=%s\n", entry->d_name, value, wireless ? "yes" : "no");
+            if (wireless) report_wireless_details(entry->d_name);
         }
         closedir(dir);
     }
@@ -122,7 +177,7 @@ static void report_network(void) {
     }
     printf("  wireless interfaces: %d; active non-loopback interfaces: %d\n", wireless_seen, active_seen);
     printf("  default route: %s\n", default_route ? "present" : "not detected");
-    puts("  SSID/authentication: not queried by this read-only probe");
+    puts("  No Wi-Fi credentials or network settings were read or changed.");
 }
 
 static void report_input(void) {
