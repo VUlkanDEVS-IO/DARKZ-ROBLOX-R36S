@@ -66,9 +66,11 @@ echo "=== Build ART ($PAGE_SIZE byte pages) ==="
 ./build-support/android/build-art.sh --build-dir "$BUILD_ROOT/art-build" --output "$ART_RUNTIME" --jobs 2
 echo "=== Build Bionic ($PAGE_SIZE byte pages) ==="
 ./build-support/android/build-bionic.sh --build-dir "$BUILD_ROOT/bionic-build" --output "$BIONIC_RUNTIME" --jobs 2
-echo "=== Build ATL / JNI / EGL / GLES layer ==="
-./build-support/android/build-atl.sh --build-dir "$BUILD_ROOT/atl-build" --output "$ATL_RUNTIME" --jobs 2 --art-runtime "$ART_RUNTIME" --java "$JAVA17"
+echo "=== Desugar and receipt ART boot class path ==="
 ./build-support/android/art-bootclasspath --build-dir "$BUILD_ROOT/java-build" --art-runtime "$ART_RUNTIME"
+
+echo "=== Build ATL / JNI / EGL / GLES layer against finalized ART receipt ==="
+./build-support/android/build-atl.sh --build-dir "$BUILD_ROOT/atl-build" --output "$ATL_RUNTIME" --jobs 2 --art-runtime "$ART_RUNTIME" --java "$JAVA17"
 
 export VINIX_ANDROID_ART_RUNTIME="$ART_RUNTIME"
 export VINIX_ANDROID_BIONIC_RUNTIME="$BIONIC_RUNTIME"
