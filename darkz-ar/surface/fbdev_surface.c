@@ -115,7 +115,7 @@ int main(int argc, char **argv) {
         struct timespec ts = { .tv_sec = 0, .tv_nsec = 100000000 };
         nanosleep(&ts, NULL);
     }
-    int sfd = open(surface, O_RDONLY | O_CLOEXEC);
+    int sfd = open(surface, O_RDWR | O_CLOEXEC);
     if (sfd < 0) { perror("open surface"); return 3; }
     if (fstat(sfd, &st) != 0 || st.st_size < VSF1_HEADER_BYTES) {
         fprintf(stderr, "invalid VSF1 shared surface file\n");
