@@ -175,6 +175,23 @@ def patch(root: pathlib.Path, page: int) -> None:
         "\tfor name, value in {'runtime_prefix': ah.Value(runtime_prefix), 'execution': ah.Value('native'), 'page_size': ah.Value(16384), 'art': art,",
         "\tpage_size := target_page_size()!\n\tfor name, value in {'runtime_prefix': ah.Value(runtime_prefix), 'execution': ah.Value('native'), 'page_size': ah.Value(page_size), 'art': art,")
 
+    # The Roblox staging receipt must validate against the same target page size.
+    roblox = root / "tests/native-android-run/androidrun/roblox.v"
+    replace_once(
+        roblox,
+        "'page_size':      ah.Value(16384)",
+        "'page_size':      ah.Value(ah.android_target_page_size()!)",
+    )
+    replace_once(
+        roblox,
+        "'page_size':                       ah.Value(16384)",
+        "'page_size':                       ah.Value(ah.android_target_page_size()!)",
+    )
+
+    # The launch surface is the R36S panel, not Vinix desktop's 1280x720.
+    launcher = root / "build-support/roblox/run-roblox"
+    replace_once(launcher, "-w 1280 -h 720", "-w 640 -h 480")
+
     print(f"Applied DARKZ-AR {page}-byte page-size patch to Vinix {PIN}")
 
 def main() -> int:
