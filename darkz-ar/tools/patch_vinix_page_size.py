@@ -114,8 +114,6 @@ def patch(root: pathlib.Path, page: int) -> None:
         "'-Wl,-z,max-page-size=' + page_size.str(), '-I' + jni,")
     replace_once(p, 'native_command := if split {',
         '\tpage_size := android_target_page_size()!\n\tnative_command := if split {')
-    replace_once(p, 'native_command := if split {',
-        '\\tpage_size := android_target_page_size()!\\n\\tnative_command := if split {')
 
     p = root / "build-support/android/androidhost/runtime.v"
     replace_once(p, '\tpatch  string\n\tflag   string',
@@ -140,8 +138,6 @@ def patch(root: pathlib.Path, page: int) -> None:
         '\tpage_size := android_target_page_size()!\n\tpolicy := runtime_policy(bionic, atl, page_size)')
     replace_once(p, '\tlabel := runtime_policy(bionic, atl).label',
         '\tpage_size := android_target_page_size()!\n\tlabel := runtime_policy(bionic, atl, page_size).label')
-    replace_once(p, '\tlabel := runtime_policy(bionic, atl).label',
-        '\tpage_size := android_target_page_size()!\n\tlabel := runtime_policy(bionic, atl, page_size).label')
     replace_once(p, "!number_equals(field(row, 'page_size'), 16384)",
         "!number_equals(field(row, 'page_size'), page_size)")
     old_runtime_error = "return error('" + DOLLAR + "{label} runtime must be format 1, native ARM64, and built for 16 KiB pages')"
@@ -151,15 +147,6 @@ def patch(root: pathlib.Path, page: int) -> None:
 
     # Avoid V's private imported C.sigset_t type while preserving the
     # 128-byte Linux POSIX sigset_t ABI used by posix_spawnattr_setsigdefault.
-    probe_build = root / "build-support/android/androidhost/probe_build.v"
-    replace_once(probe_build, 'fn C.posix_spawn(&i32, &char, voidptr, voidptr, &&char, &&char) i32',
-        'struct ProbeSigSet { words [16]u64 }\n\n'
-        'fn C.sigemptyset(voidptr) int\nfn C.sigaddset(voidptr, int) int\n'
-        'fn C.posix_spawn(&i32, &char, voidptr, voidptr, &&char, &&char) i32')
-    replace_once(probe_build, 'mut defaults := C.sigset_t{}', 'mut defaults := ProbeSigSet{}')
-
-    # V keeps the imported sigset_t private to module C. Use a local
-    # 128-byte Linux sigset layout and opaque libc pointer bindings.
     probe_build = root / "build-support/android/androidhost/probe_build.v"
     replace_once(probe_build, 'fn C.posix_spawn(&i32, &char, voidptr, voidptr, &&char, &&char) i32',
         'struct ProbeSigSet { words [16]u64 }\n\n'
