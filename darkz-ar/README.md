@@ -26,6 +26,10 @@ The probe never configures Wi-Fi, changes credentials, opens a graphics context,
 
 `tools/inspect_elf.py` reads ELF64/AArch64 headers and checks the Android dynamic dependencies and PT_LOAD alignment against a 4 KiB or 16 KiB target. The 8 host fixture tests pass in CI. A static AArch64 build of the probe also passes its QEMU smoke test. This artifact is a hardware diagnostic, not the Android runtime.
 
+## Measured GPU qualification
+
+The physical R36S has a 4 KiB page size, a 640x480x32 framebuffer, DRM nodes and a Mali-G31 Bifrost GPU. The exact Mali blob in `/usr/local/lib/aarch64-linux-gnu` passes an off-screen EGL 1.4 / GLES 3.2 test, including shader compilation, program linking and triangle readback. The different blob under `/usr/lib` fails with a userspace/kernel API-version mismatch. See `docs/ARKOS-GPU-BACKEND.md` and the reproducible `tools/egl_gbm_smoke.py` test. No display modeset or Roblox execution has been qualified yet.
+
 ## Controls
 
 \`config/controls.r36s.json\` records the intended mapping: physical B confirms (Android BUTTON_A), physical A backs out (BUTTON_B), X/Y pass through, FN maps to BUTTON_MODE. The left stick's vertical inversion is provisional and must be validated against actual evdev axis values. No uinput event injection is enabled yet.
@@ -35,8 +39,9 @@ The probe never configures Wi-Fi, changes credentials, opens a graphics context,
 - [x] Establish Vinix-based architecture and porting boundaries.
 - [x] Add read-only R36S hardware/driver/network/input/storage probe.
 - [x] Add fixture tests for deterministic host CI.
-- [ ] Capture the real R36S report.
-- [ ] Qualify target kernel, page size and EGL/GLES.
+- [x] Capture the real R36S hardware report over USB SSH.
+- [x] Qualify the 4 KiB target, Mali-G31 userspace selection and off-screen EGL/GLES rendering.
+- [ ] Qualify GBM window-surface presentation without disrupting EmulationStation.
 - [ ] Build isolated Bionic + ART for the detected page size.
 - [ ] Port a minimal ATL framework subset.
 - [ ] Implement the ArkOS surface and input bridges.
