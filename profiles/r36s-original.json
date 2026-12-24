@@ -1,0 +1,29 @@
+{
+  "schema": "darkz-r36s-profile/v1",
+  "profile_name": "R36S original RK3326",
+  "profile_kind": "reference-profile-not-live-measurement",
+  "soc": "Rockchip RK3326",
+  "cpu_architecture": "aarch64",
+  "cpu_family": "ARM Cortex-A35",
+  "gpu": "ARM Mali-G31",
+  "ram_mib": 1024,
+  "display": {
+    "width": 640,
+    "height": 480,
+    "orientation": "landscape"
+  },
+  "os_family": "ArkOS community Linux distribution",
+  "kernel_reference": "4.4.189 (must be confirmed on target)",
+  "libc_reference": "glibc <= 2.30 target constraint (must be measured on target)",
+  "graphics": {
+    "api_targets": ["OpenGL ES"],
+    "gles_version": "unknown-until-probed",
+    "vulkan": "not-assumed",
+    "driver": "Mali userspace/kernel driver must be identified on target"
+  },
+  "limitations": [
+    "This profile does not emulate the RK3326 board or Mali-G31 GPU.",
+    "Values are project reference assumptions and must be verified on the actual handheld.",
+    "Do not use this file as evidence of Roblox client compatibility."
+  ]
+}
