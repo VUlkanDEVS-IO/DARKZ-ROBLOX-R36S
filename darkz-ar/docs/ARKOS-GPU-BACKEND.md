@@ -105,6 +105,21 @@ A read-only sysfs/proc audit after GBM swap qualification reported:
 
 The connector being enabled does not authorize a new modeset or pageflip. Keep visible scanout testing separate until display ownership is identified and a controlled handoff/restore procedure exists.
 
+## EmulationStation and scanout ownership snapshot
+
+A separate read-only process/fd audit on the live R36S observed:
+
+- EmulationStation wrapper PID 542 and renderer PID 560 were running.
+- Renderer PID 560 had 10 threads and approximately 90 MiB resident memory at that snapshot.
+- PID 560 had `/dev/mali0` open (fd 8).
+- Its memory map contained both `/usr/lib/aarch64-linux-gnu/libmali-bifrost-g31-rxp0-wayland-gbm.so` and `/usr/local/lib/aarch64-linux-gnu/libmali-bifrost-g31-rxp0-gbm.so`.
+- The inspected process descriptors did not include `/dev/dri/card0` or `/dev/fb0` at that instant.
+- `/sys/class/drm/card0-DSI-1` remained connected and enabled; fb0 reported 640x480 virtual size at 32 bpp.
+- The DRM device uevent identifies the kernel driver as `rockchip-drm`.
+
+This is not enough to identify the current KMS DRM master or the display owner. In particular, the presence of two Mali userspace blobs in EmulationStation means a new process must not overwrite global EGL/GBM links or change its environment. A libdrm read-only CRTC/plane snapshot is the next diagnostic; visible scanout/pageflip remains prohibited until the current CRTC framebuffer and ownership/lifecycle are understood.
+
+Reproducible process and connector audit: `tools/drm_display_audit.py`.
 ## Candidate presentation backends
 
 1. Existing ArkOS EGL/GLES — now qualified for off-screen rendering when the exact /usr/local GBM blob is loaded consistently. Display presentation is still a separate gate.
