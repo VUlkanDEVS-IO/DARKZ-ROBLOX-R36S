@@ -28,7 +28,7 @@ export SOURCE_DATE_EPOCH=1790718764
 export VINIX_V_COMPILER="/opt/vlang/v"
 printf '%s\n' "https://dl-cdn.alpinelinux.org/alpine/edge/main" "https://dl-cdn.alpinelinux.org/alpine/edge/community" "https://dl-cdn.alpinelinux.org/alpine/edge/testing" > /etc/apk/repositories
 apk update
-apk add --no-cache bash build-base ca-certificates curl git make patch pkgconf python3 zip gc-dev bionic_translation-dev bsd-compat-headers expat-dev icu-dev java-common libbsd-dev libcap-dev libpng-dev libselinux-dev libunwind-dev lz4-dev meson openjdk8-jdk openssl-dev valgrind-dev wolfssl-jni-dev xz-dev zlib-dev vixl-dev alsa-lib-dev android-build-tools art_standalone-dev libandroidfw-dev gtk4.0-dev libgudev-dev libsecret-dev libdrm-dev libportal-dev ffmpeg-dev mesa-dev openxr-dev sqlite-dev vulkan-loader-dev wayland-dev wayland-protocols webkit2gtk-6.0-dev openjdk17-jre-headless
+apk add --no-cache bash build-base ca-certificates curl git make patch pkgconf python3 zip libarchive-dev gc-dev bionic_translation-dev bsd-compat-headers expat-dev icu-dev java-common libbsd-dev libcap-dev libpng-dev libselinux-dev libunwind-dev lz4-dev meson openjdk8-jdk openssl-dev valgrind-dev wolfssl-jni-dev xz-dev zlib-dev vixl-dev alsa-lib-dev android-build-tools art_standalone-dev libandroidfw-dev gtk4.0-dev libgudev-dev libsecret-dev libdrm-dev libportal-dev ffmpeg-dev mesa-dev openxr-dev sqlite-dev vulkan-loader-dev wayland-dev wayland-protocols webkit2gtk-6.0-dev openjdk17-jre-headless
 ln -sf /usr/bin/python3 /usr/bin/python
 [ -x /usr/lib/jvm/java-8-openjdk/bin/javac ] || { echo "OpenJDK 8 compiler missing" >&2; exit 12; }
 JAVA17="/usr/lib/jvm/java-17-openjdk/bin/java"
