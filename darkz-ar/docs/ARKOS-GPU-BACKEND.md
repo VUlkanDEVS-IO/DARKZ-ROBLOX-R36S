@@ -1,30 +1,75 @@
 # DARKZ-AR graphics on ArkOS / Mali-G31
 
-## Hardware path is not assumed
+## Measured R36S target
 
-RK3326 systems use Mali-G31 (Bifrost). That describes the GPU family, not the active Linux driver. Historical ArkOS/dArkOS R36S reports identify the vendor mali_kbase job-manager interface and libmali userspace. Mesa Panfrost supports Bifrost on the DRM driver path; upstream Panfrost does not expose a drop-in backend for the old vendor mali_kbase path. Do not install a Panfrost kernel module, replace libmali, use PanVK, or assume Vulkan is available.
+The physical R36S was inspected over SSH without changing ArkOS, framebuffer mode, driver files, or global library links.
 
-DARKZ first probes the exact device nodes, kernel module version, framebuffer/DRM nodes and EGL/GLES library paths. The probe does not open the GPU or initialize EGL.
+| Item | Measured result |
+|---|---|
+| Kernel | Linux 4.4.189 |
+| Page size | 4096 bytes |
+| Display | /dev/fb0, 640x480x32 |
+| DRM | /dev/dri/card0 and /dev/dri/renderD128 |
+| Mali node | /dev/mali0 |
+| GPU | Mali-G31, Bifrost |
+| Kernel GPU identification | 0x3, architecture 7.0.9, r0p0, status 0 |
+| Bound driver | /sys/bus/platform/drivers/mali |
+| Driver packaging | Built into kernel; absent from /proc/modules and /sys/module/mali* |
+| Input | GO-Super Gamepad, js0 / event2 |
+
+The kernel boot log reports the Mali device as probed at ff400000.gpu. The device-tree compatible property contains legacy Mali family fallback strings; do not use those strings alone to choose a userspace driver.
+
+## Critical userspace finding
+
+Two different Mali blobs are present and both appeared in the EmulationStation process maps. They must not be mixed.
+
+| Path | SHA-256 | EGL result |
+|---|---|---|
+| /usr/lib/aarch64-linux-gnu/libmali-bifrost-g31-rxp0-wayland-gbm.so | 41de56370681923a6b4f22221bfe36dd43f30709995131b0104145b51b5201cc | Fails: userspace 10.6 vs kernel 11.7, EGL_NOT_INITIALIZED (0x3001) |
+| /usr/local/lib/aarch64-linux-gnu/libmali-bifrost-g31-rxp0-gbm.so | 2a067ea38256c3de139b2a5396d3101f7c7777b1e19d59017b2c02172500d0ea | Passes off-screen EGL/GBM/GLES qualification |
+
+The passing blob identifies itself as ARM Bifrost r13p0-01rel0. It exposes matching GBM, EGL and GLES entry points from the same shared object. The diagnostic deliberately loaded one exact library handle for all three APIs; it did not pair EGL from /usr with GBM from /usr/local.
+
+## Off-screen GPU qualification — passed
+
+Using the /usr/local Mali blob and /dev/dri/card0:
+
+- gbm_create_device succeeded.
+- eglGetPlatformDisplayEXT created a GBM EGL display.
+- eglInitialize succeeded with EGL 1.4.
+- A 640x480 pbuffer was created.
+- A GLES2 context was created and made current.
+- Driver reported GL_VENDOR ARM, GL_RENDERER Mali-G31 and OpenGL ES 3.2.
+- Vertex and fragment shaders both compiled and the program linked.
+- A triangle was drawn to the pbuffer and its center pixel read back as RGBA 25, 204, 51, 255.
+- glGetError returned 0x0000.
+
+The test left the EmulationStation display untouched. It did not modeset DRM, open /dev/fb0, create a KMS swapchain, or replace any system library.
+
+Reproducible test: `tools/egl_gbm_smoke.py`. Run it on the R36S with Python 3 and the exact passing driver path, for example:
+
+```sh
+python3 tools/egl_gbm_smoke.py \
+  --driver /usr/local/lib/aarch64-linux-gnu/libmali-bifrost-g31-rxp0-gbm.so \
+  --device /dev/dri/card0 --width 640 --height 480
+```
 
 ## Candidate presentation backends
 
-1. Existing ArkOS EGL/GLES — preferred if the on-device probe confirms a compatible EGL display, GLES version and required extensions. Reuse installed userspace without replacing it.
-2. Host EGL broker — if ART/Bionic cannot safely load the ArkOS vendor userspace, a small ArkOS-native process can own the existing EGL/GLES context. The Android-side interface communicates using shared-memory command/data queues and explicit synchronization. It must preserve the ArkOS display lifecycle.
+1. Existing ArkOS EGL/GLES — now qualified for off-screen rendering when the exact /usr/local GBM blob is loaded consistently. Display presentation is still a separate gate.
+2. Host EGL broker — if ART/Bionic cannot safely load the ArkOS vendor userspace, a small ArkOS-native process can own the EGL/GLES context. The Android side can communicate through shared-memory command/data queues and explicit synchronization. It must preserve the ArkOS display lifecycle.
 3. Framebuffer diagnostic fallback — only for proving pixel output. It does not provide a viable Roblox 3D renderer.
 
-Panfrost is considered only if the physical unit actually exposes the DRM driver and its required kernel interfaces. A userland library alone cannot create a missing kernel DRM driver.
+Do not install Panfrost, replace libmali, use PanVK, alter system symlinks, or assume Vulkan is available. A userland library alone cannot create a missing kernel DRM driver.
 
-## Qualification sequence
+## Remaining qualification gates
 
-- Read the exact EGL/GLES libraries and dependencies from the probe report.
-- Query eglGetDisplay and eglInitialize without changing persistent graphics settings.
-- Enumerate EGL configs and verify a 640x480 pbuffer.
-- Query GL_VENDOR, GL_RENDERER, GL_VERSION and extensions.
-- Compile a small GLES shader, draw into an off-screen target and read back known pixels.
-- Only then implement the Android EGL bridge and test an unchanged sample APK that uses libEGL/libGLESv2.
+- Create and present a native GBM window surface without disrupting EmulationStation; coordinate display ownership before any KMS modeset test.
+- Verify swap/present behavior at 640x480 under the existing ArkOS display lifecycle.
+- Implement the Android EGL/Surface bridge and test an unchanged sample APK that uses libEGL/libGLESv2.
 - Test native Roblox engine rendering only after framework/JNI startup is independently stable.
 
-A successful EGL pbuffer test is not proof of Android SurfaceView, swapchain, input focus or Roblox rendering. These are separate acceptance gates.
+A successful EGL pbuffer and triangle test is not proof of Android SurfaceView, swapchain presentation, input focus or Roblox rendering. These remain separate acceptance gates.
 
 ## Memory and rendering budget
 
