@@ -93,6 +93,18 @@ python3 tools/gbm_window_surface_swap.py
 The script uses only the exact passing Mali blob and /dev/dri/card0; it creates
 and destroys its GBM/EGL objects without a modeset or framebuffer write.
 
+## Active display connector snapshot
+
+A read-only sysfs/proc audit after GBM swap qualification reported:
+
+- Connector `card0-DSI-1`: `connected`, `enabled`.
+- Advertised active mode: `640x480p107`.
+- Nodes `/dev/dri/card0`, `/dev/dri/renderD128`, `/dev/fb0` and `/dev/mali0` are present.
+- The process-FD scan found no open descriptor to those four nodes at the instant of the scan.
+- DRM debugfs client/state files were not available through the inspected paths, so the current DRM master and the exact scanout owner are not proven by this snapshot.
+
+The connector being enabled does not authorize a new modeset or pageflip. Keep visible scanout testing separate until display ownership is identified and a controlled handoff/restore procedure exists.
+
 ## Candidate presentation backends
 
 1. Existing ArkOS EGL/GLES — now qualified for off-screen rendering when the exact /usr/local GBM blob is loaded consistently. Display presentation is still a separate gate.
