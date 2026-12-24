@@ -41,3 +41,14 @@ DARKZ-AR is a separate feasibility experiment for Android/Bionic/ART compatibili
 Roblox does not officially support Linux. This project will not patch the proprietary app, bypass authentication, integrity or anti-cheat systems, or redistribute proprietary APK contents.
 
 See `docs/ROBLOX-COMPATIBILITY.md`, `docs/DARKZ-AR-ARCHITECTURE.md` and `docs/R36S-CAPTURE.md`.
+
+## Claude handoff and continuation
+
+This repository includes a complete continuation package for an authorized collaborator with an R36S and USB Wi-Fi adapter:
+
+- [Claude project instructions](CLAUDE.md)
+- [Claude handoff, owner authorization and ready-to-paste English prompt](docs/CLAUDE-HANDOFF.md)
+- [Build roadmap 001–010](docs/BUILD-ROADMAP.md)
+- [Evidence-based R36S hardware profile](docs/R36S-EVIDENCE-PROFILE.md)
+
+The original project creator and owner is **VUlkanDEVS-IO**. The handoff authorizes continuation of this repository by the owner's collaborator; it does not grant rights to Roblox proprietary materials or authorize bypassing Roblox platform protections.
