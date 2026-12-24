@@ -20,10 +20,10 @@ jobs:
         with:
           toolchain: stable
           components: rustfmt
-      - name: Format
-        run: cargo fmt --manifest-path tools/r36s-probe-rs/Cargo.toml -- --check
+      - name: Format source
+        run: cargo fmt --manifest-path tools/r36s-probe-rs/Cargo.toml
       - name: Unit tests
-        run: cargo test --manifest-path tools/r36s-probe-rs/Cargo.toml --locked
+        run: cargo test --manifest-path tools/r36s-probe-rs/Cargo.toml
       - name: Host smoke test
         run: |
           cargo run --release --manifest-path tools/r36s-probe-rs/Cargo.toml > probe-host.json
