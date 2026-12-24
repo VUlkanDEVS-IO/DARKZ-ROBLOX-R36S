@@ -43,10 +43,14 @@ The physical R36S has a 4 KiB page size, a 640x480x32 framebuffer, DRM nodes and
 - [x] Qualify the 4 KiB target, Mali-G31 userspace selection and off-screen EGL/GLES rendering.
 - [x] Qualify GBM window-surface creation, eglSwapBuffers and front-buffer lock without modeset.
 - [ ] Qualify visible KMS scanout/pageflip without disrupting EmulationStation.
-- [ ] Build isolated Bionic + ART for the detected page size.
+- [ ] Complete and validate the isolated Bionic + ART build for the measured 4 KiB page size.
 - [ ] Port a minimal ATL framework subset.
 - [ ] Implement the ArkOS surface and input bridges.
 - [ ] Validate APK startup, sign-in and gameplay separately.
+
+### Runtime CI note (2026-12-23)
+
+The first native ARM64 Alpine runtime job reached Bionic configuration, then Meson stopped because `libelf` pkg-config metadata was missing. The build environment now installs Alpine `elfutils-dev`, which provides `pc:libelf`; the artifact upload paths are also aligned with the builder output. The corrected run is queued behind the older matrix run. No complete ART/Bionic/ATL runtime archive has been produced yet.
 
 **No Roblox client compatibility is claimed at this stage.** The project will not bypass authentication, integrity or anti-cheat controls and will not redistribute the proprietary APK.
 
