@@ -18,11 +18,10 @@ on:
       - 'darkz-ar/config/**'
       - 'darkz-ar/tools/inspect_elf.py'
       - 'darkz-ar/tools/verify_runtime_candidate.py'
-      - '.github/workflows/darkz-ar-runtime.yml'
 
 concurrency:
   group: darkz-ar-runtime-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -60,11 +59,11 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: darkz-ar-android-runtime-aarch64-page-${{ matrix.page_size }}
+          name: darkz-roblox-r36s-runtime-aarch64-page-${{ matrix.page_size }}
           path: |
-            out/page-${{ matrix.page_size }}/darkz-ar-android-runtime-aarch64-page-${{ matrix.page_size }}.tar.gz
-            out/page-${{ matrix.page_size }}/darkz-ar-android-runtime-aarch64-page-${{ matrix.page_size }}.tar.gz.sha256
+            out/page-${{ matrix.page_size }}/darkz-roblox-r36s-runtime-aarch64-page-${{ matrix.page_size }}.tar.gz
+            out/page-${{ matrix.page_size }}/darkz-roblox-r36s-runtime-aarch64-page-${{ matrix.page_size }}.tar.gz.sha256
             out/page-${{ matrix.page_size }}/build.log
-            out/page-${{ matrix.page_size }}/build-info.txt
+            out/page-${{ matrix.page_size }}/package/roblox/build-info.txt
           if-no-files-found: warn
           retention-days: 30
