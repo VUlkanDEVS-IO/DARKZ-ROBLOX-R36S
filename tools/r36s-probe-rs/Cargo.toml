@@ -1,0 +1,17 @@
+[package]
+name = "darkz-r36s-probe"
+version = "0.1.0"
+edition = "2021"
+description = "Read-only hardware and Linux capability probe for DARKZ Roblox Port"
+license = "MIT"
+
+[[bin]]
+name = "darkz-r36s-probe"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
