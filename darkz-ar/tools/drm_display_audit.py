@@ -84,5 +84,38 @@ for pid in os.listdir("/proc"):
             "status_excerpt": "\n".join(status.splitlines()[:5]),
         })
 
+for path in (
+    "/sys/class/graphics/fb0/virtual_size",
+    "/sys/class/graphics/fb0/bits_per_pixel",
+    "/sys/class/graphics/fb0/mode",
+    "/sys/class/graphics/fb0/blank",
+    "/sys/class/drm/card0/device/uevent",
+):
+    if os.path.exists(path):
+        result.setdefault("display_sysfs", {})[path] = read_text(path)
+
+result["graphics_processes"] = []
+for pid in os.listdir("/proc"):
+    if not pid.isdigit():
+        continue
+    base = "/proc/" + pid
+    comm = read_text(base + "/comm")
+    cmdline = read_text(base + "/cmdline").replace("\\x00", " ").strip()
+    if not cmdline and not comm:
+        continue
+    try:
+        maps = pathlib.Path(base + "/maps").read_text(encoding="utf-8", errors="replace").splitlines()
+        graphics_maps = [line for line in maps if any(token in line.lower() for token in ("libmali", "libegl", "libgles", "/dev/fb", "/dev/dri"))]
+    except Exception:
+        graphics_maps = []
+    if graphics_maps or any(token in (comm + " " + cmdline).lower() for token in ("emulation", "retroarch", "weston", "xorg", "sdl")):
+        result["graphics_processes"].append({
+            "pid": int(pid),
+            "comm": comm,
+            "cmdline": cmdline[:300],
+            "graphics_maps": graphics_maps[:20],
+        })
+result["graphics_processes"].sort(key=lambda row: row["pid"])
+
 result["open_drm_fds"].sort(key=lambda row: row["pid"])
 print(json.dumps(result, indent=2))
