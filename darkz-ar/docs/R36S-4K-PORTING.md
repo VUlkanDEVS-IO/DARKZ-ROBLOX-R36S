@@ -4,7 +4,7 @@
 
 The inspected Vinix Android stack is not a portable directory of shared objects. Its own documentation builds a coherent combination of ART, Bionic translation, private musl, a native loader and ATL. The current Vinix build selects a 16 KiB runtime page size. The ART and Bionic source patches are configurable, but Vinix's current builder scripts explicitly set both values to 16384.
 
-R36S reports in the ArkOS/dArkOS family have commonly shown a 4 KiB page size, but the physical target has not yet been measured in this project. The first real run of bin/darkz-ar-r36s-probe decides the target value. Do not set 4096 merely from a hardware model name.
+The physical R36S target was measured directly: runtime page size is 4096 bytes. The project therefore prioritizes a coherent 4 KiB ART/Bionic/ATL userspace for this device. Do not generalize this measurement to every R36S clone or panel variant; probe each target before staging a runtime.
 
 ## Immutable upstream inputs inspected
 
@@ -35,13 +35,21 @@ For a 16384-byte target, both ART and Bionic must instead be built consistently 
 
 A 4 KiB page-compatible ELF does not guarantee support on Linux kernel 4.4.189. The loader and runtime must be tested against the available kernel interfaces and syscalls. Build the narrowest userspace possible; do not bring Android init, Binder driver, SurfaceFlinger, Package Manager or the full Android system partition onto the device.
 
-The R36S probe reports the live kernel and target page size. A later syscall probe will compare required runtime calls against the target kernel and fail closed when an essential interface is absent.
+The R36S probe reports the live kernel and target page size. The inspected target reports Linux 4.4.189 and 4096-byte pages. A later syscall probe must compare required runtime calls against this kernel and fail closed when an essential interface is absent.
 
 ## Build host and reproducibility
 
 Vinix's ART, Bionic and ATL build scripts require a native ARM64 Alpine/musl development environment; ART creates and executes host build tools, so an x86 cross compiler alone is insufficient. The R36S is not an acceptable build host for these large source builds: the 1 GiB handheld is a runtime target, not the compiler workstation.
 
-DARKZ will build in a pinned ARM64 Alpine CI environment. The resulting private Android runtime stays separate from ArkOS's glibc libraries. Each output is staged atomically and accompanied by SHA-256 receipts, source provenance and license notices. The current workflow only builds the small static diagnostic probe; it does not yet build ART/Bionic/ATL.
+DARKZ builds in a pinned-source ARM64 Alpine CI environment. The runtime workflow now invokes the ART, Bionic and ATL builders for each configured page-size candidate, then stages a private userspace separately from ArkOS's glibc libraries. The first 4 KiB candidate reached Bionic configuration but failed because Alpine's `elfutils-dev` package (the provider of `pc:libelf`) was absent. That dependency is now added to the build image. The workflow artifact paths were corrected to match the actual tarball/checksum names and the nested build-info location. The corrected CI run is queued behind the older matrix run; a complete runtime package has not yet been validated.
+
+## Measured target and current CI state
+
+- Hardware probe: AArch64, Linux 4.4.189, 4096-byte pages, approximately 1 GiB RAM.
+- The 4 KiB ART/Bionic/ATL candidate failed at Bionic's Meson setup because `libelf` was not discoverable through pkg-config.
+- Alpine Edge ARM64's `elfutils-dev` provides `pc:libelf`; DARKZ now installs it in the native build environment.
+- CI run 32 is the pre-fix run; its 4 KiB job failed and its 16 KiB matrix job is still in progress. Corrected run 33 is queued with the updated dependency and artifact paths.
+- No runtime archive is ready for installation. Even after CI succeeds, ELF alignment/dependency checks and a target-side loader smoke test remain mandatory.
 
 ## Stop conditions
 
