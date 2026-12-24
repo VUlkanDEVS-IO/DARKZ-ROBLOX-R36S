@@ -59,6 +59,7 @@ echo "=== Apply DARKZ page-size and native-input adaptations ==="
 python3 "$DARKZ_ROOT/darkz-ar/tools/patch_vinix_page_size.py" --source-root "$VINIX_SOURCE" --page-size "$PAGE_SIZE"
 python3 "$DARKZ_ROOT/darkz-ar/tools/patch_vinix_r36s.py" --source-root "$VINIX_SOURCE"
 python3 "$DARKZ_ROOT/darkz-ar/tools/patch_vinix_splits.py" --source-root "$VINIX_SOURCE"
+python3 "$DARKZ_ROOT/darkz-ar/tools/patch_vinix_musl_spawn.py" --source-root "$VINIX_SOURCE"
 
 mkdir -p "$BUILD_ROOT"
 cd "$VINIX_SOURCE"
