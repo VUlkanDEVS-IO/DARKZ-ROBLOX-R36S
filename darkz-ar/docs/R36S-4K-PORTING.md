@@ -48,8 +48,8 @@ DARKZ builds in a pinned-source ARM64 Alpine CI environment. The runtime workflo
 - Hardware probe: AArch64, Linux 4.4.189, 4096-byte pages, approximately 1 GiB RAM.
 - The 4 KiB ART/Bionic/ATL candidate failed at Bionic's Meson setup because `libelf` was not discoverable through pkg-config.
 - Alpine Edge ARM64's `elfutils-dev` provides `pc:libelf`; DARKZ now installs it in the native build environment.
-- CI run 32 is the pre-fix run; its 4 KiB job failed and its 16 KiB matrix job is still in progress. Corrected run 33 is queued with the updated dependency and artifact paths.
-- No runtime archive is ready for installation. Even after CI succeeds, ELF alignment/dependency checks and a target-side loader smoke test remain mandatory.
+- CI run 32 is the pre-fix run; its 4 KiB job failed and its 16 KiB matrix job is still running on the old dependency set. Run 33 is queued from the first dependency fix. Run 34 (commit `36c7d423020dfa4b4d1aaeb71099109274f2ab7f`) is the active, 4 KiB-only build; it includes `elfutils-dev`, an early `pkg-config libelf` assertion, corrected artifact paths and per-run concurrency.
+- Run 34 is still compiling, and no runtime archive is ready for installation. Even after CI succeeds, ELF alignment/dependency checks and a target-side loader smoke test remain mandatory.
 
 ## Stop conditions
 
