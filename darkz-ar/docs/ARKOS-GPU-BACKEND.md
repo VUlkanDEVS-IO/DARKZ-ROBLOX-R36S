@@ -54,6 +54,45 @@ python3 tools/egl_gbm_smoke.py \
   --device /dev/dri/card0 --width 640 --height 480
 ```
 
+## GBM window-surface / swap qualification — passed (non-presenting)
+
+A second hardware test exercised a native GBM window surface using the same
+/usr/local Mali blob. It intentionally did not perform a KMS modeset, pageflip,
+write to /dev/fb0, or request visible LCD output.
+
+Measured result:
+
+| Item | Result |
+|---|---|
+| GBM device on /dev/dri/card0 | Pass |
+| GBM surface | 640x480, XRGB8888, SCANOUT + RENDERING flags |
+| EGL version | 1.4 |
+| EGL native visual ID | 0x34325258 (XRGB8888) |
+| EGL window surface | Pass |
+| GLES2 context / make-current | Pass |
+| glGetError before swap | 0x0000 |
+| eglSwapBuffers | Pass |
+| gbm_surface_lock_front_buffer | Pass |
+| Locked buffer | 640x480, format 0x34325258 |
+| KMS modeset / pageflip / LCD output | Not performed |
+
+This proves that the Mali userspace can create a GBM window surface, render to
+it, swap, and acquire the resulting front buffer while ArkOS remains running.
+It does **not** prove that the buffer was scanned out to the physical panel.
+The active EmulationStation/KMS display lifecycle must retain ownership until
+a separately authorized presentation integration test is designed.
+
+Reproducible target-side test:
+`tools/gbm_window_surface_swap.py`
+
+Run on the R36S with:
+```sh
+python3 tools/gbm_window_surface_swap.py
+```
+
+The script uses only the exact passing Mali blob and /dev/dri/card0; it creates
+and destroys its GBM/EGL objects without a modeset or framebuffer write.
+
 ## Candidate presentation backends
 
 1. Existing ArkOS EGL/GLES — now qualified for off-screen rendering when the exact /usr/local GBM blob is loaded consistently. Display presentation is still a separate gate.
@@ -64,8 +103,7 @@ Do not install Panfrost, replace libmali, use PanVK, alter system symlinks, or a
 
 ## Remaining qualification gates
 
-- Create and present a native GBM window surface without disrupting EmulationStation; coordinate display ownership before any KMS modeset test.
-- Verify swap/present behavior at 640x480 under the existing ArkOS display lifecycle.
+- Qualify visible KMS scanout/pageflip at 640x480 under the existing ArkOS display lifecycle; first identify the current DRM master and active connector/CRTC, then design a test that does not steal display ownership from EmulationStation.
 - Implement the Android EGL/Surface bridge and test an unchanged sample APK that uses libEGL/libGLESv2.
 - Test native Roblox engine rendering only after framework/JNI startup is independently stable.
 
