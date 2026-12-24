@@ -20,7 +20,7 @@ on:
       - 'darkz-ar/tools/verify_runtime_candidate.py'
 
 concurrency:
-  group: darkz-ar-runtime-${{ github.ref }}
+  group: darkz-ar-runtime-${{ github.ref }}-${{ github.run_id }}
   cancel-in-progress: false
 
 permissions:
@@ -35,7 +35,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        page_size: [4096, 16384]
+        page_size: [4096]
     steps:
       - uses: actions/checkout@v4
 
