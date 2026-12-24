@@ -1,0 +1,41 @@
+{
+  "schema": "darkz-ar-upstream-pins-v1",
+  "inspected_at": "2026-12-22",
+  "references": [
+    {
+      "component": "vinix-integration",
+      "repository": "https://github.com/vinixorg/vinix",
+      "revision": "a153aced8f8590c3af3c77f647b009bd2c379ddd",
+      "role": "architecture-and-build-reference",
+      "license": "GPL-2.0"
+    },
+    {
+      "component": "art-standalone",
+      "repository": "https://gitlab.com/android_translation_layer/art_standalone",
+      "revision": "e78bf68917bcaaf58fef3960cd88793b3b7f39cc",
+      "adaptation_patch": "https://github.com/vinixorg/vinix/blob/master/build-support/android/art16k.patch",
+      "adaptation_patch_sha256": "c0e396196252d64e4c16b28e006ecce50036d6ab",
+      "page_size_build_flag": "ART_PAGE_SIZE",
+      "target_value": "from-device-probe",
+      "license": "audit-required"
+    },
+    {
+      "component": "bionic-translation",
+      "repository": "https://gitlab.com/android_translation_layer/bionic_translation",
+      "revision": "ee37eb21c91409fe0eed833d0a5a0aa6b931bb7b",
+      "adaptation_patch": "https://github.com/vinixorg/vinix/blob/master/build-support/android/bionic16k.patch",
+      "adaptation_patch_sha256": "e3995759b9c5bd8dfae717a450b58b057df848d7",
+      "page_size_build_flag": "BIONIC_PAGE_SIZE",
+      "target_value": "from-device-probe",
+      "license": "audit-required"
+    },
+    {
+      "component": "android-translation-layer",
+      "repository": "https://gitlab.com/android_translation_layer/android_translation_layer",
+      "revision": "aa80e7405436fb4b442b7c90abefd2d526f8543a",
+      "role": "framework-api-and-jni-reference",
+      "license": "GPL-3.0-only package metadata; inspect exact source LICENSE before integration"
+    }
+  ],
+  "binary_policy": "never copy the current Vinix 16KiB runtime payload into a 4KiB R36S package"
+}

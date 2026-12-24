@@ -1,0 +1,85 @@
+name: DARKZ-AR R36S platform probe
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - work/darkz-ar-vinix-r36s-001
+    paths:
+      - 'darkz-ar/**'
+      - '.github/workflows/darkz-ar-r36s.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build native host probe
+        run: |
+          mkdir -p out/host
+          cc -O2 -Wall -Wextra -Werror darkz-ar/platform/r36s_probe.c -o out/host/darkz-ar-r36s-probe
+          file out/host/darkz-ar-r36s-probe
+
+      - name: Run deterministic platform fixture tests
+        env:
+          DARKZ_AR_PROBE: out/host/darkz-ar-r36s-probe
+        run: |
+          python3 -m unittest discover -s darkz-ar/tests -p 'test_*.py' -v
+          python3 -m py_compile darkz-ar/tools/patch_vinix_page_size.py darkz-ar/tools/patch_vinix_r36s.py darkz-ar/tools/patch_vinix_splits.py darkz-ar/tools/verify_runtime_candidate.py
+          out/host/darkz-ar-r36s-probe --help
+          python3 darkz-ar/tools/inspect_elf.py --help
+
+      - name: Compile R36S input, framebuffer and audio helpers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev
+          cc -O2 -Wall -Wextra -Werror darkz-ar/input/evdev_vni1_bridge.c -o out/host/darkz-ar-evdev-vni1
+          cc -O2 -Wall -Wextra -Werror darkz-ar/surface/fbdev_surface.c -o out/host/darkz-ar-fbdev-surface
+          cc -O2 -Wall -Wextra -Werror darkz-ar/audio/alsa_probe.c -lasound -lm -o out/host/darkz-ar-alsa-probe
+          sh -n darkz-ar/ports/roblox.sh
+          out/host/darkz-ar-evdev-vni1 --help
+          out/host/darkz-ar-fbdev-surface --help
+          out/host/darkz-ar-alsa-probe --help
+
+      - name: Install ARM64 cross compiler and QEMU
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu qemu-user-static
+
+      - name: Build and validate static ARM64 probe
+        run: |
+          mkdir -p out/arm64
+          aarch64-linux-gnu-gcc -O2 -Wall -Wextra -Werror -static \
+            darkz-ar/platform/r36s_probe.c -o out/arm64/darkz-ar-r36s-probe
+          file out/arm64/darkz-ar-r36s-probe
+          readelf -h out/arm64/darkz-ar-r36s-probe | grep -E 'Class:|Machine:'
+          if readelf -l out/arm64/darkz-ar-r36s-probe | grep -q 'INTERP'; then
+            echo "Static probe unexpectedly contains PT_INTERP"
+            exit 1
+          fi
+          qemu-aarch64-static out/arm64/darkz-ar-r36s-probe --help
+
+      - name: Assemble ArkOS probe package
+        run: |
+          mkdir -p out/package/darkz-ar/bin out/package/darkz-ar/tools
+          install -m 0755 out/arm64/darkz-ar-r36s-probe out/package/darkz-ar/bin/
+          install -m 0755 darkz-ar/run-probe.sh out/package/darkz-ar/
+          install -m 0644 darkz-ar/config/controls.r36s.json out/package/darkz-ar/
+          install -m 0644 darkz-ar/tools/inspect_elf.py out/package/darkz-ar/tools/
+          install -m 0644 darkz-ar/README.md out/package/darkz-ar/
+          install -m 0644 darkz-ar/docs/VINIX-ADAPTATION.md out/package/darkz-ar/
+          tar -C out/package -czf out/darkz-ar-r36s-platform-probe-arm64.tar.gz darkz-ar
+          sha256sum out/darkz-ar-r36s-platform-probe-arm64.tar.gz > out/darkz-ar-r36s-platform-probe-arm64.tar.gz.sha256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: darkz-ar-r36s-platform-probe-arm64
+          path: |
+            out/darkz-ar-r36s-platform-probe-arm64.tar.gz
+            out/darkz-ar-r36s-platform-probe-arm64.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 30

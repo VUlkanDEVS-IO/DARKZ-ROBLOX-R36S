@@ -1,0 +1,69 @@
+name: DARKZ-AR native ARM64 Android runtime candidates
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - work/darkz-ar-vinix-r36s-001
+    paths:
+      - 'darkz-ar/build/**'
+      - 'darkz-ar/tools/patch_vinix_page_size.py'
+      - 'darkz-ar/tools/patch_vinix_r36s.py'
+      - 'darkz-ar/tools/patch_vinix_splits.py'
+      - 'darkz-ar/tools/patch_vinix_musl_spawn.py'
+      - 'darkz-ar/ports/**'
+      - 'darkz-ar/input/**'
+      - 'darkz-ar/surface/**'
+      - 'darkz-ar/audio/**'
+      - 'darkz-ar/config/**'
+      - 'darkz-ar/tools/inspect_elf.py'
+      - 'darkz-ar/tools/verify_runtime_candidate.py'
+
+concurrency:
+  group: darkz-ar-runtime-${{ github.ref }}-${{ github.run_id }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build-runtime:
+    name: Build ART + Bionic + ATL (${{ matrix.page_size }} bytes)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        page_size: [4096]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check native ARM64 runner and available storage
+        run: |
+          uname -a
+          test "$(uname -m)" = "aarch64"
+          df -h .
+          docker version
+
+      - name: Build isolated Android runtime in native ARM64 Alpine
+        run: |
+          mkdir -p "out/page-${{ matrix.page_size }}"
+          docker run --rm --platform linux/arm64 \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -w /workspace \
+            alpine:edge \
+            /bin/sh -c "apk add --no-cache bash && exec bash /workspace/darkz-ar/build/build-vinix-runtime.sh ${{ matrix.page_size }} /workspace/out/page-${{ matrix.page_size }}"
+
+      - name: Upload runtime candidate and build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: darkz-roblox-r36s-runtime-aarch64-page-${{ matrix.page_size }}
+          path: |
+            out/page-${{ matrix.page_size }}/darkz-roblox-r36s-runtime-aarch64-page-${{ matrix.page_size }}.tar.gz
+            out/page-${{ matrix.page_size }}/darkz-roblox-r36s-runtime-aarch64-page-${{ matrix.page_size }}.tar.gz.sha256
+            out/page-${{ matrix.page_size }}/build.log
+            out/page-${{ matrix.page_size }}/package/roblox/build-info.txt
+          if-no-files-found: warn
+          retention-days: 30
