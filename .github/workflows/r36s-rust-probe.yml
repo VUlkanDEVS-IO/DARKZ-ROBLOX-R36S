@@ -1,0 +1,55 @@
+name: DARKZ R36S Rust Probe
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'tools/r36s-probe-rs/**'
+      - 'docs/BUILD-001-PLAN.md'
+      - '.github/workflows/r36s-rust-probe.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  host-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          components: rustfmt
+      - name: Format
+        run: cargo fmt --manifest-path tools/r36s-probe-rs/Cargo.toml -- --check
+      - name: Unit tests
+        run: cargo test --manifest-path tools/r36s-probe-rs/Cargo.toml --locked
+      - name: Host smoke test
+        run: |
+          cargo run --release --manifest-path tools/r36s-probe-rs/Cargo.toml > probe-host.json
+          python3 -m json.tool probe-host.json >/dev/null
+
+  aarch64-cross-build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          targets: aarch64-unknown-linux-gnu
+      - name: Install AArch64 linker
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu
+      - name: Cross-compile
+        env:
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
+        run: cargo build --release --target aarch64-unknown-linux-gnu --manifest-path tools/r36s-probe-rs/Cargo.toml
+      - name: Verify target architecture
+        run: |
+          file tools/r36s-probe-rs/target/aarch64-unknown-linux-gnu/release/darkz-r36s-probe
+          readelf -h tools/r36s-probe-rs/target/aarch64-unknown-linux-gnu/release/darkz-r36s-probe | grep -E 'Machine:.*AArch64'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: darkz-r36s-probe-aarch64
+          path: tools/r36s-probe-rs/target/aarch64-unknown-linux-gnu/release/darkz-r36s-probe
