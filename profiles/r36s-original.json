@@ -1,29 +1,111 @@
 {
-  "schema": "darkz-r36s-profile/v1",
-  "profile_name": "R36S original RK3326",
-  "profile_kind": "reference-profile-not-live-measurement",
-  "soc": "Rockchip RK3326",
-  "cpu_architecture": "aarch64",
-  "cpu_family": "ARM Cortex-A35",
-  "gpu": "ARM Mali-G31",
-  "ram_mib": 1024,
-  "display": {
-    "width": 640,
-    "height": 480,
-    "orientation": "landscape"
+  "schema": "darkz-r36s-evidence-profile/v2",
+  "profile_name": "DARKZ R36S — evidence-based reference profile",
+  "device_family": "R36S and RK3326-based clones",
+  "profile_kind": "documented-reference; not a live device measurement",
+  "classification_legend": {
+    "confirmed": "Supported by a primary datasheet or consistent public device documentation; confirms the platform family, not this individual unit.",
+    "probable": "Reported by R36S community/system documentation but not read from this unit.",
+    "physical_diagnostic_required": "Cannot be reliably inferred from public sources or varies by board, firmware, panel, or installation."
   },
-  "os_family": "ArkOS community Linux distribution",
-  "kernel_reference": "4.4.189 (must be confirmed on target)",
-  "libc_reference": "glibc <= 2.30 target constraint (must be measured on target)",
-  "graphics": {
-    "api_targets": ["OpenGL ES"],
-    "gles_version": "unknown-until-probed",
-    "vulkan": "not-assumed",
-    "driver": "Mali userspace/kernel driver must be identified on target"
+  "confirmed_by_documentation": {
+    "soc_family": {
+      "value": "Rockchip RK3326 / RK3326-S family",
+      "basis": "Rockchip RK3326-S datasheet.",
+      "confidence": "high"
+    },
+    "cpu": {
+      "value": "Quad-core 64-bit ARM Cortex-A35",
+      "basis": "Rockchip datasheet and R36S hardware documentation.",
+      "confidence": "high"
+    },
+    "gpu_ip": {
+      "value": "ARM Mali-G31 / G31-2EE family",
+      "basis": "Rockchip RK3326-S datasheet identifies embedded G31-2EE GPU IP.",
+      "confidence": "high"
+    },
+    "device_class": {
+      "value": "R36S handheld commonly documented with 3.5-inch 640x480 display and 1GB RAM",
+      "basis": "Multiple R36S hardware references; exact panel and memory may vary.",
+      "confidence": "medium-high"
+    }
   },
-  "limitations": [
-    "This profile does not emulate the RK3326 board or Mali-G31 GPU.",
-    "Values are project reference assumptions and must be verified on the actual handheld.",
-    "Do not use this file as evidence of Roblox client compatibility."
-  ]
+  "probable_not_measured_on_this_unit": {
+    "ram_mib": 1024,
+    "display": {
+      "width": 640,
+      "height": 480,
+      "diagonal_inches": 3.5
+    },
+    "os": "ArkOS / ArkOS4Clone Linux",
+    "kernel_release": "4.4.189",
+    "userspace_glibc": "2.30",
+    "cpu_architecture": "aarch64",
+    "gpu_variant": "Mali-G31 MP2",
+    "notes": [
+      "Common R36S reference values, not a verified inventory of this unit.",
+      "ArkOS4Clone includes multiple original and clone board/panel profiles.",
+      "Mali-G31 silicon IP does not prove that a particular GLES/Vulkan driver is installed or working."
+    ]
+  },
+  "requires_physical_diagnostic": {
+    "exact_board_revision": "Read device-tree compatible strings and board identifiers.",
+    "exact_panel": "Identify panel through device tree, boot configuration and display driver.",
+    "kernel_release": "Read uname -r on the actual device.",
+    "glibc_version": "Read ldd --version or inspect libc.so.6 on the actual root filesystem.",
+    "ram_total_and_available": "Read /proc/meminfo under the current boot state.",
+    "gpu_driver": "Inspect loaded modules, kernel logs and userspace driver libraries.",
+    "graphics_api_and_version": "Run a real EGL/GLES capability probe.",
+    "vulkan_support": "Check loader, ICD, kernel interfaces and a real Vulkan query; assume unavailable until proven.",
+    "device_nodes": "Inspect /dev/mali*, /dev/dri/* and relevant input/audio nodes.",
+    "input_mapping": "Probe evdev devices and actual button/axis mapping.",
+    "network_adapter": "Identify the actual USB Wi-Fi chipset and driver.",
+    "thermal_and_performance": "Measure clocks, throttling, frame pacing and sustained memory pressure."
+  },
+  "development_constraints": {
+    "target_resolution": "640x480 reference target; confirm on device",
+    "memory_budget": "Design for a 1GiB-class device, but measure free memory and kernel reservations before setting budgets.",
+    "binary_target": "AArch64 Linux initial target; verify dynamic linker and GLIBC symbol requirements against actual rootfs.",
+    "graphics_policy": "Start with capability detection and GLES/EGL probes. Do not assume Vulkan or a functioning Mali userspace stack.",
+    "android_policy": "Android/Bionic/ART compatibility is separate from Linux/AArch64 compatibility.",
+    "roblox_compatibility": "No compatibility claim is made; matching CPU ABI alone is insufficient."
+  },
+  "source_register": [
+    {
+      "id": "rockchip-rk3326s-datasheet",
+      "url": "https://rockchip.fr/RK3326-S%20datasheet%20V1.1.pdf",
+      "supports": "RK3326-S architecture, Cortex-A35 quad-core and G31-2EE GPU IP.",
+      "source_class": "primary silicon datasheet"
+    },
+    {
+      "id": "r36s-programming-community-reference",
+      "url": "https://github.com/dov/r36s-programming",
+      "supports": "Common R36S hardware description and Linux programming context.",
+      "source_class": "community technical repository"
+    },
+    {
+      "id": "arkos4clone-device-profiles",
+      "url": "https://github.com/MesaRestrepo/arkos4clone",
+      "supports": "Multiple R36S clone types and differing panel/device profiles.",
+      "source_class": "community firmware source repository"
+    },
+    {
+      "id": "treeos-r36s",
+      "url": "https://github.com/metahubaifeel/treeos",
+      "supports": "Reported vendor-kernel and userspace baseline; not a measurement of this unit.",
+      "source_class": "community OS project"
+    },
+    {
+      "id": "hippos-rk3326-device-notes",
+      "url": "https://hippos-linux.org/docs/devices/rk3326/",
+      "supports": "Screen differences among R36S and clones and need for device-specific setup.",
+      "source_class": "community Linux device documentation"
+    }
+  ],
+  "status": {
+    "profile_complete": true,
+    "live_device_probe_received": false,
+    "r36s_verified": false,
+    "roblox_client_compatibility": "unverified"
+  }
 }
