@@ -104,9 +104,9 @@ def patch(root: pathlib.Path, page: int) -> None:
         replace_once(
             builder,
             '    tar -xzf "$SOURCE_ARCHIVE" -C "$BUILD_DIR"',
-            '    tar -xzf "$SOURCE_ARCHIVE" -C "$BUILD_DIR"\\n'
-            f'    EXTRACTED_DIR="$BUILD_DIR/{extracted_name}-$COMMIT"\\n'
-            '    if [ -d "$EXTRACTED_DIR" ] && [ ! -d "$SOURCE_DIR" ]; then mv "$EXTRACTED_DIR" "$SOURCE_DIR"; fi\\n'
+            '    tar -xzf "$SOURCE_ARCHIVE" -C "$BUILD_DIR"\n'
+            f'    EXTRACTED_DIR="$BUILD_DIR/{extracted_name}-$COMMIT"\n'
+            '    if [ -d "$EXTRACTED_DIR" ] && [ ! -d "$SOURCE_DIR" ]; then mv "$EXTRACTED_DIR" "$SOURCE_DIR"; fi\n'
             f'    [ -d "$SOURCE_DIR" ] || {{ echo "{label} source directory missing after extraction" >&2; exit 1; }}',
         )
 
