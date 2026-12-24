@@ -92,6 +92,24 @@ def patch(root: pathlib.Path, page: int) -> None:
         'INPUT_KEY=$("$SCRIPT_DIR/native-tool" source-key "$SOURCE_SHA512" "$ART_RUNTIME" "$0"',
         'INPUT_KEY=$("$SCRIPT_DIR/native-tool" source-key "$SOURCE_SHA512:$TARGET_PAGE_SIZE" "$ART_RUNTIME" "$0"')
 
+    # Tar archives retain their upstream top-level directory names. The
+    # per-page-size SOURCE_DIR values above are intentionally distinct, so
+    # move each freshly extracted source tree into the selected target path.
+    for relative, extracted_name, label in [
+        ("build-support/android/build-art.sh", "art_standalone", "ART"),
+        ("build-support/android/build-bionic.sh", "bionic_translation", "Bionic"),
+        ("build-support/android/build-atl.sh", "android_translation_layer", "ATL"),
+    ]:
+        builder = root / relative
+        replace_once(
+            builder,
+            '    tar -xzf "$SOURCE_ARCHIVE" -C "$BUILD_DIR"',
+            '    tar -xzf "$SOURCE_ARCHIVE" -C "$BUILD_DIR"\\n'
+            f'    EXTRACTED_DIR="$BUILD_DIR/{extracted_name}-$COMMIT"\\n'
+            '    if [ -d "$EXTRACTED_DIR" ] && [ ! -d "$SOURCE_DIR" ]; then mv "$EXTRACTED_DIR" "$SOURCE_DIR"; fi\\n'
+            f'    [ -d "$SOURCE_DIR" ] || {{ echo "{label} source directory missing after extraction" >&2; exit 1; }}',
+        )
+
     p = root / "build-support/android/androidhost/files.v"
     replace_once(p, 'pub fn check_elf(path string, required bool) ! {',
         'pub fn android_target_page_size() !u64 {\n'
