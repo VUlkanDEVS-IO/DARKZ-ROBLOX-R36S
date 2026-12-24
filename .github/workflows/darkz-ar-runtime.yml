@@ -10,6 +10,7 @@ on:
       - 'darkz-ar/tools/patch_vinix_page_size.py'
       - 'darkz-ar/tools/patch_vinix_r36s.py'
       - 'darkz-ar/tools/patch_vinix_splits.py'
+      - 'darkz-ar/tools/patch_vinix_musl_spawn.py'
       - 'darkz-ar/ports/**'
       - 'darkz-ar/input/**'
       - 'darkz-ar/surface/**'
