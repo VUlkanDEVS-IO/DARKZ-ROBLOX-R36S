@@ -2255,7 +2255,7 @@ DARKZ_CAPABILITIES={
     PlayersServiceSubset=true,TeamsServiceSubset=true,DebrisService=true,RunServiceServerContext=true,
     RunServiceHeartbeatDispatch=true,ContextActionServiceBindingRegistry=true,
     TweenServiceCreate=true,TweenServiceGetValue=true,TweenServiceSmoothDampSubset=true,TweenInfoValidation=true,
-    TweenPlaybackLifecycle=true,TweenConflictCancellation=true,
+    TweenPlaybackLifecycle=true,TweenConflictCancellation=true,TweenTaskStartTiming=true,
     PVInstancePivotAPI=true,ModelBoundingBoxAPI=true,BasePartPivotOffset=true,AttachmentWorldSpaceAPI=true,
     BasePartClosestPointBlockGeometry=true,BasePartJointTopology=true,BasePartBreakJoints=true,
     ModelCanonicalScaling=true,ModelScaleSupportedDescendants=true,
