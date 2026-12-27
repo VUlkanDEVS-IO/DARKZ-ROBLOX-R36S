@@ -1,16 +1,15 @@
-name: DARKZBLOX GitHub Pages
+name: Validate DARKZBLOX Web
 
 on:
   push:
     branches:
       - feature/darkzblox-platform-web-001
-      - main
     paths:
       - "darkzblox/**"
       - ".github/workflows/darkzblox-pages.yml"
   pull_request:
     branches:
-      - main
+      - build/005-r36s-playable-runtime
     paths:
       - "darkzblox/**"
       - ".github/workflows/darkzblox-pages.yml"
@@ -18,10 +17,6 @@ on:
 
 permissions:
   contents: read
-
-concurrency:
-  group: darkzblox-pages-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   validate:
@@ -50,23 +45,3 @@ jobs:
           parser.close()
           print("HTML parsed successfully")
           PY
-  deploy:
-    if: github.event_name == 'push'
-    needs: validate
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/configure-pages@v5
-        with:
-          enablement: true
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: darkzblox
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
