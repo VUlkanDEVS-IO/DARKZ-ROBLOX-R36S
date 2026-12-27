@@ -637,6 +637,7 @@ local function makeObject(className,name)
         end
     end
     object._properties.Name=name or className
+    if classIsA(className,"Model") then object._modelScale=1 end
     object.ChildAdded=SignalClass.new(); object.ChildRemoved=SignalClass.new()
     object.DescendantAdded=SignalClass.new(); object.DescendantRemoving=SignalClass.new()
     object.AncestryChanged=SignalClass.new(); object.Changed=SignalClass.new(); object.AttributeChanged=SignalClass.new()
@@ -933,6 +934,79 @@ function objectMethods:GetClosestPointOnSurface(worldPoint)
     return self.CFrame:PointToWorldSpace(closest)
 end
 
+local function attachmentBasePart(attachment)
+    local current=attachment and attachment.Parent
+    while current do
+        if current:IsA("BasePart") then return current end
+        current=current.Parent
+    end
+    return nil
+end
+local function getJointParts(joint)
+    local part0,part1
+    if joint:IsA("JointInstance") or joint:IsA("WeldConstraint") then
+        part0,part1=joint.Part0,joint.Part1
+    elseif joint:IsA("Constraint") then
+        part0=attachmentBasePart(joint.Attachment0)
+        part1=attachmentBasePart(joint.Attachment1)
+    else
+        return nil,nil
+    end
+    if not part0 or not part1 or not part0:IsA("BasePart") or not part1:IsA("BasePart") then
+        return nil,nil
+    end
+    if not services or not services.Workspace
+        or not joint:IsDescendantOf(services.Workspace)
+        or not part0:IsDescendantOf(services.Workspace)
+        or not part1:IsDescendantOf(services.Workspace) then
+        return nil,nil
+    end
+    if joint.Enabled==false then return nil,nil end
+    return part0,part1
+end
+function objectMethods:GetJoints()
+    assert(self:IsA("BasePart"),"GetJoints is only valid on BasePart")
+    local result={}
+    if not services or not services.Workspace or not self:IsDescendantOf(services.Workspace) then return result end
+    for _,candidate in ipairs(services.Workspace:GetDescendants()) do
+        if candidate:IsA("JointInstance") or candidate:IsA("WeldConstraint") or candidate:IsA("Constraint") then
+            local part0,part1=getJointParts(candidate)
+            if part0 and (part0==self or part1==self) then table.insert(result,candidate) end
+        end
+    end
+    return result
+end
+function objectMethods:GetConnectedParts(recursive)
+    assert(self:IsA("BasePart"),"GetConnectedParts is only valid on BasePart")
+    assert(recursive==nil or type(recursive)=="boolean","recursive must be a boolean")
+    recursive=recursive==true
+    local result,visited={}, {[self]=true}
+    local queue={self}
+    local head=1
+    while head<=#queue do
+        local current=queue[head]
+        head+=1
+        for _,joint in ipairs(current:GetJoints()) do
+            if joint:IsA("Weld") or joint:IsA("Motor6D") or joint:IsA("WeldConstraint") then
+                local part0,part1=getJointParts(joint)
+                local other=part0==current and part1 or (part1==current and part0 or nil)
+                if other and not visited[other] then
+                    visited[other]=true
+                    table.insert(result,other)
+                    if recursive then table.insert(queue,other) end
+                end
+            end
+        end
+        if not recursive then break end
+    end
+    return result
+end
+function objectMethods:BreakJoints()
+    assert(self:IsA("BasePart"),"BreakJoints is only valid on BasePart")
+    local joints=self:GetJoints()
+    for _,joint in ipairs(joints) do joint:Destroy() end
+end
+
 function objectMethods:GetPivot()
     assert(self:IsA("PVInstance"),"GetPivot is only valid on PVInstance")
     if self:IsA("BasePart") then
@@ -988,6 +1062,38 @@ end
 function objectMethods:GetExtentsSize()
     local _,size=self:GetBoundingBox()
     return size
+end
+function objectMethods:GetScale()
+    assert(self:IsA("Model"),"GetScale is only valid on Model")
+    return self._modelScale or 1
+end
+function objectMethods:ScaleTo(targetScale)
+    assert(self:IsA("Model"),"ScaleTo is only valid on Model")
+    assert(type(targetScale)=="number" and targetScale==targetScale and targetScale>0
+        and targetScale<math.huge,"ScaleTo expects a finite positive scale factor")
+    local currentScale=self._modelScale or 1
+    if targetScale==currentScale then return end
+    local ratio=targetScale/currentScale
+    local pivot=self:GetPivot()
+    for _,descendant in ipairs(self:GetDescendants()) do
+        if descendant:IsA("BasePart") then
+            local relative=pivot:ToObjectSpace(descendant.CFrame)
+            descendant.CFrame=pivot*CFrame.new(relative.Position*ratio)*relative.Rotation
+            descendant.Size=descendant.Size*ratio
+            local offset=descendant.PivotOffset
+            descendant.PivotOffset=CFrame.new(offset.Position*ratio)*offset.Rotation
+        elseif descendant:IsA("Attachment") then
+            local frame=descendant.CFrame
+            descendant.CFrame=CFrame.new(frame.Position*ratio)*frame.Rotation
+        elseif descendant:IsA("Model") then
+            descendant._modelScale=(descendant._modelScale or 1)*ratio
+            if not descendant.PrimaryPart then
+                local relative=pivot:ToObjectSpace(descendant.WorldPivot)
+                descendant.WorldPivot=pivot*CFrame.new(relative.Position*ratio)*relative.Rotation
+            end
+        end
+    end
+    self._modelScale=targetScale
 end
 function objectMethods:GetPrimaryPartCFrame()
     assert(self:IsA("Model"),"GetPrimaryPartCFrame is only valid on Model")
@@ -1144,6 +1250,7 @@ function objectMethods:Clone()
     assert(not self._destroyed and not self._destroying,"[DARKZ] cannot clone a destroyed Instance")
     if not self.Archivable then return nil end
     local clone=makeObject(self._className,self.Name)
+    if self._modelScale~=nil then clone._modelScale=self._modelScale end
     for key,value in pairs(self._properties) do clone._properties[key]=value end
     for key,value in pairs(self._attributes) do clone._attributes[key]=value end
     for tag in pairs(self._tags) do clone._tags[tag]=true end
