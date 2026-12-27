@@ -118,6 +118,8 @@ wedge:GetPropertyChangedSignal("CFrame"):Connect(function() frameChanges += 1 en
 wedge:GetPropertyChangedSignal("Position"):Connect(function() positionChanges += 1 end)
 wedge.CFrame = CFrame.new(10, 20, 30)
 assert(wedge.Position == Vector3.new(10, 20, 30))
+assert(frameChanges == 0 and positionChanges == 0,"property notifications are deferred")
+DARKZ_STEP(0)
 assert(frameChanges == 1 and positionChanges == 1)
 local textBox = Instance.new("TextBox")
 textBox.Text = "DARKZ"
@@ -147,6 +149,8 @@ local loadedCount = 0
 game.Loaded:Once(function() loadedCount += 1 end)
 game.Loaded:Fire()
 game.Loaded:Fire()
+assert(loadedCount == 0,"Once callbacks are deferred")
+DARKZ_STEP(0)
 assert(loadedCount == 1)
 
 -- Parent change is a tree transaction. Shared ancestors remain descendants and
@@ -166,8 +170,8 @@ moving.Parent = oldParent
 
 local sequence = {}
 oldParent.DescendantRemoving:Connect(function(descendant)
-    assert(descendant:IsDescendantOf(oldParent), "DescendantRemoving must run before the ancestry changes")
-    assert(not pcall(function() descendant.Parent = nil end), "Parent mutation is blocked during DescendantRemoving")
+    assert(descendant:IsDescendantOf(newParent) and not descendant:IsDescendantOf(oldParent),
+        "deferred DescendantRemoving observes the committed ancestry")
     table.insert(sequence, "removing:" .. descendant.Name)
 end)
 oldParent.ChildRemoved:Connect(function(child)
@@ -200,9 +204,11 @@ Workspace.DescendantRemoving:Connect(function() sharedRemoved += 1 end)
 Workspace.DescendantAdded:Connect(function() sharedAdded += 1 end)
 
 moving.Parent = newParent
+assert(#sequence==0,"parent notifications are deferred")
+DARKZ_STEP(0)
 local expected = {
     "removing:Moving", "removing:Leaf", "child-removed",
-    "ancestry-root", "ancestry-leaf", "child-added",
+    "child-added", "ancestry-leaf", "ancestry-root",
     "added:Moving", "added:Leaf",
 }
 assert(#sequence == #expected, "unexpected parent event count: " .. #sequence)
@@ -268,8 +274,10 @@ local onceConnection = event.Event:Once(function(value)
 end)
 assert(onceConnection.Connected)
 event:Fire("first")
-assert(not onceConnection.Connected)
+assert(onceConnection.Connected,"Once disconnects when its deferred callback runs")
 event:Fire("second")
+DARKZ_STEP(0)
+assert(not onceConnection.Connected)
 assert(onceCount == 1 and onceValue == "first")
 
 local mutationEvent = Instance.new("BindableEvent")
@@ -280,6 +288,8 @@ mutationEvent.Event:Connect(function()
 end)
 secondConnection = mutationEvent.Event:Connect(function() secondCount += 1 end)
 mutationEvent:Fire()
+assert(secondCount == 0)
+DARKZ_STEP(0)
 assert(secondCount == 0, "disconnected listeners in a firing snapshot must be skipped")
 
 local waitEvent = Instance.new("BindableEvent")
