@@ -384,7 +384,9 @@ local classParents = {
     AngularVelocity="Constraint", Torque="Constraint", PlaneConstraint="Constraint",
     NoCollisionConstraint="Instance",
     Humanoid="Instance", AnimationController="Instance", Animator="Instance", Animation="Instance",
-    Player="Instance", Players="Instance", ReplicatedStorage="Instance", ReplicatedFirst="Instance",
+    Player="Instance", Players="Instance", Teams="Instance", Team="Instance", Debris="Instance",
+    HttpService="Instance", ContextActionService="Instance",
+    ReplicatedStorage="Instance", ReplicatedFirst="Instance",
     ServerScriptService="Instance", ServerStorage="Instance", StarterGui="Instance", StarterPack="Instance",
     StarterPlayer="Instance", Lighting="Instance", SoundService="Instance", RunService="Instance",
     TweenService="Instance", CollectionService="Instance", UserInputService="Instance", GuiService="Instance",
@@ -411,6 +413,7 @@ local properties = {
     Instance={Name={kind="string",default="Instance"},Archivable={kind="boolean",default=true}},
     DataModel={PlaceId={kind="number",default=0,min=0},GameId={kind="number",default=0,min=0},JobId={kind="string",default=""},
         PrivateServerId={kind="string",default=""},PrivateServerOwnerId={kind="number",default=0,min=0}},
+    Debris={MaxItems={kind="integer",default=1000,min=1}},
     Workspace={Gravity={kind="number",default=196.2,min=0},FallenPartsDestroyHeight={kind="number",default=-50000},
         CurrentCamera={kind="optionalInstance",instanceClass="Camera",default=nil}},
     Lighting={Brightness={kind="number",default=1,min=0},ClockTime={kind="number",default=14,min=0,max=24},
@@ -548,9 +551,11 @@ local properties = {
     SurfaceGui={Adornee={kind="optionalInstance",default=nil},Face={kind="enum",enum="NormalId",default=Enum.NormalId.Front},
         CanvasSize={kind="Vector2",default=Vector2.new(800,600)},AlwaysOnTop={kind="boolean",default=false},ZOffset={kind="number",default=0}},
     Tool={Enabled={kind="boolean",default=true},RequiresHandle={kind="boolean",default=true},CanBeDropped={kind="boolean",default=true}},
+    Players={MaxPlayers={kind="integer",default=50,min=1}},
     Player={UserId={kind="number",default=0,min=0},DisplayName={kind="string",default=""},
         Character={kind="optionalInstance",instanceClass="Model",default=nil},
         Team={kind="optionalInstance",instanceClass="Team",default=nil},
+        Neutral={kind="boolean",default=true},
         RespawnLocation={kind="optionalInstance",instanceClass="SpawnLocation",default=nil}},
     ValueBase={Value={kind="variant",default=nil,optional=true}},
     BoolValue={Value={kind="boolean",default=false}},
@@ -610,7 +615,10 @@ local reconcileScriptLifecycle
 local stopScript
 local services
 local collectionService
+local playersService,teamsService,debrisService,runService
+local notifyTagAdded,notifyTagRemoved,reconcileTagMembership
 local tagAddedSignals,tagRemovedSignals={}, {}
+local activeTagCounts={}
 local function makeObject(className,name)
     assert(className=="Instance" or classParents[className]~=nil,"[DARKZ] unsupported Instance class: "..tostring(className))
     local object={_className=className,_parent=nil,_children={},_attributes={},_tags={},_attributeSignals={},_propertySignals={},_destroyed=false,_destroying=false,_parentLocked=false,_properties={}}
@@ -627,6 +635,13 @@ local function makeObject(className,name)
     object.AncestryChanged=SignalClass.new(); object.Changed=SignalClass.new(); object.AttributeChanged=SignalClass.new()
     object.Destroying=SignalClass.new()
     if className=="BindableEvent" then object.Event=SignalClass.new() end
+    if className=="Player" then
+        object.CharacterAdded=SignalClass.new()
+        object.CharacterRemoving=SignalClass.new()
+    elseif className=="Team" then
+        object.PlayerAdded=SignalClass.new()
+        object.PlayerRemoved=SignalClass.new()
+    end
     local mt={}
     mt.__index=function(self,key)
         if key=="ClassName" then return self._className end
@@ -672,6 +687,8 @@ local function makeObject(className,name)
                 table.insert(newAncestors,cursor); newAncestorSet[cursor]=true
                 cursor=cursor.Parent
             end
+            local oldInDataModel=game~=nil and oldAncestorSet[game]==true
+            local newInDataModel=game~=nil and newAncestorSet[game]==true
             local removedAncestors,addedAncestors={},{}
             for _,ancestor in ipairs(oldAncestors) do
                 if not newAncestorSet[ancestor] then table.insert(removedAncestors,ancestor) end
@@ -704,6 +721,9 @@ local function makeObject(className,name)
                 end
             end
             for _,descendant in ipairs(descendants) do rawset(descendant,"_parentMutation",false) end
+            if reconcileTagMembership and oldInDataModel~=newInDataModel then
+                reconcileTagMembership(descendants,oldInDataModel,newInDataModel)
+            end
             if reconcileScriptLifecycle then
                 for _,descendant in ipairs(descendants) do reconcileScriptLifecycle(descendant) end
             end
@@ -753,6 +773,28 @@ local function makeObject(className,name)
             if key=="RunContext" and classIsA(self._className,"BaseScript") and stopScript then
                 stopScript(self)
             end
+            if key=="Character" and self:IsA("Player") then
+                local previousCharacter=self._properties.Character
+                if previousCharacter==value then return end
+                if previousCharacter then self.CharacterRemoving:Fire(previousCharacter) end
+                self._properties.Character=value
+                local characterSignal=self._propertySignals.Character
+                if characterSignal then characterSignal:Fire() end
+                self.Changed:Fire("Character")
+                if value then self.CharacterAdded:Fire(value) end
+                return
+            end
+            if key=="Team" and self:IsA("Player") then
+                local previousTeam=self._properties.Team
+                if previousTeam==value then return end
+                if previousTeam then previousTeam.PlayerRemoved:Fire(self) end
+                self._properties.Team=value
+                local teamSignal=self._propertySignals.Team
+                if teamSignal then teamSignal:Fire() end
+                self.Changed:Fire("Team")
+                if value then value.PlayerAdded:Fire(self) end
+                return
+            end
             self._properties[key]=value
             local signal=self._propertySignals[key]; if signal then signal:Fire() end
             self.Changed:Fire(key)
@@ -772,15 +814,13 @@ function objectMethods:AddTag(tag)
     assert(type(tag)=="string" and #tag>0,"AddTag expects a non-empty string")
     if self._tags[tag] then return end
     self._tags[tag]=true
-    local signal=tagAddedSignals[tag]
-    if signal then signal:Fire(self) end
+    if notifyTagAdded then notifyTagAdded(self,tag) end
 end
 function objectMethods:RemoveTag(tag)
     assert(type(tag)=="string" and #tag>0,"RemoveTag expects a non-empty string")
     if not self._tags[tag] then return end
     self._tags[tag]=nil
-    local signal=tagRemovedSignals[tag]
-    if signal then signal:Fire(self) end
+    if notifyTagRemoved then notifyTagRemoved(self,tag) end
 end
 function objectMethods:HasTag(tag)
     assert(type(tag)=="string" and #tag>0,"HasTag expects a non-empty string")
@@ -1210,8 +1250,13 @@ local replicatedStorage=makeObject("ReplicatedStorage","ReplicatedStorage")
 local replicatedFirst=makeObject("ReplicatedFirst","ReplicatedFirst")
 local serverScriptService=makeObject("ServerScriptService","ServerScriptService")
 local serverStorage=makeObject("ServerStorage","ServerStorage")
-local players=makeObject("Players","Players")
-local runService=makeObject("RunService","RunService")
+playersService=makeObject("Players","Players")
+local players=playersService
+runService=makeObject("RunService","RunService")
+teamsService=makeObject("Teams","Teams")
+debrisService=makeObject("Debris","Debris")
+local httpService=makeObject("HttpService","HttpService")
+local contextActionService=makeObject("ContextActionService","ContextActionService")
 local lighting=makeObject("Lighting","Lighting")
 local starterGui=makeObject("StarterGui","StarterGui")
 local starterPack=makeObject("StarterPack","StarterPack")
@@ -1222,10 +1267,12 @@ collectionService=makeObject("CollectionService","CollectionService")
 local userInputService=makeObject("UserInputService","UserInputService")
 local guiService=makeObject("GuiService","GuiService")
 rawset(runService,"IsClient",function() return false end)
-rawset(runService,"IsServer",function() return false end)
+rawset(runService,"IsServer",function() return true end)
 rawset(runService,"IsStudio",function() return false end)
 rawset(runService,"Heartbeat",Signal.new())
 rawset(runService,"RenderStepped",Signal.new())
+rawset(collectionService,"TagAdded",Signal.new())
+rawset(collectionService,"TagRemoved",Signal.new())
 local function getTagSignal(registry,tag)
     assert(type(tag)=="string" and #tag>0,"tag must be a non-empty string")
     if not registry[tag] then registry[tag]=Signal.new() end
@@ -1254,20 +1301,36 @@ rawset(collectionService,"GetTagged",function(_,tag)
 end)
 rawset(collectionService,"GetInstanceAddedSignal",function(_,tag) return getTagSignal(tagAddedSignals,tag) end)
 rawset(collectionService,"GetInstanceRemovedSignal",function(_,tag) return getTagSignal(tagRemovedSignals,tag) end)
+rawset(collectionService,"GetTags",function(_,instance)
+    assert(type(instance)=="table" and instance._properties~=nil,"CollectionService:GetTags expects an Instance")
+    return objectMethods.GetTags(instance)
+end)
+rawset(collectionService,"GetAllTags",function()
+    local result={}
+    for tag,count in pairs(activeTagCounts) do if count>0 then table.insert(result,tag) end end
+    table.sort(result)
+    return result
+end)
 services={Workspace=workspaceRoot,ReplicatedStorage=replicatedStorage,ReplicatedFirst=replicatedFirst,
     ServerScriptService=serverScriptService,ServerStorage=serverStorage,Players=players,RunService=runService,
     Lighting=lighting,StarterGui=starterGui,StarterPack=starterPack,StarterPlayer=starterPlayer,
     SoundService=soundService,TweenService=tweenService,CollectionService=collectionService,
-    UserInputService=userInputService,GuiService=guiService}
+    UserInputService=userInputService,GuiService=guiService,Teams=teamsService,Debris=debrisService,
+    HttpService=httpService,ContextActionService=contextActionService}
 game=makeObject("DataModel","Game")
 rawset(game,"Loaded",Signal.new())
 local closeCallbacks={}
 rawset(game,"GetService",function(_,name)
+    assert(type(name)=="string" and #name>0,"GetService expects a class name")
     local service=services[name]
-    assert(service,"[DARKZ] unsupported service: "..tostring(name))
-    return service
+    if service then return service end
+    if classParents[name]~=nil then return nil end
+    error("[DARKZ] service is outside the offline compatibility profile: "..name,2)
 end)
-rawset(game,"FindService",function(_,name) return services[name] end)
+rawset(game,"FindService",function(_,name)
+    assert(type(name)=="string" and #name>0,"FindService expects a class name")
+    return services[name]
+end)
 rawset(game,"IsLoaded",function() return true end)
 rawset(game,"BindToClose",function(_,callback)
     assert(type(callback)=="function","BindToClose expects a function")
