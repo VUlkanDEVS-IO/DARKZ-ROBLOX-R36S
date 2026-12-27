@@ -455,18 +455,21 @@ discretePart:Destroy()
 -- CFrame tweens extrapolate Back overshoot while bounded numeric properties
 -- remain within their documented descriptor ranges instead of cancelling.
 local overshootPart=Instance.new("Part")
+local overshootGoalCFrame=CFrame.new(10,0,0)*CFrame.Angles(0,math.pi/2,0)
 local overshootTween=TweenService:Create(overshootPart,
     TweenInfo.new(1,Enum.EasingStyle.Back,Enum.EasingDirection.Out),
-    {CFrame=CFrame.new(10,0,0),Transparency=1})
+    {CFrame=overshootGoalCFrame,Transparency=1})
 overshootTween:Play()
 DARKZ_STEP(0.5)
-assert(overshootPart.Position.X>10,"CFrame tween preserves Back easing extrapolation")
+assert(overshootPart.Position.X>10,"CFrame tween preserves Back translation extrapolation")
+local rotationAxis,rotationOvershoot= (overshootGoalCFrame.Rotation:ToObjectSpace(overshootPart.CFrame.Rotation)):ToAxisAngle()
+assert(rotationOvershoot>0.01,"CFrame tween preserves Back rotational extrapolation")
 assert(overshootPart.Transparency==1,"bounded Transparency is clamped during easing overshoot")
 assert(overshootTween.PlaybackState==Enum.PlaybackState.Playing,
     "bounded property overshoot does not cancel the tween")
 DARKZ_STEP(0.5)
 assert(overshootTween.PlaybackState==Enum.PlaybackState.Completed)
-assert(overshootPart.CFrame.Position==Vector3.new(10,0,0) and overshootPart.Transparency==1)
+assert(overshootPart.CFrame==overshootGoalCFrame and overshootPart.Transparency==1)
 overshootTween:Destroy()
 overshootPart:Destroy()
 
