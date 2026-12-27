@@ -76,6 +76,7 @@ Examples: `Model:GetScale` and `TweenInfo.new` are tested; `Model:ScaleTo`, Base
 - Run [#52134106784](https://github.com/VUlkanDEVS-IO/DARKZ-ROBLOX-R36S/actions/runs/52134106784), head `82785ce01230bd3dccbcff8e68212c3c0a76d400`, passed all four compatibility suites on both the native host and static AArch64/QEMU. This includes BasePart joint graph behavior, nested Model scaling, TweenInfo/easing, typed Tween interpolation, SmoothDamp scalar/vector boundaries and scheduler-start timing.
 - The run also passed VM time/memory budget guards, static ARM64 ELF checks, ArkOS bundle assembly and packaged execution of all four suites.
 - Run [#52134302522](https://github.com/VUlkanDEVS-IO/DARKZ-ROBLOX-R36S/actions/runs/52134302522) passed both jobs again and specifically validated the expanded 19-entry per-API status catalog JSON before and after packaging into the ArkOS bundle.
+- Run [#52134486487](https://github.com/VUlkanDEVS-IO/DARKZ-ROBLOX-R36S/actions/runs/52134486487), head `def743d3863ee285d4f936d6381f90e24ab73cbc`, revalidated that manifest checkpoint: native and ARM64/QEMU jobs both succeeded, including packaged bundle tests and manifest JSON checks.
 - No physical R36S test has been performed. QEMU is not hardware validation.
 
 This is a tested partial offline compatibility profile, not full Roblox API parity. Physical input, renderer/compositor, physics/constraint solving, audio, client execution, network transport/replication, authentication and the proprietary Roblox engine remain unsupported.
