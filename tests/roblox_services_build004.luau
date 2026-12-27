@@ -4,7 +4,8 @@ for _, capability in ipairs({
     "CollectionServiceDataModelMembership", "CollectionServiceGetAllTags",
     "CollectionServiceGlobalTagSignals", "PlayersServiceSubset", "TeamsServiceSubset",
     "DebrisService", "RunServiceServerContext", "RunServiceHeartbeatDispatch",
-    "ContextActionServiceBindingRegistry"
+    "ContextActionServiceBindingRegistry", "TweenServiceCreate", "TweenServiceGetValue",
+    "TweenInfoValidation", "TweenPlaybackLifecycle", "TweenConflictCancellation"
 }) do
     assert(DARKZ_CAPABILITIES[capability] == true, "missing service capability: " .. capability)
 end
@@ -181,6 +182,114 @@ assert(oldest._destroyed, "Debris evicts the oldest item when its bounded list i
 middle:Destroy()
 newest:Destroy()
 Debris.MaxItems = priorMaxItems
+
+-- TweenInfo validation, easing and immutable value semantics.
+local TweenService = game:GetService("TweenService")
+local defaultTweenInfo = TweenInfo.new()
+assert(defaultTweenInfo.Time == 1)
+assert(defaultTweenInfo.EasingStyle == Enum.EasingStyle.Quad)
+assert(defaultTweenInfo.EasingDirection == Enum.EasingDirection.Out)
+assert(defaultTweenInfo.RepeatCount == 0 and defaultTweenInfo.Reverses == false and defaultTweenInfo.DelayTime == 0)
+assert(not pcall(function() defaultTweenInfo.Time = 4 end), "TweenInfo is immutable")
+assert(not pcall(function() TweenInfo.new(-1) end), "negative TweenInfo.Time is rejected")
+assert(not pcall(function() TweenInfo.new(math.huge) end), "infinite TweenInfo.Time is rejected")
+assert(not pcall(function() TweenInfo.new(0/0) end), "NaN TweenInfo.Time is rejected")
+assert(not pcall(function() TweenInfo.new(1, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, 0.5) end),
+    "fractional RepeatCount is rejected")
+assert(not pcall(function() TweenInfo.new(1, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -2) end),
+    "RepeatCount below -1 is rejected")
+assert(not pcall(function() TweenInfo.new(0, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1) end),
+    "zero-duration infinite tween is rejected")
+assert(math.abs(TweenService:GetValue(0.5, Enum.EasingStyle.Linear, Enum.EasingDirection.In) - 0.5) < 1e-6)
+assert(TweenService:GetValue(-1, Enum.EasingStyle.Linear, Enum.EasingDirection.Out) == 0)
+assert(TweenService:GetValue(2, Enum.EasingStyle.Linear, Enum.EasingDirection.Out) == 1)
+assert(math.abs(TweenService:GetValue(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In) - 0.25) < 1e-6)
+assert(math.abs(TweenService:GetValue(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out) - 0.75) < 1e-6)
+assert(math.abs(TweenService:GetValue(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut) - 0.5) < 1e-6)
+assert(not pcall(function() TweenService:GetValue(0.5, Enum.Material.Plastic, Enum.EasingDirection.Out) end))
+assert(not pcall(function() TweenService:GetValue(0.5, Enum.EasingStyle.Linear, Enum.Material.Plastic) end))
+assert(not pcall(function() TweenService:GetValue(0/0, Enum.EasingStyle.Linear, Enum.EasingDirection.Out) end))
+
+-- Create captures compatible property goals; Play advances only via DARKZ_STEP.
+local tweenPart = Instance.new("Part", Workspace)
+tweenPart.Transparency = 0
+local tweenCompletedState = nil
+local tween = TweenService:Create(tweenPart, TweenInfo.new(2, Enum.EasingStyle.Linear), {Transparency = 1})
+assert(tween.Instance == tweenPart and tween.TweenInfo.Time == 2)
+assert(tween.PlaybackState == Enum.PlaybackState.Begin)
+tween.Completed:Connect(function(state) tweenCompletedState = state end)
+tween:Play()
+assert(tween.PlaybackState == Enum.PlaybackState.Playing)
+DARKZ_STEP(0.5)
+assert(math.abs(tweenPart.Transparency - 0.25) < 1e-6)
+tween:Pause()
+assert(tween.PlaybackState == Enum.PlaybackState.Paused)
+DARKZ_STEP(0.5)
+assert(math.abs(tweenPart.Transparency - 0.25) < 1e-6, "paused Tween does not advance")
+tween:Play()
+DARKZ_STEP(0.5)
+assert(math.abs(tweenPart.Transparency - 0.5) < 1e-6, "Play resumes a paused Tween")
+tween:Cancel()
+assert(tween.PlaybackState == Enum.PlaybackState.Cancelled)
+assert(tweenCompletedState == Enum.PlaybackState.Cancelled)
+assert(math.abs(tweenPart.Transparency - 0.5) < 1e-6, "Cancel does not restore initial property values")
+tween:Play()
+DARKZ_STEP(2)
+assert(tween.PlaybackState == Enum.PlaybackState.Completed and tweenCompletedState == Enum.PlaybackState.Completed)
+assert(tweenPart.Transparency == 1)
+
+-- Delay, repeat and reverse semantics, including a large step crossing a cycle.
+local reversePart = Instance.new("Part", Workspace)
+local reverseTween = TweenService:Create(reversePart,
+    TweenInfo.new(1, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, 1, true, 0.5),
+    {Transparency = 1})
+reverseTween:Play()
+assert(reverseTween.PlaybackState == Enum.PlaybackState.Delayed)
+DARKZ_STEP(0.5)
+assert(reverseTween.PlaybackState == Enum.PlaybackState.Playing and reversePart.Transparency == 0)
+DARKZ_STEP(0.5)
+assert(math.abs(reversePart.Transparency - 0.5) < 1e-6)
+DARKZ_STEP(0.5)
+assert(reversePart.Transparency == 1)
+DARKZ_STEP(0.5)
+assert(reverseTween.PlaybackState == Enum.PlaybackState.Completed and reversePart.Transparency == 0)
+
+-- A newer Tween cancels an active Tween that writes the same target property.
+local conflictPart = Instance.new("Part", Workspace)
+local firstConflictState = nil
+local firstConflict = TweenService:Create(conflictPart, TweenInfo.new(2, Enum.EasingStyle.Linear),
+    {Position = Vector3.new(10, 0, 0)})
+firstConflict.Completed:Connect(function(state) firstConflictState = state end)
+local secondConflict = TweenService:Create(conflictPart, TweenInfo.new(1, Enum.EasingStyle.Linear),
+    {Position = Vector3.new(-10, 0, 0)})
+firstConflict:Play()
+DARKZ_STEP(0.5)
+secondConflict:Play()
+assert(firstConflict.PlaybackState == Enum.PlaybackState.Cancelled)
+assert(firstConflictState == Enum.PlaybackState.Cancelled)
+DARKZ_STEP(1)
+assert(secondConflict.PlaybackState == Enum.PlaybackState.Completed)
+assert(conflictPart.Position == Vector3.new(-10, 0, 0))
+
+-- Invalid goals and unsupported value types must fail rather than silently no-op.
+assert(not pcall(function() TweenService:Create(tweenPart, TweenInfo.new(), {}) end), "empty goals are rejected")
+assert(not pcall(function() TweenService:Create(tweenPart, TweenInfo.new(), {NotAProperty = 1}) end))
+assert(not pcall(function() TweenService:Create(tweenPart, TweenInfo.new(), {Name = "not tweenable"}) end))
+assert(not pcall(function() TweenService:Create(tweenPart, TweenInfo.new(), {Transparency = "opaque"}) end))
+local destroyTarget = Instance.new("Part", Workspace)
+local destroyTween = TweenService:Create(destroyTarget, TweenInfo.new(10), {Transparency = 1})
+destroyTween:Play()
+destroyTarget:Destroy()
+assert(destroyTween.PlaybackState == Enum.PlaybackState.Cancelled,
+    "destroying a tween target cancels its active tweens")
+tween:Destroy()
+reverseTween:Destroy()
+firstConflict:Destroy()
+secondConflict:Destroy()
+destroyTween:Destroy()
+tweenPart:Destroy()
+reversePart:Destroy()
+conflictPart:Destroy()
 
 -- ContextActionService stores offline bindings and can dispatch synthetic
 -- actions for the harness. It does not claim to read physical keyboard/gamepad input.
