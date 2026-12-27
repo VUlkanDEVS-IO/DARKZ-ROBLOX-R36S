@@ -508,16 +508,30 @@ local function makeObject(className,name)
             assert(not rawget(self,"_parentMutation"),"[DARKZ] reentrant Parent mutation is not allowed during ancestry notifications")
             local descendants={self}
             for _,descendant in ipairs(self:GetDescendants()) do table.insert(descendants,descendant) end
-            local oldAncestors={}
+            local oldAncestors,oldAncestorSet={},{}
             local cursor=old
-            while cursor do table.insert(oldAncestors,cursor); cursor=cursor.Parent end
-            local newAncestors={}
+            while cursor do
+                table.insert(oldAncestors,cursor); oldAncestorSet[cursor]=true
+                cursor=cursor.Parent
+            end
+            local newAncestors,newAncestorSet={},{}
             cursor=value
-            while cursor do table.insert(newAncestors,cursor); cursor=cursor.Parent end
-            rawset(self,"_parentMutation",true)
-            -- DescendantRemoving is sent before the hierarchy changes. The moved root
-            -- is reported before its descendants, matching the engine contract.
+            while cursor do
+                table.insert(newAncestors,cursor); newAncestorSet[cursor]=true
+                cursor=cursor.Parent
+            end
+            local removedAncestors,addedAncestors={},{}
             for _,ancestor in ipairs(oldAncestors) do
+                if not newAncestorSet[ancestor] then table.insert(removedAncestors,ancestor) end
+            end
+            for _,ancestor in ipairs(newAncestors) do
+                if not oldAncestorSet[ancestor] then table.insert(addedAncestors,ancestor) end
+            end
+            -- Lock every node in the moving subtree while pre-removal events run.
+            -- Roblox warns against changing Parent from DescendantRemoving handlers.
+            for _,descendant in ipairs(descendants) do rawset(descendant,"_parentMutation",true) end
+            -- DescendantRemoving is sent before hierarchy mutation, root first.
+            for _,ancestor in ipairs(removedAncestors) do
                 for _,descendant in ipairs(descendants) do ancestor.DescendantRemoving:Fire(descendant) end
             end
             if old then
@@ -526,17 +540,18 @@ local function makeObject(className,name)
             rawset(self,"_parent",value)
             if value then table.insert(value._children,self) end
             if old then old.ChildRemoved:Fire(self) end
-            -- A listener on any moved node observes the actual node whose Parent changed.
+            -- Each Instance in the moved subtree observes the root whose Parent changed.
             for _,descendant in ipairs(descendants) do descendant.AncestryChanged:Fire(self,value) end
-            local signal=self._propertySignals.Parent; if signal then signal:Fire() end
+            local signal=self._propertySignals.Parent
+            if signal then signal:Fire() end
             self.Changed:Fire("Parent")
             if value then
                 value.ChildAdded:Fire(self)
-                for _,ancestor in ipairs(newAncestors) do
+                for _,ancestor in ipairs(addedAncestors) do
                     for _,descendant in ipairs(descendants) do ancestor.DescendantAdded:Fire(descendant) end
                 end
             end
-            rawset(self,"_parentMutation",false)
+            for _,descendant in ipairs(descendants) do rawset(descendant,"_parentMutation",false) end
             if reconcileScriptLifecycle then
                 for _,descendant in ipairs(descendants) do reconcileScriptLifecycle(descendant) end
             end
