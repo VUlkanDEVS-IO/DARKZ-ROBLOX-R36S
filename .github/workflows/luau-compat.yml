@@ -2,7 +2,7 @@ name: DARKZ Luau and ArkOS ARM64
 
 on:
   push:
-    branches: [main]
+    branches: [main, "build/**"]
     paths:
       - "CMakeLists.txt"
       - "cmake/**"
@@ -106,7 +106,7 @@ jobs:
           mkdir -p build/arkos-package/roblox/examples
           install -m 755 build/arkos-arm64/darkz-luau-host build/arkos-package/roblox/bin/darkz-luau-host
           install -m 644 roblox/compat/bootstrap.luau build/arkos-package/roblox/compat/bootstrap.luau
-          install -m 644 roblox/examples/compat-smoke.luau build/arkos-package/roblox/examples/compat-smoke.luau
+          install -m 644 tests/roblox_compat_smoke.luau build/arkos-package/roblox/examples/compat-smoke.luau
           install -m 755 roblox/run-luau.sh build/arkos-package/roblox/run-luau.sh
           install -m 644 roblox/README-ARKOS.md build/arkos-package/roblox/README-ARKOS.md
           tar -czf build/darkz-luau-runtime-arkos-arm64-alpha.tar.gz -C build/arkos-package roblox
