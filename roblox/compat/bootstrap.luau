@@ -810,7 +810,7 @@ CFrame.identity=newCFrame()
 
 -- Runtime types and property descriptors -----------------------------------
 local classParents = {
-    Instance="Object", DataModel="Instance", WorldRoot="Model", Workspace="WorldRoot",
+    Instance="Object", DataModel="Instance", HttpService="Instance", WorldRoot="Model", Workspace="WorldRoot",
     Model="PVInstance", PVInstance="Instance", BasePart="PVInstance", Part="BasePart",
     MeshPart="BasePart", WedgePart="BasePart", CornerWedgePart="BasePart", SpawnLocation="Part",
     Camera="PVInstance", Terrain="BasePart", Folder="Instance",
