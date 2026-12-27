@@ -6,7 +6,9 @@ for _, capability in ipairs({
     "DebrisService", "RunServiceServerContext", "RunServiceHeartbeatDispatch",
     "ContextActionServiceBindingRegistry", "TweenServiceCreate", "TweenServiceGetValue",
     "TweenInfoValidation", "TweenPlaybackLifecycle", "TweenConflictCancellation",
-    "TweenServiceSmoothDampSubset", "TweenTaskStartTiming"
+    "TweenServiceSmoothDampSubset", "TweenTaskStartTiming",
+    "TweenServiceCFrameSmoothDamp", "TweenServiceFullCreateTypes",
+    "TweenServiceFullGetValueContract", "TweenReadonlyConfiguration"
 }) do
     assert(DARKZ_CAPABILITIES[capability] == true, "missing service capability: " .. capability)
 end
@@ -201,6 +203,10 @@ assert(not pcall(function() TweenInfo.new(1, Enum.EasingStyle.Linear, Enum.Easin
     "RepeatCount below -1 is rejected")
 assert(not pcall(function() TweenInfo.new(0, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1) end),
     "zero-duration infinite tween is rejected")
+assert(not pcall(function() TweenInfo.new(1, Enum.EasingStyle.Bezier) end),
+    "TweenInfo rejects EasingStyle.Bezier as documented")
+assert(not pcall(function() TweenInfo.new(1, Enum.EasingStyle.Spring) end),
+    "TweenInfo rejects EasingStyle.Spring as documented")
 assert(math.abs(TweenService:GetValue(0.5, Enum.EasingStyle.Linear, Enum.EasingDirection.In) - 0.5) < 1e-6)
 assert(TweenService:GetValue(-1, Enum.EasingStyle.Linear, Enum.EasingDirection.Out) == 0)
 assert(TweenService:GetValue(2, Enum.EasingStyle.Linear, Enum.EasingDirection.Out) == 1)
@@ -208,21 +214,32 @@ assert(math.abs(TweenService:GetValue(0.5, Enum.EasingStyle.Quad, Enum.EasingDir
 assert(math.abs(TweenService:GetValue(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out) - 0.75) < 1e-6)
 assert(math.abs(TweenService:GetValue(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut) - 0.5) < 1e-6)
 for _, style in ipairs(Enum.EasingStyle:GetEnumItems()) do
-    for _, direction in ipairs(Enum.EasingDirection:GetEnumItems()) do
-        assert(math.abs(TweenService:GetValue(0, style, direction)) < 1e-6,
-            "all modeled easing combinations start at zero")
-        assert(math.abs(TweenService:GetValue(1, style, direction)-1) < 1e-6,
-            "all modeled easing combinations end at one")
+    if style~=Enum.EasingStyle.Bezier and style~=Enum.EasingStyle.Spring then
+        for _, direction in ipairs(Enum.EasingDirection:GetEnumItems()) do
+            assert(math.abs(TweenService:GetValue(0, style, direction)) < 1e-6,
+                "all supported easing combinations start at zero")
+            assert(math.abs(TweenService:GetValue(1, style, direction)-1) < 1e-6,
+                "all supported easing combinations end at one")
+        end
+        local easeIn = TweenService:GetValue(0.25, style, Enum.EasingDirection.In)
+        local easeOut = TweenService:GetValue(0.75, style, Enum.EasingDirection.Out)
+        assert(math.abs(easeIn-(1-easeOut)) < 1e-5,
+            "Out is the time-reversed In curve for every supported style")
     end
 end
+assert(TweenService:GetValue(-math.huge, Enum.EasingStyle.Linear, Enum.EasingDirection.In)==0)
+assert(TweenService:GetValue(math.huge, Enum.EasingStyle.Linear, Enum.EasingDirection.Out)==1)
+assert(not pcall(function() TweenService:GetValue(0.5, Enum.EasingStyle.Bezier, Enum.EasingDirection.Out) end))
+assert(not pcall(function() TweenService:GetValue(0.5, Enum.EasingStyle.Spring, Enum.EasingDirection.Out) end))
 assert(not pcall(function() TweenService:GetValue(0.5, Enum.Material.Plastic, Enum.EasingDirection.Out) end))
 assert(not pcall(function() TweenService:GetValue(0.5, Enum.EasingStyle.Linear, Enum.Material.Plastic) end))
 assert(not pcall(function() TweenService:GetValue(0/0, Enum.EasingStyle.Linear, Enum.EasingDirection.Out) end))
 
--- SmoothDamp is a tested scalar/vector subset. CFrame is intentionally rejected.
+-- SmoothDamp covers all documented Variant inputs: number, Vector2,
+-- Vector3 and CFrame. Velocity is returned as state and fed into the next call.
 local smoothed, smoothVelocity = TweenService:SmoothDamp(0, 10, 0, 1, math.huge, 0.1)
 assert(smoothed > 0 and smoothed < 10 and smoothVelocity > 0)
-local smoothedAgain, smoothVelocityAgain = TweenService:SmoothDamp( smoothed, 10, smoothVelocity, 1, math.huge, 0.1)
+local smoothedAgain, smoothVelocityAgain = TweenService:SmoothDamp(smoothed, 10, smoothVelocity, 1, math.huge, 0.1)
 assert(smoothedAgain > smoothed and smoothedAgain < 10 and smoothVelocityAgain > 0)
 local smoothVector, smoothVectorVelocity = TweenService:SmoothDamp(
     Vector3.zero, Vector3.new(10, 0, 0), Vector3.zero, 1, math.huge, 0.1)
@@ -232,12 +249,40 @@ local smoothVector2, smoothVectorVelocity2 = TweenService:SmoothDamp(
 assert(smoothVector2.Y > 0 and smoothVector2.Y < 10 and smoothVectorVelocity2.Y > 0)
 local unchanged, unchangedVelocity = TweenService:SmoothDamp(2, 10, 3, 1, math.huge, 0)
 assert(unchanged == 2 and unchangedVelocity == 3, "zero dt leaves SmoothDamp state unchanged")
-assert(not pcall(function() TweenService:SmoothDamp(0, 1, 0, 0) end), "smoothTime must be positive")
+local zeroSmooth, zeroSmoothVelocity = TweenService:SmoothDamp(0, 10, 0, 0, math.huge, 0.01)
+assert(zeroSmooth > 0 and zeroSmooth < 10 and zeroSmoothVelocity > 0,
+    "zero smoothTime is safely clamped to a minimum stable interval")
+assert(not pcall(function() TweenService:SmoothDamp(0, 1, 0, -1) end), "negative smoothTime is rejected")
 assert(not pcall(function() TweenService:SmoothDamp(0, 1, 0, 1, -1) end), "maxSpeed must be non-negative")
 assert(not pcall(function() TweenService:SmoothDamp(0, 1, 0, 1, nil, 0/0) end), "dt must be finite")
 assert(not pcall(function() TweenService:SmoothDamp(0, Vector3.one, 0, 1) end), "input value types must match")
-assert(not pcall(function() TweenService:SmoothDamp(CFrame.identity, CFrame.new(1,0,0), CFrame.identity, 1) end),
-    "CFrame SmoothDamp is outside the supported offline subset")
+assert(not pcall(function() TweenService:SmoothDamp(0, 1, Vector3.zero, 1) end),
+    "velocity type must match current and target")
+local targetCFrame = CFrame.new(10, 3, -2) * CFrame.Angles(0, math.rad(90), 0)
+local currentCFrame, cframeVelocity = CFrame.identity, CFrame.identity
+local previousPositionError = math.huge
+local previousAngleError = math.huge
+for _=1,120 do
+    currentCFrame,cframeVelocity=TweenService:SmoothDamp(
+        currentCFrame,targetCFrame,cframeVelocity,0.35,math.huge,1/60)
+    local positionError=(targetCFrame.Position-currentCFrame.Position).Magnitude
+    local relative=currentCFrame.Rotation:ToObjectSpace(targetCFrame.Rotation)
+    local _,angleError=relative:ToAxisAngle()
+    assert(positionError<=previousPositionError+1e-6,"CFrame position damping must converge monotonically")
+    assert(angleError<=previousAngleError+1e-6,"CFrame orientation damping must converge monotonically")
+    previousPositionError,previousAngleError=positionError,angleError
+end
+assert(previousPositionError<0.01 and previousAngleError<0.01,
+    "CFrame SmoothDamp converges position and orientation")
+assert(isType(cframeVelocity,"CFrame"),"CFrame SmoothDamp returns CFrame velocity state")
+local beforeDefaultDt = TweenService:SmoothDamp(0, 10, 0, 0.5, math.huge, 0.125)
+DARKZ_STEP(0.125)
+local defaultDtValue,defaultDtVelocity=TweenService:SmoothDamp(0, 10, 0, 0.5)
+local explicitDtValue,explicitDtVelocity=TweenService:SmoothDamp(0, 10, 0, 0.5, math.huge, 0.125)
+assert(defaultDtValue==explicitDtValue and defaultDtVelocity==explicitDtVelocity,
+    "omitted dt uses the most recent deterministic host frame delta")
+assert(not pcall(function() TweenService:SmoothDamp(0, 1, 0, 1, nil, math.huge) end)==false,
+    "positive infinite dt is rejected")
 
 -- Create captures compatible property goals; Play advances only via DARKZ_STEP.
 local tweenPart = Instance.new("Part", Workspace)
