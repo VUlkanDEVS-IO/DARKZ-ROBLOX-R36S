@@ -53,14 +53,21 @@ function Signal:Fire(...)
     for index=#snapshot,1,-1 do
         local connection=snapshot[index]
         if connection.Connected then
-            local callbackArgs=(self._bindable and cloneBindableArgs) and cloneBindableArgs(args) or args
             if immediateSignalDepth>0 then
+                local callbackArgs=(self._bindable and cloneBindableArgs) and cloneBindableArgs(args) or args
                 local ok,err=pcall(connection._callback,table.unpack(callbackArgs,1,callbackArgs.n))
                 if not ok then safeWarn("signal callback failed: "..tostring(err)) end
-            elseif enqueueSignalCallback then
-                enqueueSignalCallback(connection,callbackArgs)
-            else
-                local ok,err=pcall(connection._callback,table.unpack(args,1,args.n))
+            end
+        end
+    end
+    if immediateSignalDepth==0 and enqueueSignalCallback then
+        enqueueSignalCallback(snapshot,args,self._bindable==true)
+    elseif immediateSignalDepth==0 then
+        for index=#snapshot,1,-1 do
+            local connection=snapshot[index]
+            if connection.Connected then
+                local callbackArgs=(self._bindable and cloneBindableArgs) and cloneBindableArgs(args) or args
+                local ok,err=pcall(connection._callback,table.unpack(callbackArgs,1,callbackArgs.n))
                 if not ok then safeWarn("signal callback failed: "..tostring(err)) end
             end
         end
@@ -1665,12 +1672,23 @@ end
 enqueueSignalWaiter=function(thread,args)
     if coroutine.status(thread)=="suspended" then enqueue(thread,scheduler.now,args) end
 end
-enqueueSignalCallback=function(connection,args)
-    if not connection.Connected then return end
+enqueueSignalCallback=function(snapshot,args,isBindable)
     local thread=coroutine.create(function()
-        if not connection.Connected then return end
-        local ok,err=pcall(connection._callback,table.unpack(args,1,args.n))
-        if not ok then safeWarn("signal callback failed: "..tostring(err)) end
+        -- Dispatch a signal's connection snapshot as one deferred scheduler
+        -- item. task.spawn resumes each listener immediately in reverse
+        -- connection order, so a listener can disconnect a later callback
+        -- before that callback begins, while yielding listeners remain separate.
+        for index=#snapshot,1,-1 do
+            local connection=snapshot[index]
+            if connection.Connected then
+                local callbackArgs=isBindable and cloneBindableArgs and cloneBindableArgs(args) or args
+                task.spawn(function()
+                    if not connection.Connected then return end
+                    local ok,err=pcall(connection._callback,table.unpack(callbackArgs,1,callbackArgs.n))
+                    if not ok then safeWarn("signal callback failed: "..tostring(err)) end
+                end)
+            end
+        end
     end)
     enqueue(thread,scheduler.now,table.pack())
 end
