@@ -1014,6 +1014,7 @@ getAttachmentWorldCFrame=function(attachment)
     local ancestor=attachment.Parent
     while ancestor do
         if ancestor:IsA("Attachment") then return getAttachmentWorldCFrame(ancestor)*attachment.CFrame end
+        if ancestor:IsA("BasePart") then return ancestor.CFrame*attachment.CFrame end
         if ancestor:IsA("PVInstance") then return ancestor:GetPivot()*attachment.CFrame end
         ancestor=ancestor.Parent
     end
@@ -1024,6 +1025,10 @@ setAttachmentWorldCFrame=function(attachment,worldFrame)
     while ancestor do
         if ancestor:IsA("Attachment") then
             attachment.CFrame=getAttachmentWorldCFrame(ancestor):ToObjectSpace(worldFrame)
+            return
+        end
+        if ancestor:IsA("BasePart") then
+            attachment.CFrame=ancestor.CFrame:ToObjectSpace(worldFrame)
             return
         end
         if ancestor:IsA("PVInstance") then
