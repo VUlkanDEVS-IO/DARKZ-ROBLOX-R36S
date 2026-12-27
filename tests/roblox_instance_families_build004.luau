@@ -45,8 +45,10 @@ assert(queryPart:GetClosestPointOnSurface(interiorPoint) == interiorPoint,
 local outsidePoint = queryPart.CFrame:PointToWorldSpace(Vector3.new(4, 0, 0))
 local nearestPoint = queryPart:GetClosestPointOnSurface(outsidePoint)
 assert((nearestPoint - queryPart.CFrame:PointToWorldSpace(Vector3.new(1, 0, 0))).Magnitude < 1e-6)
-assert(not pcall(function() second:GetClosestPointOnSurface(Vector3.new()) end),
+local unsupportedWedge = Instance.new("WedgePart")
+assert(not pcall(function() unsupportedWedge:GetClosestPointOnSurface(Vector3.new()) end),
     "unsupported non-block shapes are rejected rather than approximated")
+unsupportedWedge:Destroy()
 queryPart:Destroy()
 
 -- Model contract: pivot follows PrimaryPart when assigned, otherwise WorldPivot;
