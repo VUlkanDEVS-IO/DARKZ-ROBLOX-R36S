@@ -71,9 +71,9 @@ function renderAuth() {
   $("#auth-title").textContent=signup?"Entre para a comunidade.":"Que bom ter você de volta.";
   $("#auth-intro").textContent=ONLINE?(signup?"Crie sua conta DARKZ para acessar seu perfil em todos os dispositivos.":"Entre na sua conta DARKZBLOX."):"Crie ou abra um perfil local para experimentar a interface.";
   $("#auth-mode-switch").hidden=!ONLINE; $$(".mode-option").forEach(b=>b.classList.toggle("active",b.dataset.authMode===state.mode));
-  $("#demo-auth-note").hidden=ONLINE; $("#auth-username-field").hidden=!signup&&!ONLINE;
+  $("#demo-auth-note").hidden=ONLINE; $("#auth-username-field").hidden=ONLINE&&!signup;
   $("#auth-display-field").hidden=!signup; $("#auth-email-field").hidden=!ONLINE; $("#auth-password-field").hidden=!ONLINE;
-  $("#auth-email").required=ONLINE;$("#auth-password").required=ONLINE;$("#auth-username").required=true;$("#auth-display-name").required=signup;
+  $("#auth-email").required=ONLINE;$("#auth-password").required=ONLINE;$("#auth-username").required=!ONLINE||signup;$("#auth-display-name").required=signup;
   $("#auth-submit").textContent=ONLINE?(signup?"Criar conta DARKZ":"Entrar"):(signup?"Criar perfil de prévia":"Entrar neste navegador");
   $("#auth-legal").textContent=ONLINE?"A autenticação é processada pela API DARKZ via HTTPS.":"Este modo não cria uma conta online nem envia dados a um servidor. Não informe senha.";
   $("#auth-password").value="";
@@ -81,7 +81,7 @@ function renderAuth() {
 async function submitAuth(e) {
   e.preventDefault();
   const username=$("#auth-username").value.trim(), displayName=$("#auth-display-name").value.trim()||username;
-  if(!/^[A-Za-z0-9_]{3,20}$/.test(username)){notify("Use de 3 a 20 caracteres: letras, números ou _.",true);return;}
+  if((!ONLINE||state.mode==="signup")&&!/^[A-Za-z0-9_]{3,20}$/.test(username)){notify("Use de 3 a 20 caracteres: letras, números ou _.",true);return;}
   const button=$("#auth-submit");button.disabled=true;button.textContent="Aguarde...";
   try {
     if(ONLINE) {
