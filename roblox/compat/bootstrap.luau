@@ -478,16 +478,17 @@ local function randomUnit(self)
     return (high+low/RANDOM_MOD)/RANDOM_MOD
 end
 function Random.new(seed)
+    local originalType=type(seed)
     if seed==nil then
         local entropy=0
         if os and os.time then entropy=os.time() end
         if os and os.clock then entropy=entropy+math.floor(os.clock()*1000000000) end
         seed=entropy
-    elseif type(seed)=="string" then
+    elseif originalType=="string" then
         seed=tonumber(seed)
     end
     if type(seed)~="number" then
-        error("invalid argument #1 to 'new' (number expected, got "..type(seed)..")",0)
+        error("invalid argument #1 to 'new' (number expected, got "..originalType..")",0)
     end
     local self=setmetatable({_darkzType="Random",_hi=0,_lo=0},RandomMt)
     seedRandom(self,seed)
@@ -505,8 +506,10 @@ function Random:NextInteger(a,b)
     if type(a)~="number" or type(b)~="number" then
         error("invalid arguments to 'NextInteger' (number expected)",0)
     end
-    local low=math.min(math.modf(a),math.modf(b))
-    local high=math.max(math.modf(a),math.modf(b))
+    local integerA=math.modf(a)
+    local integerB=math.modf(b)
+    local low=math.min(integerA,integerB)
+    local high=math.max(integerA,integerB)
     local range=high-low+1
     if range<RANDOM_MOD then
         local word=randomStep(self)
