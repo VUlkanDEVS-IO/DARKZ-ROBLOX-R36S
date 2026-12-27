@@ -5,7 +5,7 @@ for _, capability in ipairs({
     "SharedAncestorFiltering", "SignalConnect", "SignalDisconnect", "SignalOnce",
     "SignalWait", "SignalWaitCancellation", "ScriptLifecycle", "ModuleScriptCache",
     "ScriptEnvironmentIsolation", "InstanceTags", "CollectionServiceTagSubset",
-    "FindFirstDescendant", "WaitForChild", "CloneArchivableSemantics",
+    "FindFirstDescendant", "WaitForChild", "WaitForChildCancellationCleanup", "CloneArchivableSemantics",
     "ParentLockAfterDestroy", "InstanceNewParent", "ConstraintPropertyModel",
     "ProximityPromptPropertyModel", "ClickDetectorPropertyModel",
     "GuiLayoutPropertyModel", "ScrollingFramePropertyModel", "LightingPropertyModel"
