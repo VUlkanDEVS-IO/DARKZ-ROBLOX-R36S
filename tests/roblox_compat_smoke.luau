@@ -23,8 +23,10 @@ local invalidPropertyOk=pcall(function() part.UnknownRobloxProperty=10 end)
 assert(not invalidPropertyOk,"unknown properties must be rejected")
 local invalidValueOk=pcall(function() part.Transparency=2 end)
 assert(not invalidValueOk,"Transparency must be range checked")
-local invalidTypeOk=pcall(function() part.Anchored="yes" end)
-assert(not invalidTypeOk,"typed properties must reject incorrect values")
+part.Anchored="yes"
+assert(part.Anchored==true,"Roblox boolean properties coerce non-false values to true")
+part.Anchored=false
+assert(part.Anchored==false,"boolean property can be reset to false")
 local added=0
 local connection=folder.ChildAdded:Connect(function(child) assert(child.ClassName=="Folder"); added+=1 end)
 local nested=Instance.new("Folder")
