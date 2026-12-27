@@ -6,7 +6,7 @@ for _, capability in ipairs({
     "DebrisService", "RunServiceServerContext", "RunServiceHeartbeatDispatch",
     "ContextActionServiceBindingRegistry", "TweenServiceCreate", "TweenServiceGetValue",
     "TweenInfoValidation", "TweenPlaybackLifecycle", "TweenConflictCancellation",
-    "TweenServiceSmoothDampSubset"
+    "TweenServiceSmoothDampSubset", "TweenTaskStartTiming"
 }) do
     assert(DARKZ_CAPABILITIES[capability] == true, "missing service capability: " .. capability)
 end
@@ -266,6 +266,21 @@ tween:Play()
 DARKZ_STEP(2)
 assert(tween.PlaybackState == Enum.PlaybackState.Completed and tweenCompletedState == Enum.PlaybackState.Completed)
 assert(tweenPart.Transparency == 1)
+
+-- A Tween started by a task resumed during this step starts at the new
+-- scheduler timestamp; it does not consume the dt that preceded its Play().
+local taskTweenPart = Instance.new("Part", Workspace)
+local taskTween = TweenService:Create(taskTweenPart, TweenInfo.new(1, Enum.EasingStyle.Linear),
+    {Transparency = 1})
+task.spawn(function() taskTween:Play() end)
+DARKZ_STEP(0.5)
+assert(taskTween.PlaybackState == Enum.PlaybackState.Playing and taskTweenPart.Transparency == 0)
+DARKZ_STEP(0.5)
+assert(math.abs(taskTweenPart.Transparency - 0.5) < 1e-6)
+DARKZ_STEP(0.5)
+assert(taskTween.PlaybackState == Enum.PlaybackState.Completed and taskTweenPart.Transparency == 1)
+taskTween:Destroy()
+taskTweenPart:Destroy()
 
 -- TweenService interpolates the documented value-type subset without a
 -- renderer: Color3, CFrame, UDim2, EnumItem and boolean endpoint values.
