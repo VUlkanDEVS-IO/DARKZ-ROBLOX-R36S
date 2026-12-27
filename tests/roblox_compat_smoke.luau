@@ -132,6 +132,8 @@ part:GetAttributeChangedSignal("Mode"):Connect(function() attrChanges+=1 end)
 part:SetAttribute("Mode","A")
 part:SetAttribute("Mode","A") -- equal writes do not emit duplicate changes
 part:SetAttribute("Mode","B")
+assert(attrChanges==0,"attribute signals use deferred dispatch")
+DARKZ_STEP(0)
 assert(attrChanges==2)
 assert(part:FindFirstAncestor("RuntimeRoot")==folder)
 assert(part:FindFirstAncestorOfClass("Folder")==folder)
