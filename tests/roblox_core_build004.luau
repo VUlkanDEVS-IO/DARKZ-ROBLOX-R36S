@@ -12,6 +12,14 @@ local wedge = Instance.new("WedgePart")
 assert(wedge:IsA("BasePart") and wedge:IsA("PVInstance"))
 wedge.Position = Vector3.new(4, 5, 6)
 assert(wedge.Position == Vector3.new(4, 5, 6))
+local model = Instance.new("Model")
+model.PrimaryPart = wedge
+assert(model.PrimaryPart == wedge)
+assert(not pcall(function() model.PrimaryPart = Workspace end), "Model.PrimaryPart requires a BasePart")
+local camera = Instance.new("Camera")
+Workspace.CurrentCamera = camera
+assert(Workspace.CurrentCamera == camera)
+assert(not pcall(function() Workspace.CurrentCamera = model end), "Workspace.CurrentCamera requires a Camera")
 assert(wedge.CFrame.Position == wedge.Position)
 local frameChanges, positionChanges = 0, 0
 wedge:GetPropertyChangedSignal("CFrame"):Connect(function() frameChanges += 1 end)
@@ -152,6 +160,18 @@ waitEvent:Fire("wake", 42)
 assert(waitValues == nil)
 DARKZ_STEP(0)
 assert(waitValues[1] == "wake" and waitValues[2] == 42)
+local cancelledWaitResumed = false
+local cancelledWaitThread = task.spawn(function()
+    waitEvent.Event:Wait()
+    cancelledWaitResumed = true
+end)
+DARKZ_STEP(0)
+assert(#waitEvent.Event._connections == 1)
+task.cancel(cancelledWaitThread)
+assert(#waitEvent.Event._connections == 0, "cancelling a Signal:Wait coroutine disconnects its listener")
+waitEvent:Fire("must-not-resume")
+DARKZ_STEP(0)
+assert(not cancelledWaitResumed, "cancelled signal waiter must not resume")
 
 local elapsed
 task.spawn(function() elapsed = task.wait(0.25) end)
@@ -271,6 +291,8 @@ DARKZ_SHUTDOWN()
 assert(shutdownOrder[1] == "second" and shutdownOrder[2] == "first")
 
 modulesFolder:Destroy()
+model:Destroy()
+camera:Destroy()
 oldParent:Destroy()
 newParent:Destroy()
 wedge:Destroy()
