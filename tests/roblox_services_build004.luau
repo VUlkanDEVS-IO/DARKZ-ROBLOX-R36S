@@ -309,7 +309,8 @@ assert(Vector2int16.new(-5,5)/2==Vector2int16.new(-2,2),
     "Vector2int16 scalar division rounds toward zero")
 assert(Vector2int16.new(-5,5)/Vector2int16.new(2,2)==Vector2int16.new(-2,2),
     "Vector2int16 component division rounds toward zero")
-assert(not pcall(function() Vector2int16.new(1,0)/Vector2int16.zero end),"Vector2int16 rejects division by zero")
+assert(not pcall(function() local _=Vector2int16.new(1,0)/Vector2int16.zero end),
+    "Vector2int16 rejects division by zero")
 assert(not pcall(function() Vector2int16.new(math.huge,0) end),"Vector2int16 rejects non-finite components")
 
 -- Create captures compatible property goals; Play advances only via DARKZ_STEP.
