@@ -1004,9 +1004,10 @@ local function makeObject(className,name)
             -- Roblox's property bridge performs several permissive conversions
             -- before validation. Keep the conversion local to property writes;
             -- method arguments remain strictly typed.
-            if descriptor.kind=="boolean" then
+            if descriptor.kind=="boolean" and classIsA(self._className,"BasePart") then
                 value=value~=nil and value~=false
-            elseif descriptor.kind=="number" or descriptor.kind=="integer" then
+            elseif (descriptor.kind=="number" or descriptor.kind=="integer")
+                and classIsA(self._className,"BasePart") then
                 if type(value)=="string" then value=tonumber(value) or 0
                 elseif type(value)~="number" then value=0 end
             elseif descriptor.kind=="string" and key=="Name" then
