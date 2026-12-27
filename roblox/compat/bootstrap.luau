@@ -1921,9 +1921,18 @@ destroyTween=function(tween)
     data.destroyed=true
     tweenRemoveActive(tween)
 end
-objectMethods.Play=TweenMethods.Play
-objectMethods.Pause=TweenMethods.Pause
-objectMethods.Cancel=TweenMethods.Cancel
+objectMethods.Play=function(self,...)
+    assert(self:IsA("Tween"),"[DARKZ] Play is only valid on Tween")
+    return TweenMethods.Play(self,...)
+end
+objectMethods.Pause=function(self,...)
+    assert(self:IsA("Tween"),"[DARKZ] Pause is only valid on Tween")
+    return TweenMethods.Pause(self,...)
+end
+objectMethods.Cancel=function(self,...)
+    assert(self:IsA("Tween"),"[DARKZ] Cancel is only valid on Tween")
+    return TweenMethods.Cancel(self,...)
+end
 
 rawset(tweenService,"GetValue",function(_,alpha,style,direction)
     return easingValue(alpha,style,direction)
