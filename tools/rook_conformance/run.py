@@ -8,6 +8,7 @@ import subprocess
 import shutil
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -17,13 +18,30 @@ LOCK = Path(__file__).with_name("source-lock.json")
 CASE_MAP = Path(__file__).with_name("case-map.json")
 MARKER = "__DARKZ_ROOK_LOG__"
 
-def fetch(url: str) -> str:
+def fetch(url: str, retries: int = 5) -> str:
     request = urllib.request.Request(url, headers={"User-Agent": "DARKZ-Rook-Conformance/1.0"})
-    try:
-        with urllib.request.urlopen(request, timeout=30) as response:
-            return response.read().decode("utf-8")
-    except (OSError, urllib.error.URLError) as exc:
-        raise RuntimeError(f"cannot fetch pinned Rook input {url}: {exc}") from exc
+    retryable = {408, 425, 429, 500, 502, 503, 504}
+    last_error: Exception | None = None
+    for attempt in range(retries + 1):
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                return response.read().decode("utf-8")
+        except urllib.error.HTTPError as exc:
+            last_error = exc
+            if exc.code not in retryable or attempt >= retries:
+                break
+            retry_after = exc.headers.get("Retry-After") if exc.headers else None
+            try:
+                delay = min(10.0, max(0.5, float(retry_after))) if retry_after else min(8.0, 0.5 * (2 ** attempt))
+            except ValueError:
+                delay = min(8.0, 0.5 * (2 ** attempt))
+            time.sleep(delay)
+        except (OSError, urllib.error.URLError) as exc:
+            last_error = exc
+            if attempt >= retries:
+                break
+            time.sleep(min(8.0, 0.5 * (2 ** attempt)))
+    raise RuntimeError(f"cannot fetch pinned Rook input {url} after {retries + 1} attempts: {last_error}") from last_error
 
 def strip_headers(text: str) -> tuple[list[str], dict]:
     lines = text.splitlines()
@@ -138,8 +156,15 @@ def main() -> int:
             source = fetch(source_url)
             expected = fetch(expected_url)
         except RuntimeError as exc:
-            print(f"ERROR {case_id}: {exc}", file=sys.stderr)
-            return 2
+            print(f"FETCH_ERROR {case_id}: {exc}", file=sys.stderr)
+            results.append({
+                "id": case_id, "status": "fetch_error",
+                "source_url": source_url, "expected_url": expected_url,
+                "error": str(exc), "api_refs": case_map.get(case_id, {}).get("api_refs", []),
+                "areas": case_map.get(case_id, {}).get("areas", []),
+                "expected_signal_behavior": case_map.get(case_id, {}).get("signal_behavior"),
+            })
+            continue
         result = run_case(args.host.resolve(), args.bootstrap.resolve(),
                           case_id, source, expected, args.timeout_ms,
                           (shutil.which(args.qemu) or args.qemu) if args.qemu else None)
@@ -148,14 +173,14 @@ def main() -> int:
         result["expected_signal_behavior"] = case_map.get(case_id, {}).get("signal_behavior")
         results.append(result)
         print(f"{'PASS' if result['status'] == 'pass' else 'DIFF'} {case_id} "
-              f"({result['actual_lines']}/{result['expected_lines']} lines)")
+              f"({result.get('actual_lines', 0)}/{result.get('expected_lines', 0)} lines)")
         if result["status"] != "pass":
-            for line in result["diff"][:80]:
+            for line in result.get("diff", [])[:80]:
                 print(line)
-            if result["stderr"]:
+            if result.get("stderr"):
                 print("stderr:", result["stderr"])
     counts = {name: sum(x["status"] == name for x in results)
-              for name in ("pass", "mismatch", "runtime_error")}
+              for name in ("pass", "mismatch", "runtime_error", "fetch_error")}
     report = {
         "schema_version": 1, "source": lock["source"],
         "runtime": "existing DARKZ embedded Luau host",
@@ -172,6 +197,8 @@ def main() -> int:
         print(f"REPORT {args.report}")
     print(f"SUMMARY {counts['pass']} passed, {counts['mismatch']} mismatched, "
           f"{counts['runtime_error']} runtime errors")
+    if counts["fetch_error"]:
+        return 2
     return 1 if args.strict and (counts["mismatch"] or counts["runtime_error"]) else 0
 
 if __name__ == "__main__":
