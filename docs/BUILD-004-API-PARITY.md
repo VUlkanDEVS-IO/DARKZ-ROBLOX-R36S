@@ -87,6 +87,7 @@ Examples: `Model:GetScale`, `TweenInfo.new`, `TweenService:Create`, `TweenServic
 - Run [#52137838914](https://github.com/VUlkanDEVS-IO/DARKZ-ROBLOX-R36S/actions/runs/52137838914) passed all compatibility suites, including the final Tween delay and class-guard capability assertions.
 - Run [#52137875162](https://github.com/VUlkanDEVS-IO/DARKZ-ROBLOX-R36S/actions/runs/52137875162) passed both jobs and validated the expanded manifest JSON before/after packaging it into the ArkOS bundle.
 - Run [#52138056434](https://github.com/VUlkanDEVS-IO/DARKZ-ROBLOX-R36S/actions/runs/52138056434), head `108e54e06f653a494e7af97aa1969e70b1fafd83`, passed the numeric reference-point tests for all remaining easing curves on both native and ARM64/QEMU, including the packaged ArkOS runtime.
+- Run [#52138306410](https://github.com/VUlkanDEVS-IO/DARKZ-ROBLOX-R36S/actions/runs/52138306410) then revalidated the final per-API manifest and ArkOS package: native and ARM64/QEMU jobs both completed successfully; the JSON was validated before and after packaging.
 - The runs also pass VM time/memory budget guards, static ARM64 ELF checks, bundle assembly and packaged execution of all four compatibility suites.
 - No physical R36S test has been performed. QEMU is not hardware validation.
 
