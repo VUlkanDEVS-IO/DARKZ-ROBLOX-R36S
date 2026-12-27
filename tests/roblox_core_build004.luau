@@ -34,7 +34,20 @@ assert(sound.Volume == 0.75 and sound.Looped)
 local intValue = Instance.new("IntValue")
 intValue.Value = 128
 assert(intValue:IsA("ValueBase") and intValue.Value == 128)
+assert(not pcall(function() intValue.Value = 1.5 end), "IntValue must reject fractional values")
+local boolValue = Instance.new("BoolValue")
+boolValue.Value = true
+assert(not pcall(function() boolValue.Value = "true" end))
+local objectValue = Instance.new("ObjectValue")
+objectValue.Value = wedge
+assert(objectValue.Value == wedge)
+assert(not pcall(function() objectValue.Value = "not an Instance" end))
 assert(game:GetService("ServerScriptService") == ServerScriptService)
+local loadedCount = 0
+game.Loaded:Once(function() loadedCount += 1 end)
+game.Loaded:Fire()
+game.Loaded:Fire()
+assert(loadedCount == 1)
 
 -- Parent change is a tree transaction. Shared ancestors remain descendants and
 -- must not receive false DescendantRemoving/DescendantAdded notifications.
@@ -54,19 +67,20 @@ moving.Parent = oldParent
 local sequence = {}
 oldParent.DescendantRemoving:Connect(function(descendant)
     assert(descendant:IsDescendantOf(oldParent), "DescendantRemoving must run before the ancestry changes")
+    assert(not pcall(function() descendant.Parent = nil end), "Parent mutation is blocked during DescendantRemoving")
     table.insert(sequence, "removing:" .. descendant.Name)
 end)
 oldParent.ChildRemoved:Connect(function(child)
     assert(child == moving and child.Parent == newParent, "ChildRemoved observes the committed new parent")
     table.insert(sequence, "child-removed")
 end)
-moving.AncestryChanged:Connect(function(changed, parent)
-    assert(changed == moving and parent == newParent)
+local rootAncestryConnection = moving.AncestryChanged:Connect(function(changed, parent)
     table.insert(sequence, "ancestry-root")
+    rootAncestryConnectionData = {changed, parent}
 end)
-leaf.AncestryChanged:Connect(function(changed, parent)
-    assert(changed == moving and parent == newParent)
+local leafAncestryConnection = leaf.AncestryChanged:Connect(function(changed, parent)
     table.insert(sequence, "ancestry-leaf")
+    leafAncestryConnectionData = {changed, parent}
 end)
 local parentSignalCount, changedCount = 0, 0
 moving:GetPropertyChangedSignal("Parent"):Connect(function() parentSignalCount += 1 end)
@@ -95,7 +109,11 @@ for index, eventName in ipairs(expected) do
     assert(sequence[index] == eventName, "event order mismatch at " .. index .. ": " .. tostring(sequence[index]))
 end
 assert(parentSignalCount == 1 and changedCount == 1)
+assert(rootAncestryConnectionData[1] == moving and rootAncestryConnectionData[2] == newParent)
+assert(leafAncestryConnectionData[1] == moving and leafAncestryConnectionData[2] == newParent)
 assert(sharedRemoved == 0 and sharedAdded == 0, "shared ancestors must not receive descendant enter/leave events")
+rootAncestryConnection:Disconnect()
+leafAncestryConnection:Disconnect()
 
 -- RBXScriptSignal behavior: Once disconnects before calling, Disconnect takes
 -- effect inside a firing snapshot, and Wait resumes with all event arguments.
@@ -138,8 +156,8 @@ local elapsed
 task.spawn(function() elapsed = task.wait(0.25) end)
 DARKZ_STEP(0)
 assert(elapsed == nil)
-DARKZ_STEP(0.25)
-assert(math.abs(elapsed - 0.25) < 1e-6, "task.wait returns its elapsed time")
+DARKZ_STEP(0.4)
+assert(math.abs(elapsed - 0.4) < 1e-6, "task.wait returns actual elapsed time, including scheduler overshoot")
 
 -- Script execution starts on eligible parenting, stops on disable/destroy, and
 -- restarts when re-enabled. Unparenting a started Script does not kill its thread.
@@ -197,6 +215,14 @@ clientScript.Source = "script.Parent:SetAttribute('LocalRan', true)"
 clientScript.Parent = ServerScriptService
 DARKZ_STEP(0)
 assert(ServerScriptService:GetAttribute("LocalRan") == nil, "LocalScripts do not execute in the server-only host")
+
+local serverContextScript = Instance.new("Script")
+serverContextScript.RunContext = Enum.RunContext.Server
+serverContextScript.Source = "script.Parent:SetAttribute('ServerContextRan', true)"
+serverContextScript.Parent = ReplicatedStorage
+DARKZ_STEP(0)
+assert(ReplicatedStorage:GetAttribute("ServerContextRan") == true, "RunContext.Server scripts may run under DataModel services")
+serverContextScript:Destroy()
 
 -- ModuleScript environments have their own 'script', cache one successful
 -- result, clear the loading guard after errors and detect cyclic requires.
