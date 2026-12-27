@@ -1007,7 +1007,8 @@ local function makeObject(className,name)
             if descriptor.kind=="boolean" then
                 value=value~=nil and value~=false
             elseif descriptor.kind=="number" or descriptor.kind=="integer" then
-                if type(value)~="number" then value=tonumber(value) or 0 end
+                if type(value)=="string" then value=tonumber(value) or 0
+                elseif type(value)~="number" then value=0 end
             elseif descriptor.kind=="string" and key=="Name" then
                 if value==nil then error("Unable to assign property Name. string expected, got nil",0) end
                 if type(value)=="number" then value=tostring(value) end
