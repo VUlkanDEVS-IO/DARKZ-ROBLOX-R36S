@@ -824,6 +824,7 @@ local function makeObject(className,name)
         end
         local value=self._properties[key]
         if value~=nil then return value end
+        if findDescriptor(self._className,key) then return nil end
         -- Raw host members (service methods and engine-owned signals) override
         -- generic Instance methods when a service defines the same API name.
         local rawValue=rawget(self,key)
@@ -847,6 +848,7 @@ local function makeObject(className,name)
             if canonical~=key then
                 local aliasValue=self._properties[canonical]
                 if aliasValue~=nil then return aliasValue end
+                if findDescriptor(self._className,canonical) then return nil end
                 local aliasRaw=rawget(self,canonical)
                 if aliasRaw~=nil then return aliasRaw end
                 local aliasMethod=objectMethods[canonical]
