@@ -201,8 +201,9 @@ assert(not pcall(function() TweenInfo.new(1, Enum.EasingStyle.Linear, Enum.Easin
     "fractional RepeatCount is rejected")
 assert(not pcall(function() TweenInfo.new(1, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -2) end),
     "RepeatCount below -1 is rejected")
-assert(not pcall(function() TweenInfo.new(0, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1) end),
-    "zero-duration infinite tween is rejected")
+local zeroDurationInfo=TweenInfo.new(0,Enum.EasingStyle.Linear,Enum.EasingDirection.Out,-1)
+assert(zeroDurationInfo.Time==0 and zeroDurationInfo.RepeatCount==-1,
+    "zero-duration infinite repeat is accepted by TweenInfo; host playback resolves it immediately")
 assert(not pcall(function() TweenInfo.new(1, Enum.EasingStyle.Bezier) end),
     "TweenInfo rejects EasingStyle.Bezier as documented")
 assert(not pcall(function() TweenInfo.new(1, Enum.EasingStyle.Spring) end),
@@ -431,6 +432,35 @@ assert(typedFrame.Size.X.Offset == 200 and typedFrame.Size.Y.Offset == 100)
 assert(typedImage.ImageRectOffset==Vector2.new(20,40) and typedImage.ImageRectSize==Vector2.new(80,60))
 assert(typedPadding.PaddingLeft.Scale==1 and typedPadding.PaddingLeft.Offset==20)
 assert(typedVector3.Value==Vector3.new(10,20,30))
+
+-- Back easing overshoots continuous numeric properties, but discrete
+-- boolean/EnumItem goals switch only at the actual end of a cycle.
+local discretePart=Instance.new("Part")
+local discreteTween=TweenService:Create(discretePart,
+    TweenInfo.new(1,Enum.EasingStyle.Back,Enum.EasingDirection.Out),
+    {Position=Vector3.new(10,0,0),Anchored=true,Material=Enum.Material.Metal})
+discreteTween:Play()
+DARKZ_STEP(0.5)
+assert(discretePart.Position.X>10,"continuous Vector3 goal follows Back overshoot")
+assert(discretePart.Anchored==false and discretePart.Material==Enum.Material.Plastic,
+    "boolean and EnumItem goals do not switch on easing overshoot")
+DARKZ_STEP(0.5)
+assert(discretePart.Position==Vector3.new(10,0,0))
+assert(discretePart.Anchored==true and discretePart.Material==Enum.Material.Metal)
+discreteTween:Destroy()
+discretePart:Destroy()
+
+-- Zero duration with an infinite repeat is finite in the headless host: no
+-- scheduler time exists to advance another cycle, so the endpoint is applied once.
+local zeroDurationPart=Instance.new("Part")
+local zeroDurationTween=TweenService:Create(zeroDurationPart,zeroDurationInfo,{Transparency=1})
+zeroDurationTween:Play()
+DARKZ_STEP(0)
+assert(zeroDurationTween.PlaybackState==Enum.PlaybackState.Completed
+    and zeroDurationPart.Transparency==1)
+zeroDurationTween:Destroy()
+zeroDurationPart:Destroy()
+
 typedTween:Destroy()
 frameTween:Destroy()
 imageRectTween:Destroy()
