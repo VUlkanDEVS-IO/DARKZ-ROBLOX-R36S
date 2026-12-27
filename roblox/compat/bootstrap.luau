@@ -523,6 +523,8 @@ local classParents = {
     AlignOrientation="Constraint", VectorForce="Constraint", LinearVelocity="Constraint",
     AngularVelocity="Constraint", Torque="Constraint", PlaneConstraint="Constraint",
     NoCollisionConstraint="Instance",
+    BloomEffect="Instance", BlurEffect="Instance", ColorCorrectionEffect="Instance",
+    ColorGradingEffect="Instance", DepthOfFieldEffect="Instance", SunRaysEffect="Instance",
     BrickColorValue="ValueBase", RayValue="ValueBase", IntConstrainedValue="ValueBase",
     DoubleConstrainedValue="ValueBase", BinaryStringValue="ValueBase",
     BlockMesh="Instance", CylinderMesh="Instance", FileMesh="Instance", SpecialMesh="Instance",
@@ -795,7 +797,7 @@ local function makeObject(className,name)
             if descriptor.default~=nil then object._properties[key]=descriptor.default end
         end
     end
-    local defaultNames={BindableEvent="Event",BindableFunction="Function",BoolValue="Value",IntValue="Value",NumberValue="Value",StringValue="Value",ObjectValue="Value",CFrameValue="Value",Vector3Value="Value",Color3Value="Value",BrickColorValue="Value",RayValue="Value",IntConstrainedValue="Value",DoubleConstrainedValue="Value",BinaryStringValue="Value",BlockMesh="Mesh",CylinderMesh="Mesh",FileMesh="Mesh",SpecialMesh="Mesh",WedgePart="Wedge",CornerWedgePart="CornerWedge",TrussPart="Truss",UnionOperation="Union",NegateOperation="NegativePart",IntersectOperation="Intersection",Shirt="Clothing",Pants="Clothing",ShirtGraphic="Shirt Graphic",BodyColors="Body Colors",Hint="Message",NumberPose="Pose",Plane="PlaneConstraint",BloomEffect="Bloom",BlurEffect="Blur",ColorCorrectionEffect="ColorCorrection",ColorGradingEffect="ColorGrading",DepthOfFieldEffect="DepthOfField",SunRaysEffect="SunRays"}
+    local defaultNames={BindableEvent="Event",BindableFunction="Function",BoolValue="Value",IntValue="Value",NumberValue="Value",StringValue="Value",ObjectValue="Value",CFrameValue="Value",Vector3Value="Value",Color3Value="Value",BrickColorValue="Value",RayValue="Value",IntConstrainedValue="Value",DoubleConstrainedValue="Value",BinaryStringValue="Value",BlockMesh="Mesh",CylinderMesh="Mesh",FileMesh="Mesh",SpecialMesh="Mesh",WedgePart="Wedge",CornerWedgePart="CornerWedge",TrussPart="Truss",UnionOperation="Union",NegateOperation="NegativePart",IntersectOperation="Intersection",Shirt="Clothing",Pants="Clothing",ShirtGraphic="Shirt Graphic",BodyColors="Body Colors",Hint="Message",NumberPose="Pose",Plane="PlaneConstraint",BloomEffect="Bloom",BlurEffect="Blur",ColorCorrectionEffect="ColorCorrection",ColorGradingEffect="ColorGrading",DepthOfFieldEffect="DepthOfField",SunRaysEffect="SunRays",FloatCurve="Instance",TeleportOptions="Instance",DataStoreOptions="Instance",GetTextBoundsParams="Instance"}
     object._properties.Name=name or defaultNames[className] or className
     if classIsA(className,"Model") then object._modelScale=1 end
     object.ChildAdded=SignalClass.new(); object.ChildRemoved=SignalClass.new()
@@ -803,6 +805,11 @@ local function makeObject(className,name)
     object.AncestryChanged=SignalClass.new(); object.Changed=SignalClass.new(); object.AttributeChanged=SignalClass.new()
     object.Destroying=SignalClass.new()
     if className=="BindableEvent" then object.Event=SignalClass.new() end
+    if classIsA(className,"BasePart") then
+        object.Touched=SignalClass.new()
+        object.TouchEnded=SignalClass.new()
+        object.LocalSimulationTouched=SignalClass.new()
+    end
     if className=="Tween" then object.Completed=SignalClass.new() end
     if className=="Player" then
         object.CharacterAdded=SignalClass.new()
@@ -847,7 +854,7 @@ local function makeObject(className,name)
         if method then
             return function(...)
                 if select(1,...)~=self then
-                    error("Expected ':' not '.' calling member function "..tostring(key),2)
+                    error("Expected ':' not '.' calling member function "..tostring(key),0)
                 end
                 return method(...)
             end
@@ -869,7 +876,7 @@ local function makeObject(className,name)
                 if aliasMethod then
                     return function(...)
                         if select(1,...)~=self then
-                            error("Expected ':' not '.' calling member function "..canonical,2)
+                            error("Expected ':' not '.' calling member function "..canonical,0)
                         end
                         return aliasMethod(...)
                     end
@@ -1035,7 +1042,7 @@ local function makeObject(className,name)
                     -- Material's legacy numeric IDs are not ordinal enum indices.
                     if descriptor.enum=="Material" and originalValue==288 then value=Enum.Material.Neon end
                 end
-                if value==nil then
+                if value==nil or (type(originalValue)=="number" and value==originalValue) then
                     local shown=type(originalValue)=="string" and ('"'..originalValue..'"') or tostring(originalValue)
                     error("Unable to assign property "..key..". Invalid value "..shown.." for enum "..descriptor.enum,0)
                 end
@@ -1122,7 +1129,7 @@ local function makeObject(className,name)
             if key=="RunContext" and reconcileScriptLifecycle then reconcileScriptLifecycle(self) end
             return
         end
-        error("[DARKZ] invalid property '"..tostring(key).."' for "..self._className,2)
+        error(tostring(key).." is not a valid member of "..self._className.." \""..tostring(self.Name).."\",0)
     end
     return setmetatable(object,mt)
 end
@@ -2609,6 +2616,17 @@ for _,service in pairs(services) do service.Parent=game; service._parentLocked=t
 workspace=workspaceRoot
 local globalEnvironment=getfenv(0)
 globalEnvironment.Instance=Instance
+local nativeTypeof=typeof
+globalEnvironment.typeof=function(value)
+    if type(value)=="table" then
+        local darkzType=rawget(value,"_darkzType")
+        if darkzType then return darkzType end
+        if rawget(value,"_properties")~=nil then return "Instance" end
+        if getmetatable(value)==SignalClass then return "RBXScriptSignal" end
+        if rawget(value,"_enumType")~=nil then return "EnumItem" end
+    end
+    return nativeTypeof(value)
+end
 globalEnvironment.Enum=Enum
 globalEnvironment.Vector2=Vector2
 globalEnvironment.Vector2int16=Vector2int16
