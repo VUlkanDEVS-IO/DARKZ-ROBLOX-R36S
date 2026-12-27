@@ -152,8 +152,9 @@ local childResult
 task.spawn(function() childResult = waitRoot:WaitForChild("Arrived", 0.5) end)
 DARKZ_STEP(0)
 assert(childResult == nil)
-local arrived = Instance.new("Part", waitRoot)
+local arrived = Instance.new("Part")
 arrived.Name = "Arrived"
+arrived.Parent = waitRoot
 DARKZ_STEP(0)
 assert(childResult == arrived)
 local timeoutResult = "pending"
@@ -165,8 +166,9 @@ assert(timeoutResult == nil)
 local noTimeoutResult
 task.spawn(function() noTimeoutResult = waitRoot:WaitForChild("NoTimeout") end)
 DARKZ_STEP(0)
-local noTimeoutChild = Instance.new("Folder", waitRoot)
+local noTimeoutChild = Instance.new("Folder")
 noTimeoutChild.Name = "NoTimeout"
+noTimeoutChild.Parent = waitRoot
 DARKZ_STEP(0)
 assert(noTimeoutResult == noTimeoutChild)
 waitRoot:Destroy()
