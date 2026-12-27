@@ -2510,6 +2510,8 @@ DARKZ_CAPABILITIES={
     TweenPlaybackLifecycle=true,TweenConflictCancellation=true,TweenTaskStartTiming=true,
     TweenServiceCFrameSmoothDamp=true,TweenServiceFullCreateTypes=true,
     TweenServiceFullGetValueContract=true,TweenReadonlyConfiguration=true,TweenInstanceInheritance=true,
+    TweenDelayedPauseResume=true,TweenPlaybackMethodClassGuards=true,
+    TweenPropertyBoundEnforcement=true,TweenCFrameEasingExtrapolation=true,
     PVInstancePivotAPI=true,ModelBoundingBoxAPI=true,BasePartPivotOffset=true,AttachmentWorldSpaceAPI=true,
     BasePartClosestPointBlockGeometry=true,BasePartJointTopology=true,BasePartBreakJoints=true,
     ModelCanonicalScaling=true,ModelScaleSupportedDescendants=true,
