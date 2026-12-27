@@ -92,6 +92,7 @@ jobs:
           ./build/luau-compat/darkz-luau-host roblox/compat/bootstrap.luau tests/roblox_core_build004.luau 64 5000
           ./build/luau-compat/darkz-luau-host roblox/compat/bootstrap.luau tests/roblox_services_build004.luau 64 5000
           ./build/luau-compat/darkz-luau-host roblox/compat/bootstrap.luau tests/roblox_instance_families_build004.luau 64 5000
+          ./build/luau-compat/darkz-luau-host roblox/compat/bootstrap.luau roblox/api/generated/api_metadata.luau 64 5000
       - name: Verify execution-time budget
         run: |
           set +e
@@ -142,6 +143,7 @@ jobs:
           qemu-aarch64 build/arkos-arm64/darkz-luau-host roblox/compat/bootstrap.luau tests/roblox_core_build004.luau 64 5000
           qemu-aarch64 build/arkos-arm64/darkz-luau-host roblox/compat/bootstrap.luau tests/roblox_services_build004.luau 64 5000
           qemu-aarch64 build/arkos-arm64/darkz-luau-host roblox/compat/bootstrap.luau tests/roblox_instance_families_build004.luau 64 5000
+          qemu-aarch64 build/arkos-arm64/darkz-luau-host roblox/compat/bootstrap.luau roblox/api/generated/api_metadata.luau 64 5000
       - name: Assemble ArkOS runtime bundle
         run: |
           mkdir -p build/arkos-package/roblox/bin
@@ -173,6 +175,7 @@ jobs:
           qemu-aarch64 build/arkos-package/roblox/bin/darkz-luau-host build/arkos-package/roblox/compat/bootstrap.luau build/arkos-package/roblox/examples/core-build004.luau 64 5000
           qemu-aarch64 build/arkos-package/roblox/bin/darkz-luau-host build/arkos-package/roblox/compat/bootstrap.luau build/arkos-package/roblox/examples/services-build004.luau 64 5000
           qemu-aarch64 build/arkos-package/roblox/bin/darkz-luau-host build/arkos-package/roblox/compat/bootstrap.luau build/arkos-package/roblox/examples/instance-families-build004.luau 64 5000
+          qemu-aarch64 build/arkos-package/roblox/bin/darkz-luau-host build/arkos-package/roblox/compat/bootstrap.luau build/arkos-package/roblox/api/generated/api_metadata.luau 64 5000
       - name: Publish ARM64 runtime bundle
         uses: actions/upload-artifact@v4
         with:
