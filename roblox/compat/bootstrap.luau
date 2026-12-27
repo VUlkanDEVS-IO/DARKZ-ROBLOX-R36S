@@ -632,12 +632,14 @@ local function makeObject(className,name)
         if key=="ClassName" then return self._className end
         if key=="Parent" then return self._parent end
         if key=="Position" and classIsA(self._className,"BasePart") then return self._properties.CFrame.Position end
-        local method=objectMethods[key]
-        if method then return method end
         local value=self._properties[key]
         if value~=nil then return value end
+        -- Raw host members (service methods and engine-owned signals) override
+        -- generic Instance methods when a service defines the same API name.
         local rawValue=rawget(self,key)
         if rawValue~=nil then return rawValue end
+        local method=objectMethods[key]
+        if method then return method end
         -- Roblox Instance supports direct child lookup through member syntax.
         for _,child in ipairs(self._children) do
             if child.Name==key then return child end
