@@ -992,6 +992,28 @@ local function makeObject(className,name)
         end
         local descriptor=findDescriptor(self._className,key)
         if descriptor then
+            -- Roblox's property bridge performs several permissive conversions
+            -- before validation. Keep the conversion local to property writes;
+            -- method arguments remain strictly typed.
+            if descriptor.kind=="boolean" then
+                value=value~=nil and value~=false
+            elseif descriptor.kind=="number" or descriptor.kind=="integer" then
+                if type(value)~="number" then value=tonumber(value) or 0 end
+            elseif descriptor.kind=="string" and key=="Name" then
+                if value==nil then error("Unable to assign property Name. string expected, got nil",0) end
+                if type(value)~="string" then value=tostring(value) end
+            elseif descriptor.kind=="enum" then
+                local enumType=Enum[descriptor.enum]
+                if type(value)=="string" and enumType then
+                    value=enumType[value]
+                elseif type(value)=="number" and enumType then
+                    for _,item in ipairs(enumType:GetEnumItems()) do
+                        if item.Value==value then value=item; break end
+                    end
+                    -- Material's legacy numeric IDs are not ordinal enum indices.
+                    if descriptor.enum=="Material" and value==288 then value=Enum.Material.Neon end
+                end
+            end
             validateProperty(self._className,key,value)
             if self._properties[key]==value then return end
             if key=="Size" and classIsA(self._className,"BasePart") then
