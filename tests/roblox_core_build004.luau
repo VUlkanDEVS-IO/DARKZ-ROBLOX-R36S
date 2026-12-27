@@ -31,6 +31,44 @@ assert(not pcall(function() lockTest.Parent = nil end), "Destroy locks Parent ev
 assert(not pcall(function() lockTest.Parent = Workspace end))
 local wedge = Instance.new("WedgePart")
 assert(wedge:IsA("BasePart") and wedge:IsA("PVInstance"))
+local attachmentA = Instance.new("Attachment")
+local attachmentB = Instance.new("Attachment")
+local hinge = Instance.new("HingeConstraint")
+assert(hinge:IsA("Constraint") and hinge:IsA("Instance"))
+hinge.Attachment0 = attachmentA
+hinge.Attachment1 = attachmentB
+hinge.ActuatorType = Enum.ActuatorType.Servo
+hinge.LimitsEnabled = true
+hinge.LowerAngle = -30
+hinge.UpperAngle = 30
+assert(hinge.Attachment0 == attachmentA and hinge.ActuatorType == Enum.ActuatorType.Servo)
+assert(not pcall(function() hinge.Attachment0 = Workspace end), "Constraint attachments require Attachment instances")
+local weld = Instance.new("WeldConstraint")
+weld.Part0 = wedge
+weld.Part1 = Instance.new("Part")
+assert(not pcall(function() weld.Part0 = attachmentA end), "WeldConstraint.Part0 requires a BasePart")
+local prompt = Instance.new("ProximityPrompt")
+prompt.ActionText = "Open"
+prompt.ObjectText = "Door"
+prompt.KeyboardKeyCode = Enum.KeyCode.E
+prompt.HoldDuration = 0.3
+assert(prompt.Style == Enum.ProximityPromptStyle.Default and prompt.KeyboardKeyCode == Enum.KeyCode.E)
+local clickDetector = Instance.new("ClickDetector")
+clickDetector.MaxActivationDistance = 48
+assert(clickDetector.MaxActivationDistance == 48)
+local gridLayout = Instance.new("UIGridLayout")
+gridLayout.CellSize = UDim2.fromOffset(64,64)
+gridLayout.FillDirection = Enum.FillDirection.Horizontal
+gridLayout.SortOrder = Enum.SortOrder.LayoutOrder
+assert(gridLayout.CellSize.X.Offset == 64)
+local scrollFrame = Instance.new("ScrollingFrame")
+scrollFrame.CanvasSize = UDim2.fromOffset(320,640)
+scrollFrame.AutomaticCanvasSize = Enum.AutomaticCanvasSize.Y
+assert(scrollFrame.CanvasSize.Y.Offset == 640)
+local lighting = game:GetService("Lighting")
+lighting.Brightness = 2
+lighting.ClockTime = 18.5
+assert(lighting.Brightness == 2 and lighting.ClockTime == 18.5)
 wedge.Position = Vector3.new(4, 5, 6)
 assert(wedge.Position == Vector3.new(4, 5, 6))
 local model = Instance.new("Model")
@@ -412,6 +450,14 @@ assert(shutdownOrder[1] == "second" and shutdownOrder[2] == "first")
 modulesFolder:Destroy()
 tagged:Destroy()
 taggedClone:Destroy()
+attachmentA:Destroy()
+attachmentB:Destroy()
+hinge:Destroy()
+weld:Destroy()
+prompt:Destroy()
+clickDetector:Destroy()
+gridLayout:Destroy()
+scrollFrame:Destroy()
 model:Destroy()
 camera:Destroy()
 oldParent:Destroy()
