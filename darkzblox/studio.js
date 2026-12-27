@@ -1,6 +1,4 @@
-import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
-import {OrbitControls} from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js";
-import {TransformControls} from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/TransformControls.js";
+let THREE, OrbitControls, TransformControls;
 const $=s=>document.querySelector(s),$$=s=>Array.from(document.querySelectorAll(s));
 const API=String(window.DARKZ_CONFIG?.API_BASE_URL||"").replace(/\/$/,""),TOKEN_KEY=window.DARKZ_CONFIG?.API_TOKEN_STORAGE_KEY||"darkzblox.api.access.v1";
 const token=()=>sessionStorage.getItem(TOKEN_KEY);
@@ -42,5 +40,17 @@ function downloadBlob(blob,name){const u=URL.createObjectURL(blob),a=document.cr
 async function exportProject(){if(!await saveProject())return;try{const b=await zipBlob();downloadBlob(b,($("#project-title").value||"darkzblox").toLowerCase().replace(/[^a-z0-9]+/g,"-")+".dzxp");toast("Pacote .dzxp exportado.")}catch(e){toast("Erro no pacote: "+e.message)}}
 async function publishProject(){if(!await saveProject())return;const b=await zipBlob(),button=$("#publish-project");button.disabled=true;button.textContent="Enviando…";try{const r=await fetch(API+"/api/studio/projects/"+state.projectId+"/package",{method:"POST",headers:{Authorization:"Bearer "+token(),"Content-Type":"application/zip"},body:b});const v=await r.json().catch(()=>({}));if(!r.ok)throw Error(v.error||"Upload HTTP "+r.status);await api("/api/studio/projects/"+state.projectId+"/publish",{method:"POST",body:"{}"});toast("Pacote armazenado e jogo publicado.")}catch(e){toast("Publicação indisponível: "+e.message)}finally{button.disabled=false;button.textContent="Publicar jogo"}}
 function bind(){$("#add-part").onclick=()=>addPart("Part");$("#add-sphere").onclick=()=>addPart("Sphere");$("#add-spawn").onclick=()=>addPart("Spawn");$$("[data-mode]").forEach(b=>b.onclick=()=>setMode(b.dataset.mode));$("#delete-object").onclick=deleteSelected;$("#duplicate-object").onclick=duplicateSelected;$("#add-server-script").onclick=()=>addScript("server");$("#add-client-script").onclick=()=>addScript("client");$("#new-script").onclick=()=>addScript("client");$("#run-script").onclick=runScript;$("#save-project").onclick=saveProject;$("#export-project").onclick=exportProject;$("#publish-project").onclick=publishProject;$("#script-editor").addEventListener("input",()=>{lineNumbers();captureScript();dirty()});$("#script-editor").addEventListener("scroll",()=>$("#line-numbers").scrollTop=$("#script-editor").scrollTop);$("#clear-output").onclick=()=>$("#script-output").textContent="";$("#project-title").oninput=dirty;$("#network-mode").onchange=dirty;$("#max-players").onchange=dirty;$("#target-device").onchange=()=>{$("#device-label").textContent=$("#target-device").value==="R36S"?"R36S · ARM64":$("#target-device").value;dirty()};$("#persistent-data").onchange=dirty;$("#toggle-requirements").onclick=()=>$("#requirements-panel").hidden=!$("#requirements-panel").hidden;$("#new-object-menu").onclick=()=>addPart("Part")}
-async function boot(){init3D();state.scripts=defaultScripts();renderScripts();selectScript(state.scripts[0].path);bind();const t=sessionStorage.getItem("darkzblox.studio.template");if(t&&!location.search.includes("project=")){try{const v=JSON.parse(t);$("#project-title").value=v.title||"Meu Mundo";state.project={category:v.category||"Aventura",description:v.description||""};sessionStorage.removeItem("darkzblox.studio.template")}catch{}}await loadProject();$("#device-label").textContent="R36S · ARM64";state.dirty=false;$("#save-state").textContent=state.projectId?"PROJETO CARREGADO":"NOVO PROJETO"}
-document.addEventListener("DOMContentLoaded",()=>boot().catch(e=>toast("Erro ao iniciar: "+e.message)));
+async function boot(){
+ const imports=await Promise.all([
+  import("https://esm.sh/three@0.160.0"),
+  import("https://esm.sh/three@0.160.0/examples/jsm/controls/OrbitControls.js"),
+  import("https://esm.sh/three@0.160.0/examples/jsm/controls/TransformControls.js")
+ ]);
+ THREE=imports[0];OrbitControls=imports[1].OrbitControls;TransformControls=imports[2].TransformControls;
+ if(!THREE?.WebGLRenderer||!OrbitControls||!TransformControls)throw Error("Os módulos Three.js não exportaram os componentes necessários.");
+ init3D();state.scripts=defaultScripts();renderScripts();selectScript(state.scripts[0].path);bind();
+ const t=sessionStorage.getItem("darkzblox.studio.template");
+ if(t&&!location.search.includes("project=")){try{const v=JSON.parse(t);$("#project-title").value=v.title||"Meu Mundo";state.project={category:v.category||"Aventura",description:v.description||""};sessionStorage.removeItem("darkzblox.studio.template")}catch{}}
+ await loadProject();$("#device-label").textContent="R36S · ARM64";state.dirty=false;$("#save-state").textContent=state.projectId?"PROJETO CARREGADO":"NOVO PROJETO";
+}
+document.addEventListener("DOMContentLoaded",()=>boot().catch(e=>{const msg="FALHA AO INICIAR O STUDIO: "+String(e?.stack||e);$("#script-output").textContent=msg;$("#viewport-status").textContent="ERRO DE INICIALIZAÇÃO";toast("Studio não iniciou: "+String(e?.message||e));console.error(e)}));
