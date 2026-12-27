@@ -88,6 +88,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y cmake ninja-build g++
       - name: Build embedded Luau host
+        id: build_host
         run: |
           cmake -S . -B build/luau-compat -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build/luau-compat --target darkz-luau-host --parallel 2
@@ -99,6 +100,7 @@ jobs:
           ./build/luau-compat/darkz-luau-host roblox/compat/bootstrap.luau tests/roblox_instance_families_build004.luau 64 5000
           ./build/luau-compat/darkz-luau-host roblox/compat/bootstrap.luau roblox/api/generated/api_metadata.luau 64 5000
       - name: Run Rook Studio conformance references (report-only baseline)
+        if: ${{ always() && steps.build_host.outcome == 'success' }}
         run: |
           python3 tools/rook_conformance/run.py \
             --host build/luau-compat/darkz-luau-host \
