@@ -2746,12 +2746,310 @@ rawset(collectionService,"GetAllTags",function()
     table.sort(result)
     return result
 end)
+local function jsonNumber(value)
+    if value~=value then return '{"m":null,"t":"numeric","v":"nan"}' end
+    if value==math.huge then return '{"m":null,"t":"numeric","v":"inf"}' end
+    if value==-math.huge then return '{"m":null,"t":"numeric","v":"-inf"}' end
+    if value==0 then return 1/value<0 and "-0" or "0" end
+    local text=tostring(value)
+    local mantissa,exponent=text:match("^([^eE]+)[eE]([+-]?%d+)$")
+    if not mantissa then return text end
+    exponent=tonumber(exponent)
+    if exponent>=-6 and exponent<21 then
+        local sign=""
+        if string.sub(mantissa,1,1)=="-" then sign="-"; mantissa=string.sub(mantissa,2) end
+        local dot=string.find(mantissa,".",1,true)
+        local decimalPosition=(dot and dot-1 or #mantissa)+exponent
+        local digits=string.gsub(mantissa,"%.","")
+        if decimalPosition<=0 then
+            return sign.."0."..string.rep("0",-decimalPosition)..digits
+        elseif decimalPosition>=#digits then
+            return sign..digits..string.rep("0",decimalPosition-#digits)
+        else
+            return sign..string.sub(digits,1,decimalPosition).."."..string.sub(digits,decimalPosition+1)
+        end
+    end
+    mantissa=string.gsub(mantissa,"%.0$","")
+    return mantissa.."e"..tostring(exponent)
+end
+local function jsonString(value)
+    if utf8 and utf8.len then
+        local ok,length=pcall(utf8.len,value)
+        if not ok or length==nil then error("Can't convert to JSON",0) end
+    end
+    local out={'"'}
+    for index=1,#value do
+        local byte=string.byte(value,index)
+        if byte==34 then out[#out+1]='\\"'
+        elseif byte==92 then out[#out+1]='\\\\'
+        elseif byte==8 then out[#out+1]='\\b'
+        elseif byte==9 then out[#out+1]='\\t'
+        elseif byte==10 then out[#out+1]='\\n'
+        elseif byte==12 then out[#out+1]='\\f'
+        elseif byte==13 then out[#out+1]='\\r'
+        elseif byte<32 then out[#out+1]=string.format("\\u%04X",byte)
+        else out[#out+1]=string.char(byte) end
+    end
+    out[#out+1]='"'
+    return table.concat(out)
+end
+local function jsonKey(key)
+    local keyType=type(key)
+    if keyType=="string" then return key end
+    if keyType=="boolean" then error("Invalid table key type used",0) end
+    if keyType=="number" then
+        if key==math.huge or key==-math.huge or key~=key
+            or key>=9223372036854775808 or key< -9223372036854775808 then
+            return "-9223372036854775808"
+        end
+        return tostring(math.modf(key))
+    end
+    local kind=typeof(key)
+    if kind=="table" then kind="Table" elseif kind=="function" then kind="Function"
+    elseif kind=="thread" then kind="Thread" elseif kind=="buffer" then kind="Buffer" end
+    return "<"..kind.."> ("..tostring(key)..")"
+end
+local base64Alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+local function encodeBase64(value)
+    local length=buffer.len(value)
+    local out={}
+    for index=0,length-1,3 do
+        local a=buffer.readu8(value,index)
+        local b=index+1<length and buffer.readu8(value,index+1) or 0
+        local c=index+2<length and buffer.readu8(value,index+2) or 0
+        local triple=a*65536+b*256+c
+        local i1=math.floor(triple/262144)%64+1
+        local i2=math.floor(triple/4096)%64+1
+        local i3=math.floor(triple/64)%64+1
+        local i4=triple%64+1
+        out[#out+1]=string.sub(base64Alphabet,i1,i1)
+        out[#out+1]=string.sub(base64Alphabet,i2,i2)
+        out[#out+1]=index+1<length and string.sub(base64Alphabet,i3,i3) or "="
+        out[#out+1]=index+2<length and string.sub(base64Alphabet,i4,i4) or "="
+    end
+    return table.concat(out)
+end
+local function encodeJsonValue(value,stack,depth)
+    local valueType=type(value)
+    if value==nil then return "null" end
+    if valueType=="boolean" then return value and "true" or "false" end
+    if valueType=="number" then return jsonNumber(value) end
+    if valueType=="string" then return jsonString(value) end
+    if valueType=="buffer" or typeof(value)=="buffer" then
+        return '{"m":null,"t":"buffer","base64":'..jsonString(encodeBase64(value))..'}'
+    end
+    if valueType~="table" then return "null" end
+    if rawget(value,"_properties")~=nil or rawget(value,"_darkzType")~=nil then return "null" end
+    if depth>100 or stack[value] then error("Can't convert to JSON",0) end
+    stack[value]=true
+    local length=#value
+    local result
+    if length>0 then
+        local parts={}
+        for index=1,length do
+            parts[index]=encodeJsonValue(rawget(value,index),stack,depth+1)
+        end
+        result="["..table.concat(parts,",").."]"
+    else
+        local keys={}
+        for key in pairs(value) do keys[#keys+1]=jsonKey(key) end
+        if #keys==0 then
+            result="[]"
+        else
+            table.sort(keys)
+            local parts={}
+            for _,key in ipairs(keys) do
+                local original
+                for k in pairs(value) do
+                    if jsonKey(k)==key then original=k; break end
+                end
+                parts[#parts+1]=jsonString(key)..":"..encodeJsonValue(value[original],stack,depth+1)
+            end
+            result="{"..table.concat(parts,",").."}"
+        end
+    end
+    stack[value]=nil
+    return result
+end
+local function jsonEncode(value)
+    return encodeJsonValue(value,{},0)
+end
+local function jsonDecode(source)
+    local inputLength=#source
+    local cursor=1
+    local function fail() error("Can't parse JSON",0) end
+    local function skipSpace()
+        while cursor<=inputLength do
+            local byte=string.byte(source,cursor)
+            if byte==32 or byte==9 or byte==10 or byte==13 then cursor+=1 else break end
+        end
+    end
+    local parseValue
+    local function parseString()
+        cursor+=1
+        local out={}
+        while cursor<=inputLength do
+            local byte=string.byte(source,cursor)
+            if byte==34 then cursor+=1; return table.concat(out) end
+            if byte<32 then fail() end
+            if byte==92 then
+                cursor+=1
+                local escape=string.sub(source,cursor,cursor)
+                local simple={['"']='"',['\\']='\\',['/']='/',['b']='\b',['f']='\f',['n']='\n',['r']='\r',['t']='\t'}
+                if simple[escape]~=nil then
+                    out[#out+1]=simple[escape]; cursor+=1
+                elseif escape=="u" then
+                    local hex=string.sub(source,cursor+1,cursor+4)
+                    if #hex~=4 or not string.match(hex,"^%x%x%x%x$") then fail() end
+                    local codepoint=tonumber(hex,16)
+                    cursor+=5
+                    if codepoint>=55296 and codepoint<=56319 then
+                        if string.sub(source,cursor,cursor+1)~="\\u" then fail() end
+                        local lowHex=string.sub(source,cursor+2,cursor+5)
+                        if #lowHex~=4 or not string.match(lowHex,"^%x%x%x%x$") then fail() end
+                        local low=tonumber(lowHex,16)
+                        if low<56320 or low>57343 then fail() end
+                        codepoint=65536+(codepoint-55296)*1024+(low-56320)
+                        cursor+=6
+                    elseif codepoint>=56320 and codepoint<=57343 then fail() end
+                    out[#out+1]=utf8.char(codepoint)
+                else fail() end
+            else
+                out[#out+1]=string.char(byte); cursor+=1
+            end
+        end
+        fail()
+    end
+    local function parseNumber()
+        local start=cursor
+        if string.sub(source,cursor,cursor)=="-" then cursor+=1 end
+        local first=string.sub(source,cursor,cursor)
+        if first=="0" then
+            cursor+=1
+            local nextChar=string.sub(source,cursor,cursor)
+            if nextChar:match("%d") then fail() end
+        elseif first:match("[1-9]") then
+            repeat cursor+=1 until not string.sub(source,cursor,cursor):match("%d")
+        else fail() end
+        if string.sub(source,cursor,cursor)=="." then
+            cursor+=1
+            if not string.sub(source,cursor,cursor):match("%d") then fail() end
+            repeat cursor+=1 until not string.sub(source,cursor,cursor):match("%d")
+        end
+        local exponentChar=string.sub(source,cursor,cursor)
+        if exponentChar=="e" or exponentChar=="E" then
+            cursor+=1
+            local sign=string.sub(source,cursor,cursor)
+            if sign=="+" or sign=="-" then cursor+=1 end
+            if not string.sub(source,cursor,cursor):match("%d") then fail() end
+            repeat cursor+=1 until not string.sub(source,cursor,cursor):match("%d")
+        end
+        local number=tonumber(string.sub(source,start,cursor-1))
+        if number==nil or number==math.huge or number==-math.huge then fail() end
+        return number
+    end
+    parseValue=function(depth)
+        if depth>128 then fail() end
+        skipSpace()
+        local character=string.sub(source,cursor,cursor)
+        if character=='"' then return parseString() end
+        if character=="{" then
+            cursor+=1; skipSpace()
+            local object={}
+            if string.sub(source,cursor,cursor)=="}" then cursor+=1; return object end
+            while true do
+                skipSpace()
+                if string.sub(source,cursor,cursor)~='"' then fail() end
+                local key=parseString()
+                skipSpace()
+                if string.sub(source,cursor,cursor)~=":" then fail() end
+                cursor+=1
+                local value=parseValue(depth+1)
+                if value~=nil then object[key]=value else object[key]=nil end
+                skipSpace()
+                local delimiter=string.sub(source,cursor,cursor)
+                if delimiter=="}" then cursor+=1; return object end
+                if delimiter~="," then fail() end
+                cursor+=1
+            end
+        end
+        if character=="[" then
+            cursor+=1; skipSpace()
+            local array={}
+            if string.sub(source,cursor,cursor)=="]" then cursor+=1; return array end
+            local index=1
+            while true do
+                array[index]=parseValue(depth+1)
+                index+=1
+                skipSpace()
+                local delimiter=string.sub(source,cursor,cursor)
+                if delimiter=="]" then cursor+=1; return array end
+                if delimiter~="," then fail() end
+                cursor+=1
+            end
+        end
+        if string.sub(source,cursor,cursor+3)=="true" then cursor+=4; return true end
+        if string.sub(source,cursor,cursor+4)=="false" then cursor+=5; return false end
+        if string.sub(source,cursor,cursor+3)=="null" then cursor+=4; return nil end
+        if character=="-" or character:match("%d") then return parseNumber() end
+        fail()
+    end
+    local result=parseValue(0)
+    skipSpace()
+    if cursor<=inputLength then fail() end
+    return result
+end
+local httpService=makeObject("HttpService","HttpService")
+rawset(httpService,"JSONEncode",function(_, ...)
+    if select("#",...)==0 then error("Argument 1 missing or nil",0) end
+    return jsonEncode(select(1,...))
+end)
+rawset(httpService,"JSONDecode",function(_, ...)
+    if select("#",...)==0 or select(1,...)==nil then error("Argument 1 missing or nil",0) end
+    local value=select(1,...)
+    if type(value)=="table" then return {} end
+    if type(value)=="number" then value=tostring(value) end
+    if type(value)~="string" then error("JSONDecode expects a string",0) end
+    return jsonDecode(value)
+end)
+rawset(httpService,"UrlEncode",function(_, ...)
+    if select("#",...)==0 or select(1,...)==nil then error("Argument 1 missing or nil",0) end
+    local value=select(1,...)
+    if type(value)=="number" then value=tostring(value) end
+    if type(value)~="string" then error("UrlEncode expects a string",0) end
+    return (value:gsub(".",function(character)
+        local byte=string.byte(character)
+        if (byte>=65 and byte<=90) or (byte>=97 and byte<=122) or (byte>=48 and byte<=57) then
+            return character
+        end
+        return string.format("%%%02X",byte)
+    end))
+end)
+rawset(httpService,"GenerateGUID",function(_, ...)
+    local count=select("#",...)
+    local withBraces=true
+    if count>0 then
+        local value=select(1,...)
+        if value~=nil and type(value)~="boolean" then error("Unable to cast "..type(value).." to bool",0) end
+        withBraces=value~=false
+    end
+    local rng=Random.new()
+    local bytes={}
+    for index=1,16 do bytes[index]=rng:NextInteger(0,255) end
+    bytes[7]=(bytes[7]%16)+64
+    bytes[9]=(bytes[9]%64)+128
+    local hex={}
+    for index=1,16 do hex[index]=string.format("%02x",bytes[index]) end
+    local guid=table.concat(hex)
+    guid=string.sub(guid,1,8).."-"..string.sub(guid,9,12).."-"..string.sub(guid,13,16).."-"..string.sub(guid,17,20).."-"..string.sub(guid,21,32)
+    return withBraces and ("{"..guid.."}") or guid
+end)
 services={Workspace=workspaceRoot,ReplicatedStorage=replicatedStorage,ReplicatedFirst=replicatedFirst,
     ServerScriptService=serverScriptService,ServerStorage=serverStorage,Players=players,RunService=runService,
     Lighting=lighting,StarterGui=starterGui,StarterPack=starterPack,StarterPlayer=starterPlayer,
     SoundService=soundService,TweenService=tweenService,CollectionService=collectionService,
     UserInputService=userInputService,GuiService=guiService,Teams=teamsService,Debris=debrisService,
-    ContextActionService=contextActionService}
+    ContextActionService=contextActionService,HttpService=httpService}
 game=makeObject("DataModel","Game")
 rawset(game,"Loaded",Signal.new())
 local closeCallbacks={}
