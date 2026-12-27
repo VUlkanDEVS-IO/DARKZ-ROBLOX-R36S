@@ -179,6 +179,8 @@ Enum.RunContext=makeEnum("RunContext",{"Legacy","Server","Client","Plugin"})
 Enum.HumanoidStateType=makeEnum("HumanoidStateType",{"FallingDown","Running","RunningNoPhysics","Jumping","Freefall","Landed","Dead","Physics","Seated"})
 Enum.EasingStyle=makeEnum("EasingStyle",{"Linear","Sine","Back","Quad","Quart","Quint","Bounce","Elastic","Exponential","Circular","Cubic"})
 Enum.UserInputType=makeEnum("UserInputType",{"None","MouseButton1","MouseButton2","MouseButton3","MouseWheel","MouseMovement","Keyboard","Touch","Gamepad1"})
+Enum.UserInputState=makeEnum("UserInputState",{"Begin","Change","End","Cancel"})
+Enum.ContextActionResult=makeEnum("ContextActionResult",{"Sink","Pass"})
 Enum.NormalId=makeEnum("NormalId",{"Right","Top","Back","Left","Bottom","Front"})
 Enum.Axis=makeEnum("Axis",{"X","Y","Z"})
 Enum.SurfaceType=makeEnum("SurfaceType",{"Smooth","Glue","Weld","Studs","Inlet","Universal","Hinge","Motor","SteppingMotor"})
@@ -385,7 +387,7 @@ local classParents = {
     NoCollisionConstraint="Instance",
     Humanoid="Instance", AnimationController="Instance", Animator="Instance", Animation="Instance",
     Player="Instance", Players="Instance", Teams="Instance", Team="Instance", Debris="Instance",
-    HttpService="Instance", ContextActionService="Instance",
+    ContextActionService="Instance",
     ReplicatedStorage="Instance", ReplicatedFirst="Instance",
     ServerScriptService="Instance", ServerStorage="Instance", StarterGui="Instance", StarterPack="Instance",
     StarterPlayer="Instance", Lighting="Instance", SoundService="Instance", RunService="Instance",
@@ -1449,7 +1451,6 @@ local players=playersService
 runService=makeObject("RunService","RunService")
 teamsService=makeObject("Teams","Teams")
 debrisService=makeObject("Debris","Debris")
-local httpService=makeObject("HttpService","HttpService")
 local contextActionService=makeObject("ContextActionService","ContextActionService")
 local lighting=makeObject("Lighting","Lighting")
 local starterGui=makeObject("StarterGui","StarterGui")
@@ -1464,6 +1465,96 @@ rawset(runService,"IsClient",function() return false end)
 rawset(runService,"IsServer",function() return true end)
 rawset(runService,"IsStudio",function() return false end)
 rawset(runService,"Heartbeat",Signal.new())
+local boundActions={}
+local nextActionOrder=0
+rawset(contextActionService,"BoundActionAdded",Signal.new())
+rawset(contextActionService,"BoundActionChanged",Signal.new())
+rawset(contextActionService,"BoundActionRemoved",Signal.new())
+local function copyActionInfo(action)
+    return {
+        createTouchButton=action.createTouchButton,
+        title=action.title,
+        image=action.image,
+        position=action.position,
+        priorityLevel=action.priorityLevel,
+        inputTypes=table.clone(action.inputTypes),
+    }
+end
+local function bindAction(name,callback,createTouchButton,priority,...)
+    assert(type(name)=="string" and #name>0,"BindAction expects a non-empty action name")
+    assert(type(callback)=="function","BindAction expects a callback")
+    assert(createTouchButton==nil or type(createTouchButton)=="boolean","createTouchButton must be a boolean")
+    local inputs=table.pack(...)
+    local inputTypes={}
+    for index=1,inputs.n do
+        local input=inputs[index]
+        assert(isType(input,"EnumItem") and (input._enumType=="KeyCode" or input._enumType=="UserInputType"),
+            "BindAction input arguments must be KeyCode or UserInputType EnumItems")
+        table.insert(inputTypes,input)
+    end
+    local existing=boundActions[name]
+    if existing then
+        existing.callback=callback
+        existing.createTouchButton=createTouchButton==true
+        existing.priorityLevel=priority or 0
+        existing.inputTypes=inputTypes
+        contextActionService.BoundActionChanged:Fire(name)
+    else
+        nextActionOrder+=1
+        boundActions[name]={callback=callback,createTouchButton=createTouchButton==true,
+            priorityLevel=priority or 0,inputTypes=inputTypes,order=nextActionOrder}
+        contextActionService.BoundActionAdded:Fire(name)
+    end
+end
+rawset(contextActionService,"BindAction",function(_,name,callback,createTouchButton,...)
+    bindAction(name,callback,createTouchButton,0,...)
+end)
+rawset(contextActionService,"BindActionAtPriority",function(_,name,callback,createTouchButton,priority,...)
+    assert(type(priority)=="number" and priority%1==0,"BindActionAtPriority expects an integer priority")
+    bindAction(name,callback,createTouchButton,priority,...)
+end)
+rawset(contextActionService,"UnbindAction",function(_,name)
+    assert(type(name)=="string","UnbindAction expects an action name")
+    if boundActions[name] then boundActions[name]=nil; contextActionService.BoundActionRemoved:Fire(name) end
+end)
+rawset(contextActionService,"UnbindAllActions",function()
+    local names={}
+    for name in pairs(boundActions) do table.insert(names,name) end
+    table.sort(names)
+    for _,name in ipairs(names) do
+        boundActions[name]=nil
+        contextActionService.BoundActionRemoved:Fire(name)
+    end
+end)
+rawset(contextActionService,"GetBoundActionInfo",function(_,name)
+    assert(type(name)=="string","GetBoundActionInfo expects an action name")
+    local action=boundActions[name]
+    return action and copyActionInfo(action) or nil
+end)
+rawset(contextActionService,"GetAllBoundActionInfo",function()
+    local result={}
+    for name,action in pairs(boundActions) do result[name]=copyActionInfo(action) end
+    return result
+end)
+rawset(contextActionService,"SetTitle",function(_,name,title)
+    assert(type(name)=="string" and type(title)=="string","SetTitle expects action name and title")
+    local action=boundActions[name]; if action then action.title=title end
+end)
+rawset(contextActionService,"SetImage",function(_,name,image)
+    assert(type(name)=="string" and type(image)=="string","SetImage expects action name and image")
+    local action=boundActions[name]; if action then action.image=image end
+end)
+rawset(contextActionService,"SetPosition",function(_,name,position)
+    assert(type(name)=="string" and isType(position,"UDim2"),"SetPosition expects action name and UDim2")
+    local action=boundActions[name]; if action then action.position=position end
+end)
+function DARKZ_FIRE_CONTEXT_ACTION(name,inputState,inputObject)
+    assert(type(name)=="string","action name must be a string")
+    assert(isType(inputState,"EnumItem") and inputState._enumType=="UserInputState","inputState must be UserInputState")
+    local action=boundActions[name]
+    if not action then return nil end
+    return action.callback(name,inputState,inputObject)
+end
 rawset(runService,"RenderStepped",Signal.new())
 rawset(collectionService,"TagAdded",Signal.new())
 rawset(collectionService,"TagRemoved",Signal.new())
@@ -1510,7 +1601,7 @@ services={Workspace=workspaceRoot,ReplicatedStorage=replicatedStorage,Replicated
     Lighting=lighting,StarterGui=starterGui,StarterPack=starterPack,StarterPlayer=starterPlayer,
     SoundService=soundService,TweenService=tweenService,CollectionService=collectionService,
     UserInputService=userInputService,GuiService=guiService,Teams=teamsService,Debris=debrisService,
-    HttpService=httpService,ContextActionService=contextActionService}
+    ContextActionService=contextActionService}
 game=makeObject("DataModel","Game")
 rawset(game,"Loaded",Signal.new())
 local closeCallbacks={}
