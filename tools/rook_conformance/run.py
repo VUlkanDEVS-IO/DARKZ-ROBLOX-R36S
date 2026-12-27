@@ -5,6 +5,7 @@ import argparse
 import difflib
 import json
 import subprocess
+import shutil
 import sys
 import tempfile
 import urllib.error
@@ -74,7 +75,7 @@ end
 '''.replace("__ROOK_CASE__", source)
 
 def run_case(host: Path, bootstrap: Path, case_id: str, source: str,
-             expected: str, timeout: int, qemu: Path | None = None) -> dict:
+             expected: str, timeout: int, qemu: str | None = None) -> dict:
     with tempfile.TemporaryDirectory(prefix="darkz-rook-") as temp:
         script = Path(temp) / "case.luau"
         script.write_text(make_wrapper(source), encoding="utf-8")
@@ -136,7 +137,7 @@ def main() -> int:
             return 2
         result = run_case(args.host.resolve(), args.bootstrap.resolve(),
                           case_id, source, expected, args.timeout_ms,
-                          args.qemu.resolve() if args.qemu else None)
+                          (shutil.which(args.qemu) or args.qemu) if args.qemu else None)
         results.append(result)
         print(f"{'PASS' if result['status'] == 'pass' else 'DIFF'} {case_id} "
               f"({result['actual_lines']}/{result['expected_lines']} lines)")
