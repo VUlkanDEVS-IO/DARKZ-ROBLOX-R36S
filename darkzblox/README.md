@@ -1,47 +1,80 @@
-# DARKZBLOX Web — primeira prévia
+# DARKZBLOX Web + DARK LOGIN API
 
-Frontend estático para GitHub Pages, desenvolvido em uma branch separada e sem modificar o runtime Luau da Build 005.
+Frontend estático no GitHub Pages, com backend próprio em Cloudflare Workers e dados persistentes no D1.
 
-## Site público
+## Endpoints de produção
 
-**https://vulkandevs-io.github.io/DARKZ-HRZ-STORE/darkzblox/**
+- Frontend: https://vulkandevs-io.github.io/DARKZ-HRZ-STORE/darkzblox/
+- API: https://darkz-hrz-store-auth.enzolas140.workers.dev
+- Health check: https://darkz-hrz-store-auth.enzolas140.workers.dev/api/health
 
-O site está publicado como seção independente dentro do projeto GitHub Pages já ativo do DARKZ HRZ STORE. A pasta principal do HRZ STORE foi preservada. O repositório DARKZ ROBLOX mantém a cópia-fonte em `darkzblox/`; a publicação atual usa um espelho no repositório de Pages existente.
+## O que já funciona no servidor
 
-## Incluído nesta prévia
+- DARK LOGIN: cadastro/login por usuário e senha, sessões Bearer revogáveis e consulta da sessão atual.
+- Perfil persistente: nome de exibição, nome de usuário, bio e avatar.
+- Catálogo D1: seis conceitos iniciais, detalhe por slug, filtros/pesquisa pública e status de desenvolvimento.
+- Favoritos: persistência por conta.
+- Creator Studio: criação/listagem/edição/exclusão de projetos e publicação dos metadados no catálogo.
+- Frontend: carrega catálogo, favoritos e projetos da API; login local fica como fallback quando API_BASE_URL estiver vazio.
 
-- Página inicial e navegação responsiva.
-- Descobrir experiências, amigos, criadores, perfil e biblioteca.
-- Perfil de prévia local: nome de exibição, nome de usuário, bio, foto PNG/JPG/WebP até 700 KB e cor do avatar.
-- Edição do perfil e sessão de demonstração no mesmo navegador.
-- Adaptador frontend preparado para autenticação/perfil via API HTTPS.
-- Validação automatizada de JavaScript e HTML.
+## Rotas principais
 
-## Limite importante
-
-O site público está no ar, mas GitHub Pages hospeda somente arquivos estáticos. Sem a API DARKZ, o site usa **modo de prévia local**: o perfil fica apenas no armazenamento deste navegador; não existe autenticação online, não há sincronização entre dispositivos e não é autenticação segura. Nenhuma senha é armazenada nesse modo.
-
-O catálogo, a biblioteca, a área de amigos e o portal de upload são estruturas de interface nesta prévia. Não publicam nem distribuem jogos ainda.
-
-## Contrato inicial da API
-
-Defina API_BASE_URL em config.js com o endereço HTTPS da API. Não coloque segredos nesse arquivo.
-
-| Método | Endpoint | Entrada/saída esperada |
+| Método | Endpoint | Acesso |
 |---|---|---|
-| POST | /v1/auth/register | Entrada: email, username, displayName, password. Saída: accessToken, user |
-| POST | /v1/auth/login | Entrada: email, password. Saída: accessToken, user |
-| POST | /v1/auth/logout | Encerra sessão atual |
-| GET | /v1/me | Retorna o usuário autenticado |
-| PATCH | /v1/me/profile | Atualiza username, displayName, bio, avatarColor e avatarUrl |
-| POST | /v1/me/avatar | Multipart com campo avatar; retorna avatarUrl |
+| POST | /api/auth/register | Público |
+| POST | /api/auth/login | Público |
+| GET | /api/auth/me | Bearer |
+| POST | /api/auth/logout | Bearer |
+| POST | /api/profile/update | Bearer |
+| POST | /api/profile/avatar | Bearer |
+| GET | /api/catalog | Público |
+| GET | /api/catalog/:slug | Público |
+| POST/DELETE | /api/catalog/:slug/favorite | Bearer |
+| GET | /api/profile/favorites | Bearer |
+| GET/POST | /api/studio/projects | Bearer |
+| GET/PATCH/DELETE | /api/studio/projects/:id | Bearer |
+| POST | /api/studio/projects/:id/publish | Bearer |
+| POST | /api/studio/projects/:id/package | Reservado para R2; retorna 503 enquanto R2 não estiver ativado |
 
-O backend deverá usar HTTPS, hash de senha moderno (Argon2id ou bcrypt), validação no servidor, limites contra tentativas abusivas, CORS restrito ao domínio do site, validação de uploads e expiração/revogação de tokens. O frontend guarda access token em sessionStorage; o backend ainda precisa implementar renovação e encerramento seguro de sessões.
+## Dados do catálogo
 
-## Próximas etapas
+Todos os seis conceitos iniciais estão marcados como não jogáveis no banco. O catálogo apresenta somente título, criador, categoria, descrição, tags e estado (Em desenvolvimento, Em breve ou Futuro lançamento). Não há contadores simulados de jogadores, likes, estrelas ou aprovação.
 
-1. Implementar DARKZ Auth/Profile API e banco de dados.
-2. Criar armazenamento de avatares.
-3. Implementar portal de upload para experiências e capas.
-4. Implementar catálogo pesquisável e controle de publicação.
-5. Sincronizar catálogo e pacotes com o R36S.
+Conceitos iniciais: DARKDOORS, ZSAKEN, DARKBLOX FRUITS, DARKBROOKHAVEN, SHADOW MURDER e DARK TOWER.
+
+## Studio R36S e formato .dzxp
+
+O Studio guarda projetos no D1 e exporta um arquivo `.dzxp` em formato de manifesto JSON, com metadados, prompt e alvo R36S (640×480, ARM64/RK3326, Cortex-A35, 1 GB, Mali-G31, B para confirmar e A para voltar). **Esse arquivo ainda não é um jogo compilado ou instalável.** A geração de código por IA e a integração com o compilador/runtime DARKZ ainda não estão conectadas.
+
+O endpoint de package está criado no Worker, mas devolve HTTP 503 porque R2 ainda não está ativado na conta Cloudflare. O site não declara uploads binários ativos enquanto o armazenamento não existir.
+
+## Estrutura backend no GitHub
+
+- `backend/worker.js`: fonte da versão publicada do Worker.
+- `backend/README.md`: rotas, recursos e limitações.
+- `backend/migrations/0001_catalog_projects.sql`: migração D1 e catálogo inicial. Já aplicada em produção em 27/12/2026; o `ALTER TABLE` é uma instrução de execução única.
+
+## Segurança e configuração
+
+- O frontend contém somente o endereço público da API em `config.js`; nenhum token Cloudflare é enviado ao navegador.
+- Senhas são verificadas no Worker usando PBKDF2 e salt aleatório.
+- A sessão usa token aleatório; o banco armazena hash do token.
+- CORS do Worker está limitado ao host GitHub Pages da DARKZBLOX.
+- Avatares enviados pela API são convertidos no navegador para WebP e validados no Worker; o limite atual é 64 KB.
+
+
+## DARKZ Studio 3D (MVP)
+
+The creator workspace is available at `/darkzblox/studio.html`. It uses Three.js r188 for the scene viewport and `luau-web` 1.5.1 for local Luau compilation/execution in WebAssembly.
+
+- Scene objects are saved in `Workspace` with transforms and materials.
+- Server scripts are stored under `ServerScriptService`; client scripts under `StarterPlayerScripts`.
+- World requirements currently persist network mode, max players, target device and data persistence settings.
+- The `.dzxp` export is a ZIP containing `project.json`, scene data and Luau files. It is a project package, not a standalone runnable game binary.
+- The in-browser Luau sandbox exposes a basic `print` bridge. It does not yet provide a multiplayer server runtime, Roblox service compatibility, physics replication or native R36S player runtime.
+
+### Game package storage
+
+The Worker package endpoints accept ZIP uploads at `POST /api/studio/projects/:id/package`, retrieve owner packages at `GET /api/studio/projects/:id/package`, and serve published packages at `GET /api/catalog/:slug/package`.
+
+For binary storage, activate Cloudflare R2 in the account dashboard, create a bucket named `darkzblox-games`, and bind it to the Worker as `GAMES_BUCKET` (R2 bucket binding). The existing D1 binding remains `DB`. Until R2 is activated and the binding is attached, package uploads return HTTP 503 and publication remains blocked. R2 activation is an account-level dashboard step and may require completing Cloudflare's checkout flow.
