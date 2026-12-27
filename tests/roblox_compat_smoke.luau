@@ -31,11 +31,15 @@ local added=0
 local connection=folder.ChildAdded:Connect(function(child) assert(child.ClassName=="Folder"); added+=1 end)
 local nested=Instance.new("Folder")
 nested.Parent=folder
+assert(added==0,"ChildAdded uses deferred signal dispatch")
+DARKZ_STEP(0)
 assert(added==1)
 connection:Disconnect()
 local propertyChanges=0
 part:GetPropertyChangedSignal("Transparency"):Connect(function() propertyChanges+=1 end)
 part.Transparency=0.25
+assert(propertyChanges==0,"property change signals use deferred dispatch")
+DARKZ_STEP(0)
 assert(propertyChanges==1)
 part:SetAttribute("Purpose","test")
 assert(part:GetAttribute("Purpose")=="test")
