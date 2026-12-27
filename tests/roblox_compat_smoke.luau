@@ -115,6 +115,40 @@ DARKZ_STEP(0.25)
 assert(order[3]=="delay" and #order==3)
 folder:Destroy()
 assert(#root:GetChildren()==0)
+-- Build 004: deeper Instance query, attribute and destruction semantics.
+assert(game:IsA("DataModel") and game:IsA("Instance"))
+assert(game:GetService("Workspace")==root and root.Parent==game)
+assert(game:IsLoaded()==true)
+local attrChanges=0
+part:GetAttributeChangedSignal("Mode"):Connect(function() attrChanges+=1 end)
+part:SetAttribute("Mode","A")
+part:SetAttribute("Mode","A") -- equal writes do not emit duplicate changes
+part:SetAttribute("Mode","B")
+assert(attrChanges==2)
+assert(part:FindFirstAncestor("RuntimeRoot")==folder)
+assert(part:FindFirstAncestorOfClass("Folder")==folder)
+assert(part:FindFirstAncestorWhichIsA("Model")==root)
+assert(folder:IsAncestorOf(part) and not part:IsAncestorOf(folder))
+assert(part:GetRoot()==game)
+local nonArchivable=Instance.new("Folder")
+nonArchivable.Name="Transient"
+nonArchivable.Archivable=false
+nonArchivable.Parent=folder
+local archivableClone=folder:Clone()
+assert(archivableClone:FindFirstChild("Transient")==nil)
+archivableClone:Destroy()
+local destroyingCount=0
+local destroyingConnection=nested.Destroying:Connect(function() destroyingCount+=1 end)
+nested:Destroy()
+nested:Destroy()
+assert(destroyingCount==1 and nested.Parent==nil and #nested:GetChildren()==0)
+assert(not pcall(function() nested.Parent=folder end))
+destroyingConnection:Disconnect()
+local closeCalled=0
+game:BindToClose(function() closeCalled+=1 end)
+DARKZ_SHUTDOWN()
+assert(closeCalled==1)
+
 print("PASS: Instance hierarchy, property validation, attributes and signals")
 print("PASS: BindableEvent, BindableFunction, Enum and CFrame mathematics")
 print("PASS: ModuleScript cache, Script execution, task scheduling and cancellation")
