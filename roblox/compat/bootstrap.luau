@@ -910,6 +910,29 @@ end
 -- Deterministic cooperative scheduler --------------------------------------
 local scheduler={now=0,_queue={},_nextId=0,maxQueue=4096,maxPerStep=256}
 local cancelledThreads=setmetatable({}, {__mode="k"})
+local threadCleanups=setmetatable({}, {__mode="k"})
+local function registerThreadCleanup(thread,callback)
+    local callbacks=threadCleanups[thread]
+    if not callbacks then callbacks={}; threadCleanups[thread]=callbacks end
+    table.insert(callbacks,callback)
+end
+local function unregisterThreadCleanup(thread,callback)
+    local callbacks=threadCleanups[thread]
+    if not callbacks then return end
+    for index=#callbacks,1,-1 do
+        if callbacks[index]==callback then table.remove(callbacks,index); break end
+    end
+    if #callbacks==0 then threadCleanups[thread]=nil end
+end
+local function runThreadCleanups(thread)
+    local callbacks=threadCleanups[thread]
+    threadCleanups[thread]=nil
+    if not callbacks then return end
+    for index=#callbacks,1,-1 do
+        local ok,err=pcall(callbacks[index])
+        if not ok then safeWarn("task cleanup failed: "..tostring(err)) end
+    end
+end
 local function enqueue(thread,wakeAt,args,waitStartedAt)
     assert(#scheduler._queue<scheduler.maxQueue,"[DARKZ] task queue limit exceeded")
     scheduler._nextId+=1
@@ -964,6 +987,7 @@ function task.cancel(thread)
     if status=="dead" then return end
     removeScheduledThread(thread)
     disconnectThreadWaiter(thread)
+    runThreadCleanups(thread)
     cancelledThreads[thread]=nil
     coroutine.close(thread)
 end
@@ -995,9 +1019,13 @@ function DARKZ_STEP(dt,budget)
                 cancelledThreads[item.thread]=nil
                 removeScheduledThread(item.thread)
                 disconnectThreadWaiter(item.thread)
+                runThreadCleanups(item.thread)
                 if coroutine.status(item.thread)~="dead" then pcall(coroutine.close,item.thread) end
             elseif not result[1] then
+                runThreadCleanups(item.thread)
                 safeWarn("task failed: "..tostring(result[2]))
+            elseif coroutine.status(item.thread)=="dead" then
+                runThreadCleanups(item.thread)
             elseif coroutine.status(item.thread)~="dead" then
                 local yielded=result[2]
                 if type(yielded)=="table" and yielded.__darkz_wait then
@@ -1026,16 +1054,29 @@ function objectMethods:WaitForChild(childName,timeOut)
             if child.Name==childName then return child end
         end
     end
+    local thread,isMain=coroutine.running()
+    assert(thread and not isMain,"WaitForChild must be called from a coroutine when a child is not already present")
     local wake=Signal.new()
     local matched=nil
     local connection=self.ChildAdded:Connect(function(child)
         if child.Name==childName then matched=child; wake:Fire() end
     end)
     local timer=task.delay(timeOut,function() wake:Fire() end)
+    local cleaned=false
+    local function cleanup()
+        if cleaned then return end
+        cleaned=true
+        connection:Disconnect()
+        if coroutine.status(timer)~="dead" then
+            local ok,err=pcall(task.cancel,timer)
+            if not ok then safeWarn("WaitForChild timer cleanup failed: "..tostring(err)) end
+        end
+        wake:Destroy()
+    end
+    registerThreadCleanup(thread,cleanup)
     wake:Wait()
-    connection:Disconnect()
-    if coroutine.status(timer)~="dead" then task.cancel(timer) end
-    wake:Destroy()
+    unregisterThreadCleanup(thread,cleanup)
+    cleanup()
     return matched
 end
 
