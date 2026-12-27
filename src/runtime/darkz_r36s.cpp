@@ -21,8 +21,10 @@
 #include "luacode.h"
 
 namespace {
-constexpr int kLuaTable = 5;
-constexpr int kLuaFunction = 6;
+// Use Luau's actual type tags. Luau inserts LUA_TVECTOR before strings,
+// so Lua 5.1's numeric type IDs are not ABI-compatible here.
+constexpr int kLuaTable = LUA_TTABLE;
+constexpr int kLuaFunction = LUA_TFUNCTION;
 constexpr uint32_t kSdlInitVideo = 0x00000020u;
 constexpr uint32_t kSdlInitJoystick = 0x00000200u;
 constexpr uint32_t kSdlInitGameController = 0x00002000u;
