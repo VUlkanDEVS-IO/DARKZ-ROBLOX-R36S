@@ -196,7 +196,7 @@ def main() -> int:
         args.report.write_text(encoded, encoding="utf-8")
         print(f"REPORT {args.report}")
     print(f"SUMMARY {counts['pass']} passed, {counts['mismatch']} mismatched, "
-          f"{counts['runtime_error']} runtime errors")
+          f"{counts['runtime_error']} runtime errors, {counts['fetch_error']} fetch errors")
     if counts["fetch_error"]:
         return 2
     return 1 if args.strict and (counts["mismatch"] or counts["runtime_error"]) else 0
