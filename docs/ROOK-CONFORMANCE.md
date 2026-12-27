@@ -15,7 +15,7 @@ The runner fetches unmodified case and expectation files from the pinned commit.
 
 ## Initial coverage
 
-14 cases across Instance errors/naming/coercion/member lookup, signals and hierarchy changes, scheduler order, and datatype/JSON/random behavior. The runner wraps each case in a coroutine, exposes Rook's `log(...)` convention, and advances the existing DARKZ deterministic scheduler through `DARKZ_STEP`. It does not add a second VM or replace the bootstrap.
+14 cases across Instance errors/naming/coercion/member lookup, signals and hierarchy changes, scheduler order, and datatype/JSON/random behavior. The runner wraps each case in a coroutine, exposes Rook's `log(...)` convention, and advances the existing DARKZ deterministic scheduler through `DARKZ_STEP`. It reads each expectation file's `-- signals: immediate|deferred` header and configures that case's signal behavior before execution; a case is never compared under a different signal mode from its Studio snapshot. It does not add a second VM or replace the bootstrap.
 
 ## Run
 
@@ -36,11 +36,12 @@ Use `--case instance/property_coercion` to run one case, or `--strict` to fail o
 - `runtime_error`: the case did not complete successfully on the current host.
 - The report records expected and actual lines, source revision, Studio version, signal mode and stderr.
 
-The first CI integration is intentionally **report-only**. Some upstream cases use behaviors that DARKZ has not implemented (or that are intentionally modeled differently, such as deferred signals). A mismatch is a useful finding, not an automatic bug verdict. After reviewing the first baseline, only stable, applicable cases should become gating regressions.
+The CI integration is intentionally **report-only** for Rook comparisons. The Rook run and artifact upload execute even if an earlier DARKZ smoke/regression assertion fails, provided the corresponding host build succeeded; this prevents an internal test failure from hiding the independent conformance report. The workflow itself still fails on a failed regression assertion. A mismatch is a useful finding, not an automatic bug verdict. Only stable, applicable cases should become gating regressions.
 
 ## Boundaries
 
 - Rook's Rust runtime, engine, renderer, physics, network stack and dependencies are not imported.
 - Rook's test output does not automatically upgrade API manifest statuses.
 - A Studio snapshot is tied to its recorded Studio version and signal behavior; the runner preserves both in the report.
+- The current known VM-level divergence is the Bindable serializer's handling of a list-constructor table with an interior nil: the pinned Studio snapshot observes an array boundary of 3 while this embedded Luau build observes 1. The adjacent explicit sparse-map case correctly observes 1. Do not special-case the serializer or edit the expected snapshot to force a pass; investigate compiler/table-boundary compatibility separately.
 - CI/QEMU validates host execution, not the physical R36S.
