@@ -220,6 +220,13 @@ assert(math.abs(TweenService:GetValue(0.25, Enum.EasingStyle.Sine, Enum.EasingDi
     - (1-math.cos(math.pi/8))) < 1e-6)
 assert(math.abs(TweenService:GetValue(0.25, Enum.EasingStyle.Cubic, Enum.EasingDirection.In)-0.015625) < 1e-6)
 assert(math.abs(TweenService:GetValue(0.25, Enum.EasingStyle.Exponential, Enum.EasingDirection.In)-2^(-7.5)) < 1e-6)
+assert(math.abs(TweenService:GetValue(0.25,Enum.EasingStyle.Quart,Enum.EasingDirection.In)-0.00390625)<1e-7)
+assert(math.abs(TweenService:GetValue(0.25,Enum.EasingStyle.Quint,Enum.EasingDirection.In)-0.0009765625)<1e-7)
+assert(math.abs(TweenService:GetValue(0.5,Enum.EasingStyle.Circular,Enum.EasingDirection.In)
+    -(1-math.sqrt(0.75)))<1e-6)
+assert(math.abs(TweenService:GetValue(0.5,Enum.EasingStyle.Bounce,Enum.EasingDirection.In)-0.234375)<1e-6)
+assert(math.abs(TweenService:GetValue(0.5,Enum.EasingStyle.Elastic,Enum.EasingDirection.In)+0.015625)<1e-6)
+assert(math.abs(TweenService:GetValue(0.5,Enum.EasingStyle.Back,Enum.EasingDirection.In)+0.0876975)<1e-6)
 for _, style in ipairs(Enum.EasingStyle:GetEnumItems()) do
     if style~=Enum.EasingStyle.Bezier and style~=Enum.EasingStyle.Spring then
         for _, direction in ipairs(Enum.EasingDirection:GetEnumItems()) do
