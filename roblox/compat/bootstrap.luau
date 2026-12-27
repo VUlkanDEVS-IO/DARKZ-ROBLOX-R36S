@@ -403,7 +403,7 @@ local SignalClass = Signal
 local objectMethods = {}
 local function makeObject(className,name)
     assert(className=="Instance" or classParents[className]~=nil,"[DARKZ] unsupported Instance class: "..tostring(className))
-    local object={_className=className,_parent=nil,_children={},_attributes={},_propertySignals={},_destroyed=false,_properties={}}
+    local object={_className=className,_parent=nil,_children={},_attributes={},_attributeSignals={},_propertySignals={},_destroyed=false,_destroying=false,_properties={}}
     local chain={}; local current=className
     while current do table.insert(chain,current); current=classParents[current] end
     for i=#chain,1,-1 do
@@ -414,6 +414,7 @@ local function makeObject(className,name)
     object._properties.Name=name or className
     object.ChildAdded=SignalClass.new(); object.ChildRemoved=SignalClass.new()
     object.AncestryChanged=SignalClass.new(); object.Changed=SignalClass.new(); object.AttributeChanged=SignalClass.new()
+    object.Destroying=SignalClass.new()
     if className=="BindableEvent" then object.Event=SignalClass.new() end
     local mt={}
     mt.__index=function(self,key)
@@ -433,7 +434,7 @@ local function makeObject(className,name)
             if value~=nil then
                 assert(type(value)=="table" and value._properties,"[DARKZ] Parent must be an Instance")
                 assert(value~=self and not value:IsDescendantOf(self),"[DARKZ] parenting would create a cycle")
-                assert(not self._destroyed and not value._destroyed,"[DARKZ] destroyed instances cannot be parented")
+                assert(not self._destroyed and not self._destroying and not value._destroyed and not value._destroying,"[DARKZ] destroyed instances cannot be parented")
             end
             if old then
                 for i=#old._children,1,-1 do if old._children[i]==self then table.remove(old._children,i); break end end
@@ -490,11 +491,23 @@ function objectMethods:GetFullName()
 end
 function objectMethods:GetAttribute(name) return self._attributes[name] end
 function objectMethods:SetAttribute(name,value)
-    assert(type(name)=="string","attribute name must be a string")
+    assert(type(name)=="string" and #name>0,"attribute name must be a non-empty string")
     if value~=nil then
-        local t=type(value); assert(t=="string" or t=="number" or t=="boolean" or isType(value,"Vector3") or isType(value,"Color3") or isType(value,"CFrame"),"unsupported attribute value")
+        local t=type(value)
+        local supported=t=="string" or t=="boolean" or (t=="number" and value==value and value~=math.huge and value~=-math.huge)
+            or isType(value,"Vector3") or isType(value,"Color3") or isType(value,"CFrame")
+        assert(supported,"unsupported attribute value")
     end
-    self._attributes[name]=value; self.AttributeChanged:Fire(name)
+    local previous=self._attributes[name]
+    if previous==value then return end
+    self._attributes[name]=value
+    self.AttributeChanged:Fire(name)
+    local signal=self._attributeSignals[name]; if signal then signal:Fire() end
+end
+function objectMethods:GetAttributeChangedSignal(name)
+    assert(type(name)=="string" and #name>0,"attribute name must be a non-empty string")
+    if not self._attributeSignals[name] then self._attributeSignals[name]=SignalClass.new() end
+    return self._attributeSignals[name]
 end
 function objectMethods:GetAttributes() return table.clone(self._attributes) end
 function objectMethods:GetPropertyChangedSignal(property)
@@ -506,17 +519,23 @@ function objectMethods:ClearAllChildren()
     for _,child in ipairs(self:GetChildren()) do child:Destroy() end
 end
 function objectMethods:Destroy()
-    if self._destroyed then return end
+    if self._destroyed or self._destroying then return end
+    self._destroying=true
+    self.Destroying:Fire()
     self:ClearAllChildren()
     self.Parent=nil
     self._destroyed=true
+    self._destroying=false
 end
 function objectMethods:Clone()
+    assert(not self._destroyed and not self._destroying,"[DARKZ] cannot clone a destroyed Instance")
     assert(self.Archivable,"[DARKZ] instance is not Archivable")
     local clone=makeObject(self._className,self.Name)
     for key,value in pairs(self._properties) do clone._properties[key]=value end
     for key,value in pairs(self._attributes) do clone._attributes[key]=value end
-    for _,child in ipairs(self._children) do child:Clone().Parent=clone end
+    for _,child in ipairs(self._children) do
+        if child.Archivable then child:Clone().Parent=clone end
+    end
     return clone
 end
 function objectMethods:Fire(...)
@@ -651,3 +670,51 @@ DARKZ_CAPABILITIES={
     RobloxAuthentication=false,RobloxEngine=false,
 }
 print("[DARKZ] Runtime ready: Instances, validated properties, Bindables, Enum, CFrame, Modules")
+
+
+-- Build 004: expanded Instance query and lifecycle contract -----------------
+function objectMethods:IsAncestorOf(descendant)
+    assert(type(descendant)=="table" and descendant._properties,"IsAncestorOf expects an Instance")
+    return descendant:IsDescendantOf(self)
+end
+function objectMethods:FindFirstAncestor(name)
+    local current=self.Parent
+    while current do
+        if current.Name==name then return current end
+        current=current.Parent
+    end
+    return nil
+end
+function objectMethods:FindFirstAncestorOfClass(className)
+    local current=self.Parent
+    while current do
+        if current.ClassName==className then return current end
+        current=current.Parent
+    end
+    return nil
+end
+function objectMethods:FindFirstAncestorWhichIsA(className)
+    local current=self.Parent
+    while current do
+        if current:IsA(className) then return current end
+        current=current.Parent
+    end
+    return nil
+end
+function objectMethods:GetRoot()
+    local current=self
+    while current.Parent do current=current.Parent end
+    return current
+end
+function objectMethods:GetPropertyChangedSignal(property)
+    assert(type(property)=="string","property name must be a string")
+    assert(findDescriptor(self._className,property) or property=="Parent","[DARKZ] unknown property signal: "..property)
+    if not self._propertySignals[property] then self._propertySignals[property]=SignalClass.new() end
+    return self._propertySignals[property]
+end
+function objectMethods:ClearAllChildren()
+    for _,child in ipairs(self:GetChildren()) do child:Destroy() end
+end
+function objectMethods:GetAttributes()
+    return table.clone(self._attributes)
+end
