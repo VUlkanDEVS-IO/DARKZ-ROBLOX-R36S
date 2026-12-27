@@ -1,7 +1,8 @@
 print("DARKZ Build 004 Instance family behavior tests")
 
 for _, capability in ipairs({
-    "PVInstancePivotAPI", "ModelBoundingBoxAPI", "BasePartPivotOffset", "AttachmentWorldSpaceAPI"
+    "PVInstancePivotAPI", "ModelBoundingBoxAPI", "BasePartPivotOffset", "AttachmentWorldSpaceAPI",
+    "BasePartClosestPointBlockGeometry"
 }) do
     assert(DARKZ_CAPABILITIES[capability] == true, "missing Instance-family capability: " .. capability)
 end
@@ -33,6 +34,20 @@ assert(part:GetPivot().Position == part.CFrame.Position + Vector3.new(0, 2, 0))
 part:PivotTo(CFrame.new(20, 30, 40))
 assert((part:GetPivot().Position - Vector3.new(20, 30, 40)).Magnitude < 1e-6)
 assert((part.CFrame.Position - Vector3.new(20, 28, 40)).Magnitude < 1e-6)
+
+-- The offline closest-point operation is exact for block Part geometry only.
+local queryPart = Instance.new("Part")
+queryPart.Size = Vector3.new(2, 4, 6)
+queryPart.CFrame = CFrame.new(3, 4, 5) * CFrame.Angles(0, math.pi / 2, 0)
+local interiorPoint = queryPart.CFrame:PointToWorldSpace(Vector3.new(0.5, 0.5, 0.5))
+assert(queryPart:GetClosestPointOnSurface(interiorPoint) == interiorPoint,
+    "points inside the block are returned unchanged")
+local outsidePoint = queryPart.CFrame:PointToWorldSpace(Vector3.new(4, 0, 0))
+local nearestPoint = queryPart:GetClosestPointOnSurface(outsidePoint)
+assert((nearestPoint - queryPart.CFrame:PointToWorldSpace(Vector3.new(1, 0, 0))).Magnitude < 1e-6)
+assert(not pcall(function() second:GetClosestPointOnSurface(Vector3.new()) end),
+    "unsupported non-block shapes are rejected rather than approximated")
+queryPart:Destroy()
 
 -- Model contract: pivot follows PrimaryPart when assigned, otherwise WorldPivot;
 -- PivotTo moves all descendant BaseParts by one rigid transform.
