@@ -67,6 +67,7 @@ O endpoint de package está criado no Worker, mas devolve HTTP 503 porque R2 ain
 
 The creator workspace is available at `/darkzblox/studio.html`. It uses Three.js r188 for the scene viewport and `luau-web` 1.5.1 for local Luau compilation/execution in WebAssembly.
 
+- Scene rendering uses the official Three.js import map for both `three` and `three/addons/`, pinned to r188 so core and control addons stay on the same version.
 - Scene objects are saved in `Workspace` with transforms and materials.
 - Server scripts are stored under `ServerScriptService`; client scripts under `StarterPlayerScripts`.
 - World requirements currently persist network mode, max players, target device and data persistence settings.
