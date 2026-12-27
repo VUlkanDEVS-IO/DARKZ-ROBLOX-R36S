@@ -57,9 +57,9 @@ assert(not table.find(CollectionService:GetAllTags(), tag))
 assert(#added == 0 and tagNamesAdded == 0, "detached tags must not enter live collections")
 
 detached.Parent = Workspace
-assert(#added == 1 and added[1] == detached)
-assert(tagNamesAdded == 0, "global TagAdded is deferred to the next scheduler resumption")
+assert(#added == 0 and tagNamesAdded == 0,"tag notifications are deferred")
 DARKZ_STEP(0)
+assert(#added == 1 and added[1] == detached)
 assert(tagNamesAdded == 1)
 assert(#CollectionService:GetTagged(tag) == 1 and CollectionService:GetTagged(tag)[1] == detached)
 assert(table.find(CollectionService:GetAllTags(), tag) ~= nil)
@@ -67,19 +67,23 @@ assert(table.find(CollectionService:GetAllTags(), tag) ~= nil)
 local secondTagged = Instance.new("Part")
 secondTagged:AddTag(tag)
 secondTagged.Parent = Workspace
+assert(#added == 1 and tagNamesAdded == 1)
+DARKZ_STEP(0)
 assert(#added == 2 and added[2] == secondTagged)
 assert(tagNamesAdded == 1, "TagAdded fires only when the first live instance uses a tag")
 assert(#CollectionService:GetTagged(tag) == 2)
 
 detached.Parent = nil
+assert(#removed == 0)
+DARKZ_STEP(0)
 assert(#removed == 1 and removed[1] == detached)
 assert(#CollectionService:GetTagged(tag) == 1 and CollectionService:GetTagged(tag)[1] == secondTagged)
 assert(tagNamesRemoved == 0, "TagRemoved waits until the last live instance leaves")
 
 CollectionService:RemoveTag(secondTagged, tag)
-assert(#removed == 2 and removed[2] == secondTagged)
-assert(tagNamesRemoved == 0, "global TagRemoved is deferred to the next scheduler resumption")
+assert(#removed == 1 and tagNamesRemoved == 0)
 DARKZ_STEP(0)
+assert(#removed == 2 and removed[2] == secondTagged)
 assert(tagNamesRemoved == 1)
 assert(not table.find(CollectionService:GetAllTags(), tag))
 assert(#CollectionService:GetTagged(tag) == 0)
@@ -98,8 +102,11 @@ CollectionService:GetInstanceAddedSignal("DARKZ_DIRECT_TAG"):Connect(function(va
 end)
 directTagged:AddTag("DARKZ_DIRECT_TAG")
 directTagged:AddTag("DARKZ_DIRECT_TAG")
+assert(directAdded == 0)
+DARKZ_STEP(0)
 assert(directAdded == 1)
 CollectionService:RemoveTag(directTagged, "DARKZ_DIRECT_TAG")
+DARKZ_STEP(0)
 assert(directAdded == 1)
 directTagged:Destroy()
 
@@ -110,7 +117,7 @@ Players.PlayerAdded:Connect(function(player)
     playerAdded += 1
 end)
 Players.PlayerRemoving:Connect(function(player)
-    assert(player.Parent == Players, "PlayerRemoving fires before the Player is unparented")
+    assert(player.Parent == nil, "deferred PlayerRemoving observes the committed removal")
     playerRemoving += 1
 end)
 Players.ChildRemoved:Connect(function(child)
@@ -120,6 +127,8 @@ local player = Instance.new("Player")
 player.Name = "OfflinePlayer"
 player.UserId = 36004
 player.Parent = Players
+assert(playerAdded == 0)
+DARKZ_STEP(0)
 assert(playerAdded == 1)
 assert(#Players:GetPlayers() == 1 and Players:GetPlayers()[1] == player)
 assert(Players:GetPlayerByUserId(36004) == player)
@@ -129,9 +138,13 @@ local characterAdded, characterRemoving = 0, 0
 player.CharacterAdded:Connect(function(value) assert(value == character); characterAdded += 1 end)
 player.CharacterRemoving:Connect(function(value) assert(value == character); characterRemoving += 1 end)
 player.Character = character
-assert(characterAdded == 1 and Players:GetPlayerFromCharacter(character) == player)
+assert(characterAdded == 0 and Players:GetPlayerFromCharacter(character) == player)
+DARKZ_STEP(0)
+assert(characterAdded == 1)
 player.Character = nil
-assert(characterRemoving == 1 and Players:GetPlayerFromCharacter(character) == nil)
+assert(characterRemoving == 0 and Players:GetPlayerFromCharacter(character) == nil)
+DARKZ_STEP(0)
+assert(characterRemoving == 1)
 
 -- Teams service and Player.Team relationship signals.
 local redTeam = Instance.new("Team")
@@ -145,16 +158,26 @@ redTeam.PlayerAdded:Connect(function(value) assert(value == player); teamPlayerA
 redTeam.PlayerRemoved:Connect(function(value) assert(value == player); teamPlayerRemoved += 1 end)
 redTeam.Parent = Teams
 blueTeam.Parent = Teams
-assert(teamAdded == 2 and #Teams:GetTeams() == 2)
+assert(teamAdded == 0 and #Teams:GetTeams() == 2)
+DARKZ_STEP(0)
+assert(teamAdded == 2)
 player.Team = redTeam
-assert(teamPlayerAdded == 1 and redTeam:GetPlayers()[1] == player)
+assert(teamPlayerAdded == 0 and redTeam:GetPlayers()[1] == player)
+DARKZ_STEP(0)
+assert(teamPlayerAdded == 1)
 player.Team = nil
-assert(teamPlayerRemoved == 1 and #redTeam:GetPlayers() == 0)
+assert(teamPlayerRemoved == 0 and #redTeam:GetPlayers() == 0)
+DARKZ_STEP(0)
+assert(teamPlayerRemoved == 1)
 redTeam.Parent = nil
+assert(teamRemoved == 0)
+DARKZ_STEP(0)
 assert(teamRemoved == 1)
 blueTeam:Destroy()
 
 player.Parent = nil
+assert(playerRemoving == 0 and childRemoved == 0)
+DARKZ_STEP(0)
 assert(playerRemoving == 1 and childRemoved == 1)
 player:Destroy()
 character:Destroy()
