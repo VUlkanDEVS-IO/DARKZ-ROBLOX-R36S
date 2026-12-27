@@ -112,11 +112,13 @@ scriptTarget:Destroy()
 
 -- Deterministic cooperative scheduler and cancellation.
 local order={}
+local pendingBefore=DARKZ_PENDING_TASKS()
 task.spawn(function() table.insert(order,"spawn"); task.wait(0.25); table.insert(order,"wake") end)
 task.delay(0.5,function() table.insert(order,"delay") end)
 local cancelled=task.delay(5,function() table.insert(order,"cancelled") end)
-assert(DARKZ_PENDING_TASKS()==3,"expected 3 queued tasks, got "..DARKZ_PENDING_TASKS())
+assert(DARKZ_PENDING_TASKS()==pendingBefore+3,"three new tasks must be queued")
 task.cancel(cancelled)
+assert(DARKZ_PENDING_TASKS()==pendingBefore+2,"cancelling a delayed task removes exactly one queue item")
 DARKZ_STEP(0)
 assert(order[1]=="spawn")
 DARKZ_STEP(0.25)
