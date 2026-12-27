@@ -109,8 +109,10 @@ local function bindableKeyString(key)
     if keyType=="string" then return key end
     if keyType=="boolean" then error("Invalid table key type used",0) end
     if keyType=="number" then
-        if key==math.huge then return "-9223372036854775808" end
-        if key==-math.huge or key~=key then return "-9223372036854775808" end
+        if key==math.huge or key==-math.huge or key~=key
+            or key>=9223372036854775808 or key< -9223372036854775808 then
+            return "-9223372036854775808"
+        end
         return tostring(math.modf(key))
     end
     if keyType=="function" then return "<Function> ("..tostring(key)..")" end
