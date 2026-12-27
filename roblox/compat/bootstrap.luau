@@ -1791,6 +1791,56 @@ rawset(tweenService,"GetValue",function(_,alpha,style,direction)
     assert(isType(direction,"EnumItem") and direction._enumType=="EasingDirection","GetValue expects EasingDirection")
     return easingValue(alpha,style,direction)
 end)
+rawset(tweenService,"SmoothDamp",function(_,current,target,velocity,smoothTime,maxSpeed,dt)
+    assert(type(smoothTime)=="number" and smoothTime==smoothTime and smoothTime>0 and smoothTime<math.huge,
+        "TweenService:SmoothDamp smoothTime must be finite and positive")
+    maxSpeed=maxSpeed==nil and math.huge or maxSpeed
+    assert(type(maxSpeed)=="number" and maxSpeed==maxSpeed and maxSpeed>=0,
+        "TweenService:SmoothDamp maxSpeed must be non-negative")
+    dt=dt==nil and 1/60 or dt
+    assert(type(dt)=="number" and dt==dt and dt>=0 and dt<math.huge,
+        "TweenService:SmoothDamp dt must be finite and non-negative")
+    local valueKind
+    if type(current)=="number" then valueKind="number"
+    elseif isType(current,"Vector2") then valueKind="Vector2"
+    elseif isType(current,"Vector3") then valueKind="Vector3"
+    else error("[DARKZ] SmoothDamp supports number, Vector2 and Vector3 in this offline profile",2) end
+    local expectedType=valueKind=="number" and "number" or valueKind
+    local function matches(value)
+        return valueKind=="number" and type(value)=="number" or isType(value,expectedType)
+    end
+    assert(matches(target) and matches(velocity),"SmoothDamp current, target and velocity types must match")
+    if dt==0 then return current,velocity end
+    local smooth=math.max(0.0001,smoothTime)
+    local omega=2/smooth
+    local x=omega*dt
+    local exp=1/(1+x+0.48*x*x+0.235*x*x*x)
+    local change=current-target
+    local originalTarget=target
+    local maxChange=maxSpeed*smooth
+    if valueKind=="number" then
+        change=math.clamp(change,-maxChange,maxChange)
+    else
+        local magnitude=change.Magnitude
+        if magnitude>maxChange then change=change.Unit*maxChange end
+    end
+    target=current-change
+    local temp=(velocity+change*omega)*dt
+    local nextVelocity=(velocity-temp*omega)*exp
+    local output=target+(change+temp)*exp
+    local overshot
+    if valueKind=="number" then
+        overshot=(originalTarget-current>0 and output>originalTarget)
+            or (originalTarget-current<0 and output<originalTarget)
+    else
+        overshot=(current-originalTarget):Dot(output-originalTarget)>0
+    end
+    if overshot then
+        output=originalTarget
+        nextVelocity=valueKind=="number" and 0 or (valueKind=="Vector2" and Vector2.new() or Vector3.new())
+    end
+    return output,nextVelocity
+end)
 rawset(tweenService,"Create",function(_,instance,tweenInfo,propertyTable)
     assert(type(instance)=="table" and instance._properties~=nil and not instance._destroyed,
         "TweenService:Create expects a live Instance")
