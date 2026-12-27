@@ -17,6 +17,22 @@ local taggedClone = tagged:Clone()
 assert(taggedClone:HasTag("DARKZ_TEST"), "Clone preserves instance tags")
 tagged:RemoveTag("DARKZ_TEST")
 assert(not tagged:HasTag("DARKZ_TEST"))
+local CollectionService = game:GetService("CollectionService")
+local tagAddedCount, tagRemovedCount = 0, 0
+CollectionService:GetInstanceAddedSignal("COLLECTION_SERVICE_TEST"):Connect(function(instance)
+    assert(instance == tagged)
+    tagAddedCount += 1
+end)
+CollectionService:GetInstanceRemovedSignal("COLLECTION_SERVICE_TEST"):Connect(function(instance)
+    assert(instance == tagged)
+    tagRemovedCount += 1
+end)
+CollectionService:AddTag(tagged, "COLLECTION_SERVICE_TEST")
+assert(CollectionService:HasTag(tagged, "COLLECTION_SERVICE_TEST"))
+local taggedInstances = CollectionService:GetTagged("COLLECTION_SERVICE_TEST")
+assert(#taggedInstances == 1 and taggedInstances[1] == tagged)
+CollectionService:RemoveTag(tagged, "COLLECTION_SERVICE_TEST")
+assert(tagAddedCount == 1 and tagRemovedCount == 1)
 local nestedTagged = Instance.new("Folder", tagged)
 nestedTagged.Name = "NestedTagged"
 assert(tagged:FindFirstDescendant("NestedTagged") == nestedTagged)
