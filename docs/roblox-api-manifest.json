@@ -671,17 +671,15 @@
       "name": "TweenService",
       "status": "tested",
       "tested_members": [
-        "Create",
-        "GetValue",
-        "SmoothDamp (number/Vector2/Vector3/CFrame)",
+        "Create (number, boolean, CFrame, Rect, Color3, EnumItem, UDim, UDim2, Vector2, Vector2int16, Vector3)",
+        "GetValue (11 easing styles x In/Out/InOut; alpha clamp and documented errors)",
+        "SmoothDamp (number, Vector2, Vector3, CFrame)",
         "TweenInfo.new",
-        "Tween:Play",
-        "Tween:Pause",
-        "Tween:Cancel",
+        "Tween:Play/Pause/Cancel/Destroy",
         "Tween.Completed",
-        "Tween.PlaybackState property signal"
+        "Tween.PlaybackState/GetPropertyChangedSignal"
       ],
-      "notes": "Method contracts and supported value interpolation are tested in the offline profile. Create returns a proper Tween Instance subclass. Playback is deterministic via DARKZ_STEP(dt); this is not a renderer or Roblox frame loop.",
+      "notes": "Create, GetValue, SmoothDamp and Tween playback lifecycle are tested for the documented supported value types and states. Create returns a proper Tween Instance subclass. The scheduler is advanced via DARKZ_STEP(dt); no renderer/live Roblox frame loop is provided.",
       "tests": "tests/roblox_services_build004.luau"
     }
   ],
@@ -742,11 +740,11 @@
     "Roblox authentication, cloud services and Roblox Player/Studio integration"
   ],
   "verification": {
-    "host_native": "GitHub Actions run #52137635206: all four compatibility suites passed on the native embedded Luau host; final capability-flag additions are under the next run",
-    "arm64_static_qemu": "GitHub Actions run #52137635206: static AArch64/QEMU and packaged ArkOS suite passed; final capability-flag additions are under the next run",
+    "host_native": "GitHub Actions run #52138056434: all four compatibility suites and execution/memory guards passed on the native embedded Luau host",
+    "arm64_static_qemu": "GitHub Actions run #52138056434: static AArch64/QEMU tests and packaged ArkOS bundle tests passed",
     "arkos_bundle": "all four compatibility suites executed from the packaged runtime; manifest JSON validated before and after packaging",
     "r36s_physical_hardware": "not tested",
-    "release_status": "development checkpoint; TweenService method contracts tested for the listed offline profile; no Roblox renderer or live engine frame loop"
+    "release_status": "development checkpoint; TweenService Create/GetValue/SmoothDamp and Tween playback contracts are tested for the documented supported offline profile; no Roblox renderer/live engine frame loop"
   },
   "data_model_contract": {
     "service_lookup": "GetService returns registered offline singletons, returns nil for known Instance classes that are not services, and errors for unknown service/class names; FindService is a non-creating lookup.",
@@ -774,29 +772,31 @@
     {
       "api": "TweenService:GetValue",
       "status": "tested",
-      "implemented": "All 11 supported easing styles (Linear, Sine, Back, Quad, Quart, Quint, Bounce, Elastic, Exponential, Circular and Cubic) with In, Out and InOut. Alpha clamps to [0,1], including +/-infinity; NaN and invalid enum arguments error. Bezier/Spring error as documented.",
-      "not_supported": "EasingStyle.Bezier and EasingStyle.Spring are not part of the current Enum profile.",
+      "implemented": "All 11 supported easing styles (Linear, Sine, Back, Quad, Quart, Quint, Bounce, Elastic, Exponential, Circular and Cubic) with In, Out and InOut. Alpha clamps to [0,1], including +/-infinity; NaN and invalid enum arguments error. Bezier/Spring enum values are present but GetValue errors for them as documented.",
+      "not_supported": "EasingStyle.Bezier and EasingStyle.Spring are not accepted by TweenService:GetValue.",
       "tests": "tests/roblox_services_build004.luau"
     },
     {
       "api": "TweenService:Create",
       "status": "tested",
       "implemented": "Creates a real Tween Instance (Tween -> TweenBase -> Instance) from a live target, TweenInfo and a property dictionary. Validates target properties and compatible values; interpolates number, boolean, CFrame, Rect, Color3, EnumItem, UDim, UDim2, Vector2, Vector2int16 and Vector3. Supports easing overshoot, discrete boolean/EnumItem endpoints, bounded numeric/Size clamping and empty no-op goals.",
-      "not_supported": "The host advances property values through DARKZ_STEP(dt), not a Roblox renderer/frame loop. Rect and Vector2int16 interpolation is tested through the same interpolation path; standard modeled Instance properties cover the other supported value types.",
-      "tests": "tests/roblox_services_build004.luau"
+      "not_supported": "No documented Create value type in this list is missing. Rect and Vector2int16 use the same tested interpolation implementation; their standalone datatype path is tested directly because the current built-in class/property profile has no corresponding writable target property.",
+      "tests": "tests/roblox_services_build004.luau",
+      "execution_model": "Property values and playback events advance deterministically through DARKZ_STEP(dt); this does not create a Roblox renderer/frame loop."
     },
     {
       "api": "TweenBase:Play/Pause/Cancel/Completed",
       "status": "tested",
       "implemented": "Real Tween Instance inheritance and read-only Instance/TweenInfo/PlaybackState; Begin, Delayed, Playing, Paused, Completed and Cancelled; Play/Pause/Cancel/replay, pause/resume during DelayTime with remainder preservation, Completed and PlaybackState property signals, property-conflict cancellation, target-destroy cancellation, finite/infinite repeats and reverse cycles. Playback methods reject non-Tween Instances.",
       "not_supported": "Playback advances through the deterministic DARKZ_STEP(dt) host scheduler, not a live Roblox render/heartbeat loop.",
-      "tests": "tests/roblox_services_build004.luau"
+      "tests": "tests/roblox_services_build004.luau",
+      "execution_model": "Playback advances through the deterministic DARKZ_STEP(dt) host scheduler, not a live Roblox render/heartbeat loop."
     },
     {
       "api": "TweenService:SmoothDamp",
       "status": "tested",
       "implemented": "Critically damped smoothing for number, Vector2, Vector3 and CFrame. Supports optional maxSpeed (default infinity) and optional dt (defaults to the latest host step delta); returns both smoothed value and reusable velocity state. CFrame position and orientation are smoothed, and CFrame velocity remains a valid CFrame. Finite/type validation, zero dt, zero smoothTime and maxSpeed boundaries are tested.",
-      "not_supported": "CFrame smoothing and other Variant types; omitted dt uses deterministic 1/60 second instead of engine frame delta.",
+      "not_supported": "Variant types other than number, Vector2, Vector3 and CFrame are rejected by this compatibility profile.",
       "tests": "tests/roblox_services_build004.luau"
     },
     {
