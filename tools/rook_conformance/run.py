@@ -74,12 +74,14 @@ end
 '''.replace("__ROOK_CASE__", source)
 
 def run_case(host: Path, bootstrap: Path, case_id: str, source: str,
-             expected: str, timeout: int) -> dict:
+             expected: str, timeout: int, qemu: Path | None = None) -> dict:
     with tempfile.TemporaryDirectory(prefix="darkz-rook-") as temp:
         script = Path(temp) / "case.luau"
         script.write_text(make_wrapper(source), encoding="utf-8")
+        command = ([str(qemu), str(host)] if qemu else [str(host)])
+        command += [str(bootstrap), str(script), "96", str(timeout)]
         proc = subprocess.run(
-            [str(host), str(bootstrap), str(script), "96", str(timeout)],
+            command,
             text=True, capture_output=True, timeout=max(10, timeout / 1000 + 5),
         )
     actual = [line[len(MARKER):].rstrip()
@@ -106,6 +108,7 @@ def main() -> int:
     parser.add_argument("--host", type=Path, required=True)
     parser.add_argument("--bootstrap", type=Path, required=True)
     parser.add_argument("--report", type=Path)
+    parser.add_argument("--qemu", type=Path, help="execute the ARM64 host through this QEMU user-mode binary")
     parser.add_argument("--case", action="append", help="run only this exact group/name (repeatable)")
     parser.add_argument("--timeout-ms", type=int, default=5000)
     parser.add_argument("--strict", action="store_true",
@@ -131,7 +134,8 @@ def main() -> int:
             print(f"ERROR {case_id}: {exc}", file=sys.stderr)
             return 2
         result = run_case(args.host.resolve(), args.bootstrap.resolve(),
-                          case_id, source, expected, args.timeout_ms)
+                          case_id, source, expected, args.timeout_ms,
+                          args.qemu.resolve() if args.qemu else None)
         results.append(result)
         print(f"{'PASS' if result['status'] == 'pass' else 'DIFF'} {case_id} "
               f"({result['actual_lines']}/{result['expected_lines']} lines)")
