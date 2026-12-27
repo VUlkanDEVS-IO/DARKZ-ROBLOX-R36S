@@ -737,6 +737,7 @@ end
 
 -- Deterministic cooperative scheduler --------------------------------------
 local scheduler={now=0,_queue={},_nextId=0,maxQueue=4096,maxPerStep=256}
+local cancelledThreads=setmetatable({}, {__mode="k"})
 local function enqueue(thread,wakeAt,args,waitStartedAt)
     assert(#scheduler._queue<scheduler.maxQueue,"[DARKZ] task queue limit exceeded")
     scheduler._nextId+=1
@@ -746,14 +747,25 @@ enqueueSignalWaiter=function(thread,args)
     if coroutine.status(thread)=="suspended" then enqueue(thread,scheduler.now,args) end
 end
 task={}
-function task.spawn(callback,...)
-    assert(type(callback)=="function","task.spawn expects function")
-    local thread=coroutine.create(callback); enqueue(thread,scheduler.now,table.pack(...)); return thread
+local function resolveTaskThread(functionOrThread,args)
+    if type(functionOrThread)=="function" then
+        return coroutine.create(functionOrThread),args
+    end
+    assert(type(functionOrThread)=="thread","task expects a function or coroutine")
+    assert(coroutine.status(functionOrThread)=="suspended","task cannot schedule a running or dead coroutine")
+    return functionOrThread,args
 end
-function task.defer(callback,...) return task.spawn(callback,...) end
-function task.delay(seconds,callback,...)
-    assert(type(seconds)=="number" and seconds>=0 and seconds==seconds and seconds<math.huge and type(callback)=="function","invalid task.delay arguments")
-    local thread=coroutine.create(callback); enqueue(thread,scheduler.now+seconds,table.pack(...)); return thread
+function task.spawn(functionOrThread,...)
+    local thread,args=resolveTaskThread(functionOrThread,table.pack(...))
+    enqueue(thread,scheduler.now,args)
+    return thread
+end
+function task.defer(functionOrThread,...) return task.spawn(functionOrThread,...) end
+function task.delay(seconds,functionOrThread,...)
+    assert(type(seconds)=="number" and seconds>=0 and seconds==seconds and seconds<math.huge,"invalid task.delay duration")
+    local thread,args=resolveTaskThread(functionOrThread,table.pack(...))
+    enqueue(thread,scheduler.now+seconds,args)
+    return thread
 end
 function task.wait(seconds)
     assert(coroutine.running(),"task.wait must run in a coroutine")
@@ -761,14 +773,38 @@ function task.wait(seconds)
     assert(type(seconds)=="number" and seconds>=0 and seconds==seconds and seconds<math.huge,"task.wait expects a finite non-negative number")
     return coroutine.yield({__darkz_wait=true,seconds=seconds})
 end
-function task.cancel(thread)
-    for i=#scheduler._queue,1,-1 do if scheduler._queue[i].thread==thread then table.remove(scheduler._queue,i) end end
+local function removeScheduledThread(thread)
+    for i=#scheduler._queue,1,-1 do
+        if scheduler._queue[i].thread==thread then table.remove(scheduler._queue,i) end
+    end
+end
+local function disconnectThreadWaiter(thread)
     local waitingConnection=signalWaitConnections[thread]
     if waitingConnection then
         waitingConnection:Disconnect()
         signalWaitConnections[thread]=nil
     end
-    if coroutine.status(thread)~="dead" then coroutine.close(thread) end
+end
+function task.cancel(thread)
+    assert(type(thread)=="thread","task.cancel expects a coroutine")
+    local status=coroutine.status(thread)
+    assert(status~="running","cannot cancel a currently running coroutine")
+    if status=="dead" then return end
+    removeScheduledThread(thread)
+    disconnectThreadWaiter(thread)
+    cancelledThreads[thread]=nil
+    coroutine.close(thread)
+end
+local function stopThreadAfterCurrentResume(thread)
+    local status=coroutine.status(thread)
+    if status=="dead" then return end
+    if status=="running" then
+        -- BaseScript.Enabled=false drops the engine's reference. An actively
+        -- executing thread finishes its current slice but is not resumed later.
+        cancelledThreads[thread]=true
+        return
+    end
+    task.cancel(thread)
 end
 function DARKZ_STEP(dt,budget)
     assert(type(dt)=="number" and dt>=0 and dt==dt and dt<math.huge,"dt must be finite and non-negative")
@@ -783,7 +819,13 @@ function DARKZ_STEP(dt,budget)
             local resumeArgs=item.args
             if item.waitStartedAt~=nil then resumeArgs=table.pack(math.max(0,scheduler.now-item.waitStartedAt)) end
             local result=table.pack(coroutine.resume(item.thread,table.unpack(resumeArgs,1,resumeArgs.n)))
-            if not result[1] then safeWarn("task failed: "..tostring(result[2]))
+            if cancelledThreads[item.thread] then
+                cancelledThreads[item.thread]=nil
+                removeScheduledThread(item.thread)
+                disconnectThreadWaiter(item.thread)
+                if coroutine.status(item.thread)~="dead" then pcall(coroutine.close,item.thread) end
+            elseif not result[1] then
+                safeWarn("task failed: "..tostring(result[2]))
             elseif coroutine.status(item.thread)~="dead" then
                 local yielded=result[2]
                 if type(yielded)=="table" and yielded.__darkz_wait then
@@ -851,7 +893,7 @@ stopScript=function(scriptObject)
     local thread=rawget(scriptObject,"_scriptThread")
     rawset(scriptObject,"_scriptThread",nil)
     if thread and coroutine.status(thread)~="dead" then
-        local ok,err=pcall(task.cancel,thread)
+        local ok,err=pcall(stopThreadAfterCurrentResume,thread)
         if not ok then safeWarn("failed to stop script thread: "..tostring(err)) end
     end
 end
@@ -879,7 +921,18 @@ reconcileScriptLifecycle=function(instance)
         stopScript(instance)
         return
     end
-    if scriptCanAutoRun(instance) then startScript(instance) end
+    if instance.Parent==nil then
+        -- A running Script continues after it is unparented. A detached Script
+        -- that has not started is not auto-started until it enters an eligible container.
+        return
+    end
+    if scriptCanAutoRun(instance) then
+        startScript(instance)
+    else
+        -- Moving a Legacy Script out of Workspace/ServerScriptService, or changing
+        -- RunContext to a client/plugin context, terminates its future resumptions.
+        stopScript(instance)
+    end
 end
 function DARKZ_RUN_SCRIPT(scriptObject)
     assert(isScriptObject(scriptObject),"expected Script or LocalScript")
