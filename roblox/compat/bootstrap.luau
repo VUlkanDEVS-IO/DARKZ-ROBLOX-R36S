@@ -976,8 +976,8 @@ DARKZ_CAPABILITIES={
     -- Build 004: behavior covered by tests/roblox_core_build004.luau.
     AncestryChangedPropagation=true,DescendantEvents=true,ParentEventOrdering=true,
     SharedAncestorFiltering=true,DirectChildLookup=true,
-    SignalConnect=true,SignalDisconnect=true,SignalOnce=true,SignalWait=true,
-    ScriptLifecycle=true,RunContextServer=true,ModuleScriptCache=true,
+    SignalConnect=true,SignalDisconnect=true,SignalOnce=true,SignalWait=true,SignalWaitCancellation=true,
+    ScriptLifecycle=true,RunContextServer=true,ModuleScriptCache=true,ClassConstrainedInstanceProperties=true,
     ScriptEnvironmentIsolation=true,DataModelServices=true,TypedValueObjects=true,
     ExpandedClassHierarchy=true,ExpandedPropertyDescriptors=true,
     -- Explicit platform/runtime boundaries; these are not faked by the host.
