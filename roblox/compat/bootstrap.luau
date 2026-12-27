@@ -2259,7 +2259,16 @@ local function tweenFinish(tween,state)
     if not data then return end
     tweenRemoveActive(tween)
     if tweenSetState(tween,state) and (state==Enum.PlaybackState.Completed or state==Enum.PlaybackState.Cancelled) then
-        tween.Completed:Fire(state)
+        -- Cancellation is a synchronous control operation: observers must see
+        -- Cancelled before Cancel() (or a conflicting Play()) returns.
+        if state==Enum.PlaybackState.Cancelled then
+            local previousSignalBehavior=DARKZ_SIGNAL_BEHAVIOR
+            DARKZ_SIGNAL_BEHAVIOR="immediate"
+            tween.Completed:Fire(state)
+            DARKZ_SIGNAL_BEHAVIOR=previousSignalBehavior
+        else
+            tween.Completed:Fire(state)
+        end
     end
 end
 local function easingBounceOut(t)
