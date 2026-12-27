@@ -40,15 +40,15 @@ function notify(msg,error){const el=$("#toast");if(!el)return;el.textContent=msg
 function showDialog(el){if(el?.showModal)el.showModal();else el?.setAttribute("open","");}
 function closeDialog(id){const el=document.getElementById(id);if(el?.close)el.close();else el?.removeAttribute("open");}
 function api(path,options={}){if(!ONLINE)return Promise.reject(new Error("A API DARKZ não está configurada."));const headers=new Headers(options.headers||{});if(!(options.body instanceof FormData))headers.set("Content-Type","application/json");const token=sessionStorage.getItem(TOKEN_KEY);if(token)headers.set("Authorization","Bearer "+token);return fetch(API+path,{...options,headers}).then(async r=>{const data=r.status===204?{}:await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.message||data.error||"Erro da API ("+r.status+")");return data;});}
-async function passwordHash(password){if(!window.crypto?.subtle)throw new Error("Este navegador não oferece hash seguro para a senha local. Use um navegador atualizado em HTTPS.");const bytes=new TextEncoder().encode(password);const digest=await crypto.subtle.digest("SHA-256",bytes);return Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,"0")).join("");}
-function allGames(){const locals=userGames().filter(g=>g.listed);return GAMES.concat(locals);}
+async function passwordHash(password,saltHex){if(!window.crypto?.subtle)throw new Error("Este navegador não oferece hash seguro para a senha local. Use um navegador atualizado em HTTPS.");const toHex=a=>Array.from(a).map(x=>x.toString(16).padStart(2,"0")).join("");const fromHex=s=>new Uint8Array((s.match(/.{2}/g)||[]).map(x=>parseInt(x,16)));const salt=saltHex?fromHex(saltHex):crypto.getRandomValues(new Uint8Array(16));const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:120000,hash:"SHA-256"},key,256);return toHex(salt)+"$"+toHex(new Uint8Array(bits));}
+function allGames(){return GAMES.concat(userGames());}
 function artMarkup(g){return '<div class="game-art '+escapeHTML(g.art||"art-custom")+'"><b>'+escapeHTML(g.mark||g.title)+'</b><small>'+escapeHTML(g.sub||"DARKZ ORIGINAL")+'</small></div>';}
 function cardMarkup(g){return '<button type="button" class="game-card" data-game-id="'+escapeHTML(g.id)+'">'+artMarkup(g)+'<span class="game-card-title">'+escapeHTML(g.title)+'</span><span class="game-card-creator">'+escapeHTML(g.creator||"@"+(state.profile?.username||"criador"))+' · '+escapeHTML(g.category)+'</span><span class="status-pill">'+escapeHTML(g.status)+'</span></button>';}
 function bindGameCards(){$$("[data-game-id]").forEach(b=>b.addEventListener("click",()=>openGame(b.dataset.gameId)));}
 function renderCatalog(){
- const q=($("#catalog-search")?.value||"").trim().toLowerCase(),items=allGames().filter(g=>(state.filter==="all"||(g.filters||[]).includes(state.filter))&&(!q||(g.title+" "+g.creator+" "+g.category+" "+g.description).toLowerCase().includes(q)));
+ const q=($("#catalog-search")?.value||"").trim().toLowerCase(),items=allGames().filter(g=>(!String(g.id).startsWith("user-")||g.listed)&&(state.filter==="all"||(g.filters||[]).includes(state.filter))&&(!q||(g.title+" "+g.creator+" "+g.category+" "+g.description).toLowerCase().includes(q)));
  $("#catalog-grid").innerHTML=items.length?items.map(cardMarkup).join(""):'<p class="muted">Nenhum conceito corresponde a esta pesquisa ou categoria.</p>';
- $("#home-catalog-grid").innerHTML=allGames().slice(0,6).map(cardMarkup).join("");
+ $("#home-catalog-grid").innerHTML=allGames().filter(g=>!String(g.id).startsWith("user-")||g.listed).slice(0,6).map(cardMarkup).join("");
  bindGameCards();
 }
 function renderProfileCollections(){
@@ -114,7 +114,7 @@ async function submitAuth(e){
    saveDemo(state.profile);
   }else{
    const saved=demoProfile();if(!saved||saved.username.toLowerCase()!==username.toLowerCase())throw new Error("Usuário local não encontrado. Crie uma conta primeiro.");
-   if(!saved.passwordHash||await passwordHash(password)!==saved.passwordHash)throw new Error("Usuário ou senha incorretos.");
+   if(!saved.passwordHash)throw new Error("Esta conta local antiga não tem credencial configurada. Crie outra conta local.");const stored=saved.passwordHash.split("$"),computed=await passwordHash(password,stored[0]);if(computed!==saved.passwordHash)throw new Error("Usuário ou senha incorretos.");
    state.profile={...saved,demo:true};sessionStorage.setItem(SESSION_KEY,"1");
   }
   closeDialog("auth-dialog");$("#login-worlds").hidden=true;$("#auth-dialog").classList.remove("login-required");renderAccount();setView("home");notify(ONLINE?"Conta DARKZ conectada.":"Login local realizado.");
