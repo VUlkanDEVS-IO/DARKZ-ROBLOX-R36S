@@ -1192,22 +1192,22 @@ local function getTagSignal(registry,tag)
 end
 rawset(collectionService,"AddTag",function(_,instance,tag)
     assert(type(instance)=="table" and instance._properties~=nil,"CollectionService:AddTag expects an Instance")
-    instance:AddTag(tag)
+    objectMethods.AddTag(instance,tag)
 end)
 rawset(collectionService,"RemoveTag",function(_,instance,tag)
     assert(type(instance)=="table" and instance._properties~=nil,"CollectionService:RemoveTag expects an Instance")
-    instance:RemoveTag(tag)
+    objectMethods.RemoveTag(instance,tag)
 end)
 rawset(collectionService,"HasTag",function(_,instance,tag)
     assert(type(instance)=="table" and instance._properties~=nil,"CollectionService:HasTag expects an Instance")
-    return instance:HasTag(tag)
+    return objectMethods.HasTag(instance,tag)
 end)
 rawset(collectionService,"GetTagged",function(_,tag)
     assert(type(tag)=="string" and #tag>0,"GetTagged expects a non-empty tag")
     local results={}
-    if game:HasTag(tag) then table.insert(results,game) end
+    if objectMethods.HasTag(game,tag) then table.insert(results,game) end
     for _,descendant in ipairs(game:GetDescendants()) do
-        if descendant:HasTag(tag) then table.insert(results,descendant) end
+        if objectMethods.HasTag(descendant,tag) then table.insert(results,descendant) end
     end
     return results
 end)
