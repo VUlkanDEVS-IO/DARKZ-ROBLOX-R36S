@@ -423,6 +423,138 @@ function TweenInfo.new(time,easingStyle,easingDirection,repeatCount,reverses,del
 end
 
 -- CFrame --------------------------------------------------------------------
+local Random={}
+local RandomMt={}
+local RANDOM_MOD=4294967296
+local RANDOM_MULT_LO=1284865837
+local RANDOM_MULT_HI=1481765933
+local function mul32(a,b)
+    local a0=a%65536
+    local a1=math.floor(a/65536)
+    local b0=b%65536
+    local b1=math.floor(b/65536)
+    local p0=a0*b0
+    local p1=a0*b1+a1*b0
+    local p2=a1*b1
+    local lowBase=p0+(p1%65536)*65536
+    local low=lowBase%RANDOM_MOD
+    local high=(p2+math.floor(p1/65536)+math.floor(lowBase/RANDOM_MOD))%RANDOM_MOD
+    return low,high
+end
+local function randomStep(self)
+    local oldHi,oldLo=self._hi,self._lo
+    local newLo,carry=mul32(oldLo,RANDOM_MULT_LO)
+    local crossA=select(1,mul32(oldLo,RANDOM_MULT_HI))
+    local crossB=select(1,mul32(oldHi,RANDOM_MULT_LO))
+    newLo=newLo+105
+    local carryAdd=0
+    if newLo>=RANDOM_MOD then newLo-=RANDOM_MOD; carryAdd=1 end
+    self._lo=newLo
+    self._hi=(carry+crossA+crossB+carryAdd)%RANDOM_MOD
+    local shiftedHi=math.floor(oldHi/262144)
+    local shiftedLo=(math.floor(oldLo/262144)+(oldHi%262144)*16384)%RANDOM_MOD
+    local mixedHi=bit32.bxor(oldHi,shiftedHi)
+    local mixedLo=bit32.bxor(oldLo,shiftedLo)
+    local xorshifted=bit32.bor(bit32.lshift(mixedHi,5),bit32.rshift(mixedLo,27))
+    local rotation=math.floor(oldHi/134217728)
+    return bit32.rrotate(xorshifted,rotation)
+end
+local function seedRandom(self,seed)
+    self._hi=0; self._lo=0
+    randomStep(self)
+    local integer=math.modf(seed)
+    local seedLo=integer%RANDOM_MOD
+    local seedHi=math.floor(integer/RANDOM_MOD)%RANDOM_MOD
+    local sum=self._lo+seedLo
+    local carry=0
+    if sum>=RANDOM_MOD then sum-=RANDOM_MOD; carry=1 end
+    self._lo=sum
+    self._hi=(self._hi+seedHi+carry)%RANDOM_MOD
+    randomStep(self)
+end
+local function randomUnit(self)
+    local low=randomStep(self)
+    local high=randomStep(self)
+    return (high+low/RANDOM_MOD)/RANDOM_MOD
+end
+function Random.new(seed)
+    if seed==nil then
+        local entropy=0
+        if os and os.time then entropy=os.time() end
+        if os and os.clock then entropy=entropy+math.floor(os.clock()*1000000000) end
+        seed=entropy
+    elseif type(seed)=="string" then
+        seed=tonumber(seed)
+    end
+    if type(seed)~="number" then
+        error("invalid argument #1 to 'new' (number expected, got "..type(seed)..")",0)
+    end
+    local self=setmetatable({_darkzType="Random",_hi=0,_lo=0},RandomMt)
+    seedRandom(self,seed)
+    return self
+end
+function Random:NextNumber(a,b)
+    local low=a==nil and 0 or a
+    local high=b==nil and 1 or b
+    if type(low)~="number" or type(high)~="number" then
+        error("invalid argument #1 to 'NextNumber' (number expected)",0)
+    end
+    return math.min(low,high)+randomUnit(self)*math.abs(high-low)
+end
+function Random:NextInteger(a,b)
+    if type(a)~="number" or type(b)~="number" then
+        error("invalid arguments to 'NextInteger' (number expected)",0)
+    end
+    local low=math.min(math.modf(a),math.modf(b))
+    local high=math.max(math.modf(a),math.modf(b))
+    local range=high-low+1
+    if range<RANDOM_MOD then
+        local word=randomStep(self)
+        local _,upper=mul32(word,range)
+        return low+upper
+    end
+    local logarithm=math.log(range)/math.log(2)
+    local scale=(math.abs(logarithm-math.floor(logarithm))<1e-12) and range or (range-1)
+    return low+math.floor(randomUnit(self)*scale)
+end
+function Random:NextUnitVector()
+    local low=randomStep(self)
+    local high=randomStep(self)
+    local angle=2*math.pi*(low/RANDOM_MOD)
+    local z=2*((high+low/RANDOM_MOD)/RANDOM_MOD)-1
+    local radius=math.sqrt(math.max(0,1-z*z))
+    return Vector3.new(radius*math.cos(angle),radius*math.sin(angle),z)
+end
+function Random:Shuffle(t)
+    assert(type(t)=="table","invalid argument #1 to 'Shuffle' (table expected)")
+    if table.isfrozen and table.isfrozen(t) then error("attempt to modify a readonly table",0) end
+    local length=#t
+    local maxIndex=0
+    for key in pairs(t) do
+        if type(key)=="number" and key>=1 and key%1==0 and key>maxIndex then maxIndex=key end
+    end
+    if length>0 and maxIndex>length then
+        error("Attempted to shuffle table containing nil values. This is not allowed because the table length may change.",0)
+    end
+    for index=1,length do
+        if rawget(t,index)==nil then
+            error("Attempted to shuffle table containing nil values. This is not allowed because the table length may change.",0)
+        end
+    end
+    for index=length,2,-1 do
+        local _,upper=mul32(randomStep(self),index)
+        local other=1+upper
+        t[index],t[other]=t[other],t[index]
+    end
+    return nil
+end
+function Random:Clone()
+    return setmetatable({_darkzType="Random",_hi=self._hi,_lo=self._lo},RandomMt)
+end
+RandomMt.__index=Random
+RandomMt.__tostring=function() return "Random" end
+RandomMt.__eq=function(a,b) return a._hi==b._hi and a._lo==b._lo end
+
 local CFrame = {}
 local CFrameMt = {}
 local function matrixIdentity() return {1,0,0,0,1,0,0,0,1} end
@@ -2780,6 +2912,7 @@ globalEnvironment.typeof=function(value)
 end
 globalEnvironment.Enum=Enum
 globalEnvironment.BrickColor=BrickColor
+globalEnvironment.Random=Random
 globalEnvironment.spawn=function(callback,...) return task.defer(callback,...) end
 globalEnvironment.delay=function(seconds,callback,...) return task.delay(seconds,callback,...) end
 globalEnvironment.wait=function(seconds) return task.wait(seconds) end
