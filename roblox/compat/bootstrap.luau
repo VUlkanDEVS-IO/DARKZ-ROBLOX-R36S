@@ -1,5 +1,6 @@
 -- DARKZ Runtime: offline Luau compatibility layer.
 -- This models selected APIs; it is not the proprietary Roblox engine.
+DARKZ_SIGNAL_BEHAVIOR = "deferred"
 local function safeWarn(message)
     if type(warn) == "function" then warn("[DARKZ] " .. tostring(message)) else print("[DARKZ] " .. tostring(message)) end
 end
