@@ -1262,6 +1262,11 @@ DARKZ_CAPABILITIES={
     ScriptLifecycle=true,RunContextServer=true,ModuleScriptCache=true,ClassConstrainedInstanceProperties=true,
     ScriptEnvironmentIsolation=true,DataModelServices=true,TypedValueObjects=true,
     ExpandedClassHierarchy=true,ExpandedPropertyDescriptors=true,
+    InstanceTags=true,CollectionServiceTagSubset=true,FindFirstDescendant=true,
+    WaitForChild=true,CloneArchivableSemantics=true,ParentLockAfterDestroy=true,
+    InstanceNewParent=true,ConstraintPropertyModel=true,ProximityPromptPropertyModel=true,
+    ClickDetectorPropertyModel=true,GuiLayoutPropertyModel=true,ScrollingFramePropertyModel=true,
+    LightingPropertyModel=true,
     -- Explicit platform/runtime boundaries; these are not faked by the host.
     Rendering=false,Physics=false,Networking=false,Replication=false,
     RobloxAuthentication=false,RobloxEngine=false,LocalScriptClientExecution=false,
