@@ -1,1 +1,9 @@
-{"product":"DARKZBLOX Web","version":"0.1.0-preview","runtimeBase":"build/005-r36s-playable-runtime","authMode":"local-preview-until-api-configured"}
+{
+  "product": "DARKZBLOX Web",
+  "version": "0.2.1-engine-preview",
+  "runtimeBase": "build/005-r36s-playable-runtime",
+  "authMode": "dark-login-api",
+  "engine": "three.js+cannon-es",
+  "scriptEditor": "codemirror-luau-preview",
+  "packageFormat": "DZXP v4"
+}
