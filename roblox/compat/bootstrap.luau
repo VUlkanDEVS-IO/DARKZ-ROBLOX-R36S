@@ -1785,6 +1785,9 @@ function DARKZ_STEP(dt,budget)
     -- Advance only tweens that were already active at the start of this step.
     -- Tasks resumed below may start new tweens; those begin at this timestamp.
     if stepTweens then stepTweens(dt) end
+    -- Heartbeat is a deferred signal for this frame; enqueue it before
+    -- draining the scheduler so its listeners run in the same step.
+    if runService then runService.Heartbeat:Fire(dt) end
     local resumed=0; budget=math.min(budget or scheduler.maxPerStep,scheduler.maxPerStep)
     while resumed<budget and #scheduler._queue>0 do
         table.sort(scheduler._queue,function(a,b) if a.wakeAt==b.wakeAt then return a.id<b.id end; return a.wakeAt<b.wakeAt end)
@@ -1816,7 +1819,6 @@ function DARKZ_STEP(dt,budget)
             resumed+=1
         end
     end
-    if runService then runService.Heartbeat:Fire(dt) end
     scheduler._stepping=false
     return resumed
 end
