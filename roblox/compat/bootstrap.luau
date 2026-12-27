@@ -7,6 +7,7 @@ end
 -- Signals -------------------------------------------------------------------
 local enqueueSignalWaiter
 local enqueueSignalCallback
+local immediateSignalDepth=0
 local signalWaitConnections=setmetatable({}, {__mode="k"})
 local Signal = {}
 Signal.__index = Signal
@@ -47,7 +48,10 @@ function Signal:Fire(...)
     for index=#snapshot,1,-1 do
         local connection=snapshot[index]
         if connection.Connected then
-            if enqueueSignalCallback then
+            if immediateSignalDepth>0 then
+                local ok,err=pcall(connection._callback,table.unpack(args,1,args.n))
+                if not ok then safeWarn("signal callback failed: "..tostring(err)) end
+            elseif enqueueSignalCallback then
                 enqueueSignalCallback(connection,args)
             else
                 local ok,err=pcall(connection._callback,table.unpack(args,1,args.n))
@@ -896,7 +900,7 @@ local function makeObject(className,name)
             error("[DARKZ] Tween."..key.." is read-only",2)
         end
         if key=="Parent" then
-            if self._parentLocked then
+            if self._parentLocked and not rawget(self,"_destroyInternal") then
                 error("The Parent property of "..self.ClassName.." is locked, current parent: "
                     ..(self.Parent and self.Parent.Name or "NULL")..", new parent "..(value and value.Name or "NULL"),0)
             end
@@ -934,12 +938,15 @@ local function makeObject(className,name)
             for _,ancestor in ipairs(newAncestors) do
                 if not oldAncestorSet[ancestor] then table.insert(addedAncestors,ancestor) end
             end
-            -- Lock every node in the moving subtree while pre-removal events run.
-            -- Roblox warns against changing Parent from DescendantRemoving handlers.
-            for _,descendant in ipairs(descendants) do rawset(descendant,"_parentMutation",true) end
-            -- DescendantRemoving is sent before hierarchy mutation, root first.
-            for _,ancestor in ipairs(removedAncestors) do
-                for _,descendant in ipairs(descendants) do ancestor.DescendantRemoving:Fire(descendant) end
+            -- Prevent reparenting the moving root from its own removal callback.
+            -- Descendants may independently move out while an ancestor is removed.
+            rawset(self,"_parentMutation",true)
+            -- DescendantRemoving is sent descendant-first, with each removed
+            -- ancestor notified before proceeding to the next descendant.
+            for _,descendant in ipairs(descendants) do
+                if descendant==self or descendant:IsDescendantOf(self) then
+                    for _,ancestor in ipairs(removedAncestors) do ancestor.DescendantRemoving:Fire(descendant) end
+                end
             end
             if old then
                 for i=#old._children,1,-1 do if old._children[i]==self then table.remove(old._children,i); break end end
@@ -947,18 +954,18 @@ local function makeObject(className,name)
             rawset(self,"_parent",value)
             if value then table.insert(value._children,self) end
             if old then old.ChildRemoved:Fire(self) end
-            -- Each Instance in the moved subtree observes the root whose Parent changed.
-            for _,descendant in ipairs(descendants) do descendant.AncestryChanged:Fire(self,value) end
+            -- AncestryChanged is delivered leaf-first, with the changed root last.
+            for index=#descendants,1,-1 do descendants[index].AncestryChanged:Fire(self,value) end
+            self.Changed:Fire("Parent")
             local signal=self._propertySignals.Parent
             if signal then signal:Fire() end
-            self.Changed:Fire("Parent")
             if value then
                 value.ChildAdded:Fire(self)
                 for _,ancestor in ipairs(addedAncestors) do
                     for _,descendant in ipairs(descendants) do ancestor.DescendantAdded:Fire(descendant) end
                 end
             end
-            for _,descendant in ipairs(descendants) do rawset(descendant,"_parentMutation",false) end
+            rawset(self,"_parentMutation",false)
             if reconcileTagMembership and oldInDataModel~=newInDataModel then
                 reconcileTagMembership(descendants,oldInDataModel,newInDataModel)
             end
@@ -1476,13 +1483,18 @@ end
 function objectMethods:Destroy()
     if self._destroyed or self._destroying then return end
     self._destroying=true
+    self._parentLocked=true
+    immediateSignalDepth+=1
     self.Destroying:Fire()
     if destroyTween and self:IsA("Tween") then destroyTween(self) end
     if cancelTweensForInstance then cancelTweensForInstance(self) end
     if stopScript then stopScript(self) end
-    self:ClearAllChildren()
+    -- Roblox detaches the root (and emits the subtree removal notifications)
+    -- before recursively destroying its remaining children.
+    rawset(self,"_destroyInternal",true)
     self.Parent=nil
-    self._parentLocked=true
+    rawset(self,"_destroyInternal",nil)
+    self:ClearAllChildren()
     self._destroyed=true
     self._destroying=false
     for key,value in pairs(self) do
@@ -1490,6 +1502,7 @@ function objectMethods:Destroy()
     end
     for _,signal in pairs(self._propertySignals) do signal:Destroy() end
     for _,signal in pairs(self._attributeSignals) do signal:Destroy() end
+    immediateSignalDepth-=1
 end
 function objectMethods:Clone()
     assert(not self._destroyed and not self._destroying,"[DARKZ] cannot clone a destroyed Instance")
