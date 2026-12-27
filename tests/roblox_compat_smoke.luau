@@ -113,8 +113,6 @@ DARKZ_STEP(0.25)
 assert(order[2]=="wake")
 DARKZ_STEP(0.25)
 assert(order[3]=="delay" and #order==3)
-folder:Destroy()
-assert(#root:GetChildren()==0)
 -- Build 004: deeper Instance query, attribute and destruction semantics.
 assert(game:IsA("DataModel") and game:IsA("Instance"))
 assert(game:GetService("Workspace")==root and root.Parent==game)
@@ -148,6 +146,8 @@ local closeCalled=0
 game:BindToClose(function() closeCalled+=1 end)
 DARKZ_SHUTDOWN()
 assert(closeCalled==1)
+folder:Destroy()
+assert(#root:GetChildren()==0)
 
 print("PASS: Instance hierarchy, property validation, attributes and signals")
 print("PASS: BindableEvent, BindableFunction, Enum and CFrame mathematics")
