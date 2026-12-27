@@ -11,8 +11,11 @@ local immediateSignalDepth=0
 local signalWaitConnections=setmetatable({}, {__mode="k"})
 local Signal = {}
 Signal.__index = Signal
-function Signal.new()
-    return setmetatable({_connections = {}, _destroyed = false, _firing = 0}, Signal)
+function Signal.new(debugName)
+    return setmetatable({_connections = {}, _destroyed = false, _firing = 0, _debugName=debugName}, Signal)
+end
+function Signal.__tostring(self)
+    return "Signal "..tostring(self._debugName or "")
 end
 function Signal:Connect(callback)
     assert(type(callback) == "function", "Connect expects a function")
@@ -2431,9 +2434,11 @@ end
 rawset(runService,"RenderStepped",Signal.new())
 rawset(collectionService,"TagAdded",Signal.new())
 rawset(collectionService,"TagRemoved",Signal.new())
-local function getTagSignal(registry,tag)
-    assert(type(tag)=="string" and #tag>0,"tag must be a non-empty string")
-    if not registry[tag] then registry[tag]=Signal.new() end
+local function getTagSignal(registry,tag,suffix)
+    if tag==nil then error("Argument 1 missing or nil",0) end
+    tag=tostring(tag)
+    if #tag==0 then error("Empty tag string provided",0) end
+    if not registry[tag] then registry[tag]=Signal.new(tag..suffix) end
     return registry[tag]
 end
 rawset(collectionService,"AddTag",function(_,instance,tag)
@@ -2457,8 +2462,8 @@ rawset(collectionService,"GetTagged",function(_,tag)
     end
     return results
 end)
-rawset(collectionService,"GetInstanceAddedSignal",function(_,tag) return getTagSignal(tagAddedSignals,tag) end)
-rawset(collectionService,"GetInstanceRemovedSignal",function(_,tag) return getTagSignal(tagRemovedSignals,tag) end)
+rawset(collectionService,"GetInstanceAddedSignal",function(_,tag) return getTagSignal(tagAddedSignals,tag,"InstanceAdded") end)
+rawset(collectionService,"GetInstanceRemovedSignal",function(_,tag) return getTagSignal(tagRemovedSignals,tag,"InstanceRemoved") end)
 rawset(collectionService,"GetTags",function(_,instance)
     assert(type(instance)=="table" and instance._properties~=nil,"CollectionService:GetTags expects an Instance")
     return objectMethods.GetTags(instance)
@@ -2641,6 +2646,9 @@ globalEnvironment.typeof=function(value)
     return nativeTypeof(value)
 end
 globalEnvironment.Enum=Enum
+globalEnvironment.spawn=function(callback,...) return task.defer(callback,...) end
+globalEnvironment.delay=function(seconds,callback,...) return task.delay(seconds,callback,...) end
+globalEnvironment.wait=function(seconds) return task.wait(seconds) end
 globalEnvironment.Vector2=Vector2
 globalEnvironment.Vector2int16=Vector2int16
 globalEnvironment.Vector3=Vector3
