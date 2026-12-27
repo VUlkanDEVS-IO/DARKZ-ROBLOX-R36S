@@ -5,7 +5,8 @@
 <meta name="theme-color" content="#191B1D"><meta name="description" content="DARKZBLOX — descubra experiências e acompanhe criadores.">
 <title>DARKZBLOX — Descubra. Crie. Jogue.</title>
 <link rel="icon" href="./favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="./styles.css?v=dark4">
-<script src="./config.js?v=darkz-api1"></script><script src="./app.js?v=dark9" defer></script>
+<script src="./config.js?v=darkz-api1"></script><script src="./app.js?v=dark10" defer></script>
+<link rel="stylesheet" href="./studio-launch.css?v=studio001">
 </head>
 <body>
 <div class="login-worlds" id="login-worlds" aria-hidden="true">
@@ -23,7 +24,7 @@
 
 <header class="topbar">
 <a class="brand" href="#home"><b class="brand-mark">D</b><span>DARKZ<span class="brand-light">BLOX</span></span></a>
-<nav class="main-nav" aria-label="Principal"><button class="nav-link active" data-view-target="home">Início</button><button class="nav-link" data-view-target="discover">Descobrir</button><button class="nav-link" data-view-target="discover">Mercado</button><button class="nav-link" data-view-target="creators">Criar</button><button class="nav-link" data-view-target="creators">IA Studio</button></nav>
+<nav class="main-nav" aria-label="Principal"><button class="nav-link active" data-view-target="home">Início</button><button class="nav-link" data-view-target="discover">Descobrir</button><button class="nav-link" data-view-target="discover">Mercado</button><button class="nav-link" data-view-target="creators">Criar</button><button class="nav-link" data-view-target="creators">Studio 3D</button></nav>
 <div class="header-search"><span>⌕</span><input id="top-search" type="search" placeholder="Pesquisar experiências" aria-label="Pesquisar experiências"></div>
 <div class="header-actions"><button class="icon-button" id="search-shortcut" aria-label="Pesquisar" title="Pesquisar">⌕</button><button class="icon-button coin-button" type="button" aria-label="DarkzCoins" title="DarkzCoins">◉</button><button class="icon-button" type="button" aria-label="Notificações" title="Notificações">♧</button>
 <div class="guest-actions" id="guest-actions"><button class="button button-quiet" id="login-open">Entrar</button><button class="button button-dark" id="signup-open">Criar conta</button></div>
@@ -51,55 +52,8 @@
 </section><section class="view" id="view-friends" hidden><div class="view-heading"><div><span class="eyebrow">SOCIAL</span><h1>Amigos</h1><p>Encontre jogadores, acompanhe perfis e monte sua comunidade.</p></div></div><div class="coming-panel"><div class="coming-icon">⌁</div><span class="eyebrow">PRÓXIMA ETAPA</span><h2>Sua comunidade começa aqui.</h2><p>Solicitações, lista de amigos, presença e atividades serão conectadas ao serviço de contas DARKZ.</p><button class="button button-outline" data-view-target="profile">Configurar meu perfil</button></div></section>
 
 <section class="view" id="view-creators" hidden>
-<div class="view-heading"><div><span class="eyebrow">DARKZ CREATOR HUB · R36S STUDIO</span><h1>Studio Web</h1><p>Um fluxo guiado para planejar e preparar experiências destinadas ao R36S.</p></div><span class="status-pill">PROJETO LOCAL</span></div>
-<div class="studio-layout">
-<nav class="studio-steps" aria-label="Etapas do Studio">
-<button class="studio-step active" data-step="0"><b>01</b><span>Conceito e ideia</span></button>
-<button class="studio-step" data-step="1"><b>02</b><span>Especificações R36S</span></button>
-<button class="studio-step" data-step="2"><b>03</b><span>Geração com IA</span></button>
-<button class="studio-step" data-step="3"><b>04</b><span>Preview e revisão</span></button>
-<button class="studio-step" data-step="4"><b>05</b><span>Exportar e publicar</span></button>
-</nav>
-<div class="studio-panel">
-<section class="studio-page active" data-page="0">
-<span class="eyebrow">PASSO 1 DE 5</span><h2>Conceito e ideia</h2><p>Defina a identidade do seu projeto.</p>
-<label class="field"><span>Nome do jogo</span><input id="studio-title" maxlength="48" placeholder="Ex.: DARKDOORS: Hotel Sombrio"></label>
-<label class="field"><span>Categoria</span><select id="studio-category"><option>Terror</option><option>Aventura</option><option>Obby</option><option>Sobrevivência</option><option>RPG</option><option>Roleplay</option><option>Mistério</option><option>Ação</option></select></label>
-<label class="field"><span>Status</span><input id="studio-status" value="Em desenvolvimento" readonly></label>
-<label class="field"><span>Descrição curta</span><textarea id="studio-description" rows="3" maxlength="500" placeholder="Descreva o mundo, objetivo e mecânicas principais..."></textarea></label>
-</section>
-<section class="studio-page" data-page="1" hidden>
-<span class="eyebrow">PASSO 2 DE 5</span><h2>Especificações do R36S</h2><p>Checklist-alvo para preparar a experiência ao hardware e aos controles definidos.</p>
-<div class="spec-list">
-<label><input type="checkbox" checked disabled><span><b>Resolução</b><small>640 × 480 · proporção 4:3</small></span></label>
-<label><input type="checkbox" checked disabled><span><b>Arquitetura</b><small>ARM64 · RK3326 · Cortex-A35 · 1 GB RAM</small></span></label>
-<label><input type="checkbox" checked disabled><span><b>Gráficos</b><small>Mali-G31 · OpenGL ES 2.0 como alvo conservador</small></span></label>
-<label><input type="checkbox" checked disabled><span><b>Controles</b><small>D-Pad e botões físicos · B confirma · A volta · X/Y reservados pelo projeto</small></span></label>
-<label><input type="checkbox" checked disabled><span><b>Performance</b><small>Assets leves, uso de memória controlado e taxa de quadros estável</small></span></label>
-<label><input type="checkbox" checked disabled><span><b>Pacote</b><small>Manifesto de projeto .dzxp · runtime/exportador executável ainda precisa ser integrado</small></span></label>
-</div><p class="studio-note">Checklist informativo do alvo R36S. Ele não realiza testes no console nem certifica automaticamente o jogo.</p>
-</section>
-<section class="studio-page" data-page="2" hidden>
-<span class="eyebrow">PASSO 3 DE 5</span><h2>Geração com IA</h2><p>Prepare um prompt para estruturar lógica, sistemas e código-base. A API de IA será conectada numa etapa posterior.</p>
-<div class="idea-tools"><button class="button button-outline" type="button" id="catalog-idea-button">Usar ideia de jogo do catálogo</button></div>
-<label class="field"><span>Prompt de geração</span><textarea id="studio-prompt" rows="8" maxlength="4000" placeholder="Descreva sistemas, mecânicas, mapa, inimigos, interface e comportamento dos controles..."></textarea></label>
-<button class="button button-green" type="button" id="studio-generate">Preparar especificação</button>
-<p class="studio-note" id="studio-ai-note">Modo local: este passo organiza seu prompt, não chama um modelo de IA.</p>
-</section>
-<section class="studio-page" data-page="3" hidden>
-<span class="eyebrow">PASSO 4 DE 5</span><h2>Preview e revisão</h2><p>Prévia de enquadramento 4:3 para revisar o conceito antes da exportação.</p>
-<div class="r36s-preview"><div class="preview-screen"><span class="preview-brand">DARKZ / R36S</span><strong id="preview-title">SEU JOGO</strong><small id="preview-category">CATEGORIA</small><div class="preview-dpad">✣</div><span class="preview-controls">A VOLTAR · B CONFIRMAR</span></div></div>
-<div class="review-checks"><span>✓ Metadados do projeto</span><span>✓ Alvo de resolução 640×480</span><span>! Código e assets executáveis ainda não gerados</span></div>
-</section>
-<section class="studio-page" data-page="4" hidden>
-<span class="eyebrow">PASSO 5 DE 5</span><h2>Exportar e publicar</h2><p>Baixe a especificação do projeto e salve sua ficha no perfil.</p>
-<div class="export-summary" id="export-summary">Preencha o conceito para visualizar o resumo.</div>
-<label class="publish-check"><input type="checkbox" id="publish-catalog" checked> <span>Listar no catálogo como <b>Em desenvolvimento</b></span></label>
-<button class="button button-green button-large" id="studio-export">Exportar projeto-base .dzxp</button>
-<p class="studio-note">O .dzxp desta versão é um manifesto JSON de projeto. Não é ainda um binário instalável no R36S; isso depende do compilador e do runtime DARKZ.</p>
-</section>
-<div class="studio-footer"><button class="button button-quiet" id="studio-back" disabled>Voltar</button><span id="studio-step-count">Etapa 1 de 5</span><button class="button button-dark" id="studio-next">Continuar</button></div>
-</div></div>
+<div class="view-heading"><div><span class="eyebrow">DARKZ CREATOR HUB</span><h1>DARKZ Studio</h1><p>Crie mundos 3D, construa mapas e programe scripts Luau de servidor e cliente.</p></div><span class="status-pill">EDITOR 3D</span></div>
+<div class="studio-launch-card"><div class="studio-launch-visual"><div class="launch-grid"></div><div class="launch-cube"></div><span>WORLD EDITOR · LUAU</span></div><div class="studio-launch-copy"><span class="eyebrow">FERRAMENTAS DE CRIAÇÃO</span><h2>Seu mundo começa aqui.</h2><p>Editor 3D com Workspace, Explorer, propriedades, requisitos de servidor e cliente, scripts Luau e publicação de pacotes.</p><div class="studio-launch-features"><span>◆ Cena 3D editável</span><span>⌘ Scripts Luau</span><span>⇧ Cliente + Servidor</span></div><a class="button button-green button-large" href="./studio.html">Abrir DARKZ Studio <span>↗</span></a></div></div>
 </section>
 
 <section class="view" id="view-profile" hidden>
@@ -118,5 +72,5 @@
 <dialog class="modal" id="auth-dialog"><form class="modal-card" id="auth-form"><button type="button" class="modal-close" data-close-dialog="auth-dialog" aria-label="Fechar">×</button><div class="modal-brand"><b class="brand-mark">D</b><span class="modal-wordmark">DARKZBLOX</span></div><span class="eyebrow">DARKZ ACCOUNT</span><h2 id="auth-title">Entre para a comunidade.</h2><p class="modal-intro" id="auth-intro">Crie seu perfil.</p><div class="mode-switch" id="auth-mode-switch"><button type="button" class="mode-option active" data-auth-mode="signup">Criar conta</button><button type="button" class="mode-option" data-auth-mode="login">Entrar</button></div><div class="demo-note" id="demo-auth-note"><strong>Modo de prévia local</strong><span>O servidor ainda não foi conectado. Este perfil fica salvo apenas neste navegador e não usa senha.</span></div><label class="field" id="auth-username-field"><span>Nome de usuário</span><input id="auth-username" autocomplete="username" maxlength="20" placeholder="ex.: darkplayer" required></label><label class="field" id="auth-display-field"><span>Nome de exibição</span><input id="auth-display-name" maxlength="32" placeholder="Como devemos chamar você?"></label><label class="field" id="auth-email-field" hidden><span>E-mail</span><input id="auth-email" type="email" autocomplete="email" placeholder="voce@email.com"></label><label class="field" id="auth-password-field" hidden><span>Senha</span><input id="auth-password" type="password" autocomplete="new-password" minlength="10" placeholder="Mínimo de 10 caracteres"></label><button class="button button-dark button-large button-full" id="auth-submit" type="submit">Criar perfil de prévia</button><p class="modal-legal" id="auth-legal">Não use uma senha real neste modo de demonstração.</p></form></dialog>
 
 <dialog class="modal" id="profile-dialog"><form class="modal-card" id="profile-form"><button type="button" class="modal-close" data-close-dialog="profile-dialog" aria-label="Fechar">×</button><span class="eyebrow">PERSONALIZAÇÃO</span><h2>Editar perfil</h2><p class="modal-intro">Defina sua aparência e suas informações públicas.</p><div class="avatar-editor-row"><div class="avatar avatar-editor" id="edit-avatar-preview"></div><div><label class="button button-outline upload-button" for="avatar-file">Enviar foto</label><input class="visually-hidden" id="avatar-file" type="file" accept="image/png,image/jpeg,image/webp"><small>PNG, JPG ou WebP · até 700 KB no modo local</small></div></div><div class="field"><span>Avatares DARKZ</span><div class="avatar-presets"><button type="button" class="avatar-preset" data-preset="shadow" aria-label="Shadow">S</button><button type="button" class="avatar-preset" data-preset="ember" aria-label="Ember">E</button><button type="button" class="avatar-preset" data-preset="frost" aria-label="Frost">F</button><button type="button" class="avatar-preset" data-preset="void" aria-label="Void">D</button></div></div><label class="field"><span>Nome de exibição</span><input id="edit-display-name" maxlength="32" required></label><label class="field"><span>Nome de usuário</span><input id="edit-username" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" required><small>3 a 20 caracteres: letras, números e _</small></label><label class="field"><span>Sobre você</span><textarea id="edit-bio" rows="3" maxlength="160" placeholder="Conte um pouco sobre você..."></textarea></label><div class="field"><span>Cor do avatar</span><div class="color-options"><button type="button" class="color-choice selected" data-avatar-color="#d8d1ff" style="--swatch:#d8d1ff" aria-label="Lilás"></button><button type="button" class="color-choice" data-avatar-color="#c7e8df" style="--swatch:#c7e8df" aria-label="Menta"></button><button type="button" class="color-choice" data-avatar-color="#ffe0bd" style="--swatch:#ffe0bd" aria-label="Pêssego"></button><button type="button" class="color-choice" data-avatar-color="#c9e1ff" style="--swatch:#c9e1ff" aria-label="Azul"></button><button type="button" class="color-choice" data-avatar-color="#f8d0dc" style="--swatch:#f8d0dc" aria-label="Rosa"></button><button type="button" class="color-choice" data-avatar-color="#242424" style="--swatch:#242424" aria-label="Preto"></button></div></div><div class="modal-actions"><button type="button" class="button button-quiet" data-close-dialog="profile-dialog">Cancelar</button><button type="submit" class="button button-dark">Salvar alterações</button></div></form></dialog>
-<dialog class="modal game-modal" id="game-dialog"><div class="game-detail-card"><button class="modal-close" type="button" data-close-dialog="game-dialog" aria-label="Fechar">×</button><div class="game-detail-art" id="game-detail-art"></div><div class="game-detail-copy"><span class="status-pill" id="game-detail-status">Em desenvolvimento</span><h2 id="game-detail-title"></h2><p class="game-creator" id="game-detail-creator"></p><p id="game-detail-description"></p><div class="game-tags" id="game-detail-tags"></div><div class="game-detail-actions"><button class="button button-outline" disabled id="game-coming-soon">Em breve</button><button class="button button-green" id="game-create-similar">Criar parecido com IA</button><button class="button button-quiet" id="game-favorite">☆ Favoritar</button></div></div></div></dialog><div class="toast" id="toast" role="status" aria-live="polite"></div>
+<dialog class="modal game-modal" id="game-dialog"><div class="game-detail-card"><button class="modal-close" type="button" data-close-dialog="game-dialog" aria-label="Fechar">×</button><div class="game-detail-art" id="game-detail-art"></div><div class="game-detail-copy"><span class="status-pill" id="game-detail-status">Em desenvolvimento</span><h2 id="game-detail-title"></h2><p class="game-creator" id="game-detail-creator"></p><p id="game-detail-description"></p><div class="game-tags" id="game-detail-tags"></div><div class="game-detail-actions"><button class="button button-outline" disabled id="game-coming-soon">Em breve</button><button class="button button-green" id="game-create-similar">Abrir no DARKZ Studio</button><button class="button button-quiet" id="game-favorite">☆ Favoritar</button></div></div></div></dialog><div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body></html>
