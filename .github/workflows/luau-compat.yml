@@ -228,7 +228,7 @@ jobs:
           install -m 644 ports/README_R36S.txt build/arkos-package/roms/ports/DARKZ-ROBLOX/README_R36S.txt
           install -m 755 ports/DARKZ-ROBLOX.sh build/arkos-package/roms/ports/DARKZ-ROBLOX.sh
           sh -n build/arkos-package/roms/ports/DARKZ-ROBLOX.sh
-          (cd build/arkos-package && zip -qr ../DARKZ-ROBLOX-v1.0-rc-arkos-arm64.zip roms)
+          (cd build/arkos-package && zip -qr ../DARKZ-ROBLOX-v1.0-beta1-arkos-arm64.zip roms)
           cp build/arkos-package/roblox/bin/darkz-luau-host build/arkos-package/roblox/darkz-luau-host
           tar -czf build/darkz-luau-runtime-arkos-arm64-alpha.tar.gz -C build/arkos-package roblox
           cd build/arkos-package && zip -qr ../DARKZ-ROBLOX-R36S.zip roblox && cd ../..
@@ -252,11 +252,11 @@ jobs:
       - name: Publish ARM64 runtime bundle
         uses: actions/upload-artifact@v4
         with:
-          name: darkz-roblox-v1.0-rc-arkos-arm64
+          name: darkz-roblox-v1.0-beta1-arkos-arm64
           path: |
             build/arkos-package/roblox/
             build/darkz-luau-runtime-arkos-arm64-alpha.tar.gz
             build/DARKZ-ROBLOX-R36S.zip
-            build/DARKZ-ROBLOX-v1.0-rc-arkos-arm64.zip
+            build/DARKZ-ROBLOX-v1.0-beta1-arkos-arm64.zip
           if-no-files-found: error
           retention-days: 30
