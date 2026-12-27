@@ -16,7 +16,7 @@ struct RuntimeLimits
     size_t allocatedBytes = 0;
     size_t maximumBytes = 96u * 1024u * 1024u;
     uint64_t interruptCount = 0;
-    uint64_t maximumInterrupts = 250000;
+    uint64_t maximumInterrupts = 2500000;
     std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
     std::chrono::milliseconds maximumDuration{5000};
 };
