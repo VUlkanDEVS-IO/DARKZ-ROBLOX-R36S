@@ -199,8 +199,8 @@ export class DarkzGameRoom extends DurableObject {
       joinedAt: Date.now(), lastInputAt: Date.now(),
       rateWindowStart: 0, rateCount: 0,
     };
-    server.serializeAttachment(player);
     this.ctx.acceptWebSocket(server, ["player:" + userId]);
+    server.serializeAttachment(player);
     this.players.set(server, player);
     this.send(server, { type: "welcome", protocol: "websocket-v1", playerId: userId, roomId, players: this.publicPlayers() });
     await this.runHandlers(this.joinHandlers, userId, username);
