@@ -182,6 +182,11 @@ Enum.EasingStyle=makeEnum("EasingStyle",{"Linear","Sine","Back","Quad","Quart","
 Enum.UserInputType=makeEnum("UserInputType",{"None","MouseButton1","MouseButton2","MouseButton3","MouseWheel","MouseMovement","Keyboard","Touch","Gamepad1"})
 Enum.NormalId=makeEnum("NormalId",{"Right","Top","Back","Left","Bottom","Front"})
 Enum.Axis=makeEnum("Axis",{"X","Y","Z"})
+Enum.SurfaceType=makeEnum("SurfaceType",{"Smooth","Glue","Weld","Studs","Inlet","Universal","Hinge","Motor","SteppingMotor"})
+Enum.SizeConstraint=makeEnum("SizeConstraint",{"RelativeXY","RelativeXX","RelativeYY"})
+Enum.ZIndexBehavior=makeEnum("ZIndexBehavior",{"Sibling","Global"})
+Enum.TextXAlignment=makeEnum("TextXAlignment",{"Left","Center","Right"})
+Enum.TextYAlignment=makeEnum("TextYAlignment",{"Top","Center","Bottom"})
 
 -- CFrame --------------------------------------------------------------------
 local CFrame = {}
@@ -384,7 +389,7 @@ local properties = {
         CanTouch={kind="boolean",default=true},CanQuery={kind="boolean",default=true},CastShadow={kind="boolean",default=true},
         Massless={kind="boolean",default=false},Transparency={kind="number",default=0,min=0,max=1},
         LocalTransparencyModifier={kind="number",default=0,min=0,max=1},Reflectance={kind="number",default=0,min=0,max=1},
-        Size={kind="Vector3",default=Vector3.new(4,1,2)},CFrame={kind="CFrame",default=CFrame.identity},
+        Size={kind="Vector3",default=Vector3.new(4,1,2)},Position={kind="Vector3",default=nil,optional=true},CFrame={kind="CFrame",default=CFrame.identity},
         Color={kind="Color3",default=Color3.new(0.64,0.64,0.64)},Material={kind="enum",enum="Material",default=Enum.Material.Plastic},
         TopSurface={kind="enum",enum="SurfaceType",default=nil,optional=true},BottomSurface={kind="enum",enum="SurfaceType",default=nil,optional=true}},
     Part={Shape={kind="enum",enum="PartType",default=Enum.PartType.Block}},
@@ -447,6 +452,10 @@ local function validateProperty(className,key,value)
     local kind=descriptor.kind
     local valid=false
     if kind=="string" or kind=="number" or kind=="boolean" or kind=="function" then valid=type(value)==kind
+    elseif kind=="variant" then
+        local t=type(value)
+        valid=t=="string" or t=="number" or t=="boolean" or isType(value,"Vector2") or isType(value,"Vector3")
+            or isType(value,"Color3") or isType(value,"CFrame") or isType(value,"UDim") or isType(value,"UDim2")
     elseif kind=="optionalInstance" then valid=value==nil or (type(value)=="table" and value._properties~=nil)
     elseif kind=="enum" then valid=isType(value,"EnumItem") and value._enumType==descriptor.enum
     else valid=isType(value,kind) end
@@ -462,6 +471,7 @@ local SignalClass = Signal
 local objectMethods = {}
 local reconcileScriptLifecycle
 local stopScript
+local services
 local function makeObject(className,name)
     assert(className=="Instance" or classParents[className]~=nil,"[DARKZ] unsupported Instance class: "..tostring(className))
     local object={_className=className,_parent=nil,_children={},_attributes={},_attributeSignals={},_propertySignals={},_destroyed=false,_destroying=false,_properties={}}
@@ -499,7 +509,7 @@ local function makeObject(className,name)
                 assert(value~=self and not value:IsDescendantOf(self),"[DARKZ] parenting would create a cycle")
                 assert(not self._destroyed and not self._destroying and not value._destroyed and not value._destroying,"[DARKZ] destroyed instances cannot be parented")
             end
-            assert(not self._parentMutation,"[DARKZ] reentrant Parent mutation is not allowed during ancestry notifications")
+            assert(not rawget(self,"_parentMutation"),"[DARKZ] reentrant Parent mutation is not allowed during ancestry notifications")
             local descendants={self}
             for _,descendant in ipairs(self:GetDescendants()) do table.insert(descendants,descendant) end
             local oldAncestors={}
@@ -508,7 +518,7 @@ local function makeObject(className,name)
             local newAncestors={}
             cursor=value
             while cursor do table.insert(newAncestors,cursor); cursor=cursor.Parent end
-            self._parentMutation=true
+            rawset(self,"_parentMutation",true)
             -- DescendantRemoving is sent before the hierarchy changes. The moved root
             -- is reported before its descendants, matching the engine contract.
             for _,ancestor in ipairs(oldAncestors) do
@@ -530,7 +540,7 @@ local function makeObject(className,name)
                     for _,descendant in ipairs(descendants) do ancestor.DescendantAdded:Fire(descendant) end
                 end
             end
-            self._parentMutation=false
+            rawset(self,"_parentMutation",false)
             if reconcileScriptLifecycle then
                 for _,descendant in ipairs(descendants) do reconcileScriptLifecycle(descendant) end
             end
@@ -783,8 +793,8 @@ local function scriptCanAutoRun(scriptObject)
     return scriptObject:IsDescendantOf(workspace) or scriptObject:IsDescendantOf(services.ServerScriptService)
 end
 stopScript=function(scriptObject)
-    local thread=scriptObject._scriptThread
-    scriptObject._scriptThread=nil
+    local thread=rawget(scriptObject,"_scriptThread")
+    rawset(scriptObject,"_scriptThread",nil)
     if thread and coroutine.status(thread)~="dead" then
         local ok,err=pcall(task.cancel,thread)
         if not ok then safeWarn("failed to stop script thread: "..tostring(err)) end
@@ -792,19 +802,20 @@ stopScript=function(scriptObject)
 end
 local function startScript(scriptObject)
     if not isScriptObject(scriptObject) or not scriptCanAutoRun(scriptObject) then return nil end
-    if scriptObject._scriptThread and coroutine.status(scriptObject._scriptThread)~="dead" then return scriptObject._scriptThread end
-    local generation=(scriptObject._scriptGeneration or 0)+1
-    scriptObject._scriptGeneration=generation
+    local currentThread=rawget(scriptObject,"_scriptThread")
+    if currentThread and coroutine.status(currentThread)~="dead" then return currentThread end
+    local generation=(rawget(scriptObject,"_scriptGeneration") or 0)+1
+    rawset(scriptObject,"_scriptGeneration",generation)
     local thread
     thread=task.spawn(function()
         local chunk,compileError=loadstring(scriptObject.Source,"@"..scriptObject:GetFullName())
-        if not chunk then safeWarn("script compile failed: "..tostring(compileError)); scriptObject._scriptThread=nil; return end
+        if not chunk then safeWarn("script compile failed: "..tostring(compileError)); rawset(scriptObject,"_scriptThread",nil); return end
         setfenv(chunk,scriptEnvironment(scriptObject))
         local ok,err=pcall(chunk)
         if not ok then safeWarn("script failed: "..tostring(err)) end
-        if scriptObject._scriptGeneration==generation then scriptObject._scriptThread=nil end
+        if rawget(scriptObject,"_scriptGeneration")==generation then rawset(scriptObject,"_scriptThread",nil) end
     end)
-    scriptObject._scriptThread=thread
+    rawset(scriptObject,"_scriptThread",thread)
     return thread
 end
 reconcileScriptLifecycle=function(instance)
@@ -825,19 +836,20 @@ function DARKZ_RUN_SCRIPT(scriptObject)
         safeWarn("LocalScript execution requires a client context")
         return nil
     end
-    if scriptObject._scriptThread and coroutine.status(scriptObject._scriptThread)~="dead" then return scriptObject._scriptThread end
-    local generation=(scriptObject._scriptGeneration or 0)+1
-    scriptObject._scriptGeneration=generation
+    local currentThread=rawget(scriptObject,"_scriptThread")
+    if currentThread and coroutine.status(currentThread)~="dead" then return currentThread end
+    local generation=(rawget(scriptObject,"_scriptGeneration") or 0)+1
+    rawset(scriptObject,"_scriptGeneration",generation)
     local thread
     thread=task.spawn(function()
         local chunk,compileError=loadstring(scriptObject.Source,"@"..scriptObject:GetFullName())
-        if not chunk then safeWarn("script compile failed: "..tostring(compileError)); scriptObject._scriptThread=nil; return end
+        if not chunk then safeWarn("script compile failed: "..tostring(compileError)); rawset(scriptObject,"_scriptThread",nil); return end
         setfenv(chunk,scriptEnvironment(scriptObject))
         local ok,err=pcall(chunk)
         if not ok then safeWarn("script failed: "..tostring(err)) end
-        if scriptObject._scriptGeneration==generation then scriptObject._scriptThread=nil end
+        if rawget(scriptObject,"_scriptGeneration")==generation then rawset(scriptObject,"_scriptThread",nil) end
     end)
-    scriptObject._scriptThread=thread
+    rawset(scriptObject,"_scriptThread",thread)
     return thread
 end
 
@@ -864,7 +876,7 @@ rawset(runService,"IsServer",function() return false end)
 rawset(runService,"IsStudio",function() return false end)
 rawset(runService,"Heartbeat",Signal.new())
 rawset(runService,"RenderStepped",Signal.new())
-local services={Workspace=workspaceRoot,ReplicatedStorage=replicatedStorage,ReplicatedFirst=replicatedFirst,
+services={Workspace=workspaceRoot,ReplicatedStorage=replicatedStorage,ReplicatedFirst=replicatedFirst,
     ServerScriptService=serverScriptService,ServerStorage=serverStorage,Players=players,RunService=runService,
     Lighting=lighting,StarterGui=starterGui,StarterPack=starterPack,StarterPlayer=starterPlayer,
     SoundService=soundService,TweenService=tweenService,CollectionService=collectionService,
