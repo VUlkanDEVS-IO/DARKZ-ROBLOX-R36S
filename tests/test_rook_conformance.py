@@ -28,6 +28,9 @@ class RookConformanceAdapterTests(unittest.TestCase):
         self.assertEqual(len(lock["source"]["revision"]), 40)
         self.assertEqual(len(lock["cases"]), len(set(lock["cases"])))
         self.assertTrue(all("/" in case for case in lock["cases"]))
+        mapping = json.loads((SCRIPT.parent / "case-map.json").read_text())["cases"]
+        self.assertTrue(set(lock["cases"]).issubset(mapping))
+        self.assertTrue(all(mapping[case]["api_refs"] for case in lock["cases"]))
 
 if __name__ == "__main__":
     unittest.main()
