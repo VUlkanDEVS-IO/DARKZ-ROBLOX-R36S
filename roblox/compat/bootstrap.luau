@@ -1877,7 +1877,8 @@ function TweenMethods:Play()
     if data.playbackState==Enum.PlaybackState.Paused then
         activeTweenSet[self]=true
         table.insert(activeTweens,self)
-        tweenSetState(self,Enum.PlaybackState.Playing)
+        local info=tweenInfoValues[data.tweenInfo]
+        tweenSetState(self,data.elapsed<info.DelayTime and Enum.PlaybackState.Delayed or Enum.PlaybackState.Playing)
         return
     end
     local conflicts={}
@@ -1898,7 +1899,8 @@ function TweenMethods:Play()
 end
 function TweenMethods:Pause()
     local data=tweenState[self]
-    if not data or data.destroyed or data.playbackState~=Enum.PlaybackState.Playing then return end
+    if not data or data.destroyed or
+        (data.playbackState~=Enum.PlaybackState.Playing and data.playbackState~=Enum.PlaybackState.Delayed) then return end
     tweenRemoveActive(self)
     tweenSetState(self,Enum.PlaybackState.Paused)
 end
