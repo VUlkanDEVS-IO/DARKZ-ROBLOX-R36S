@@ -2442,6 +2442,8 @@ DARKZ_CAPABILITIES={
     RunServiceHeartbeatDispatch=true,ContextActionServiceBindingRegistry=true,
     TweenServiceCreate=true,TweenServiceGetValue=true,TweenServiceSmoothDampSubset=true,TweenInfoValidation=true,
     TweenPlaybackLifecycle=true,TweenConflictCancellation=true,TweenTaskStartTiming=true,
+    TweenServiceCFrameSmoothDamp=true,TweenServiceFullCreateTypes=true,
+    TweenServiceFullGetValueContract=true,TweenReadonlyConfiguration=true,
     PVInstancePivotAPI=true,ModelBoundingBoxAPI=true,BasePartPivotOffset=true,AttachmentWorldSpaceAPI=true,
     BasePartClosestPointBlockGeometry=true,BasePartJointTopology=true,BasePartBreakJoints=true,
     ModelCanonicalScaling=true,ModelScaleSupportedDescendants=true,
