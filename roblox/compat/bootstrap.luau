@@ -856,6 +856,7 @@ local function makeObject(className,name)
                 end
             end
         end
+        if type(key)=="string" and string.sub(key,1,1)=="_" then return nil end
         error(tostring(key).." is not a valid member of "..self._className.." \""..tostring(self.Name).."\"",2)
     end
     mt.__newindex=function(self,key,value)
