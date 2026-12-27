@@ -8,6 +8,27 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 assert(Workspace:IsA("WorldRoot"))
 assert(Workspace:IsA("Model") and Workspace:IsA("PVInstance") and Workspace:IsA("Object"))
 assert(game:IsA("DataModel") and game:IsA("Instance") and game:IsA("Object"))
+local tagged = Instance.new("Folder", Workspace)
+tagged:AddTag("DARKZ_TEST")
+tagged:AddTag("SECOND_TAG")
+assert(tagged:HasTag("DARKZ_TEST"))
+assert(table.concat(tagged:GetTags(),",") == "DARKZ_TEST,SECOND_TAG")
+local taggedClone = tagged:Clone()
+assert(taggedClone:HasTag("DARKZ_TEST"), "Clone preserves instance tags")
+tagged:RemoveTag("DARKZ_TEST")
+assert(not tagged:HasTag("DARKZ_TEST"))
+local nestedTagged = Instance.new("Folder", tagged)
+nestedTagged.Name = "NestedTagged"
+assert(tagged:FindFirstDescendant("NestedTagged") == nestedTagged)
+assert(tagged:FindFirstDescendant("Missing") == nil)
+local nonArchivable = Instance.new("Folder")
+nonArchivable.Archivable = false
+assert(nonArchivable:Clone() == nil, "Clone returns nil for a non-Archivable root")
+nonArchivable:Destroy()
+local lockTest = Instance.new("Part")
+lockTest:Destroy()
+assert(not pcall(function() lockTest.Parent = nil end), "Destroy locks Parent even when setting nil")
+assert(not pcall(function() lockTest.Parent = Workspace end))
 local wedge = Instance.new("WedgePart")
 assert(wedge:IsA("BasePart") and wedge:IsA("PVInstance"))
 wedge.Position = Vector3.new(4, 5, 6)
@@ -123,6 +144,32 @@ assert(leafAncestryConnectionData[1] == moving and leafAncestryConnectionData[2]
 assert(sharedRemoved == 0 and sharedAdded == 0, "shared ancestors must not receive descendant enter/leave events")
 rootAncestryConnection:Disconnect()
 leafAncestryConnection:Disconnect()
+
+-- WaitForChild returns an existing child, suspends until a new child arrives,
+-- and supports a timeout without leaving a stale ChildAdded connection.
+local waitRoot = Instance.new("Folder", Workspace)
+local childResult
+task.spawn(function() childResult = waitRoot:WaitForChild("Arrived", 0.5) end)
+DARKZ_STEP(0)
+assert(childResult == nil)
+local arrived = Instance.new("Part", waitRoot)
+arrived.Name = "Arrived"
+DARKZ_STEP(0)
+assert(childResult == arrived)
+local timeoutResult = "pending"
+task.spawn(function() timeoutResult = waitRoot:WaitForChild("NeverArrives", 0.25) end)
+DARKZ_STEP(0)
+assert(timeoutResult == "pending")
+DARKZ_STEP(0.25)
+assert(timeoutResult == nil)
+local noTimeoutResult
+task.spawn(function() noTimeoutResult = waitRoot:WaitForChild("NoTimeout") end)
+DARKZ_STEP(0)
+local noTimeoutChild = Instance.new("Folder", waitRoot)
+noTimeoutChild.Name = "NoTimeout"
+DARKZ_STEP(0)
+assert(noTimeoutResult == noTimeoutChild)
+waitRoot:Destroy()
 
 -- RBXScriptSignal behavior: Once disconnects before calling, Disconnect takes
 -- effect inside a firing snapshot, and Wait resumes with all event arguments.
@@ -361,6 +408,8 @@ DARKZ_SHUTDOWN()
 assert(shutdownOrder[1] == "second" and shutdownOrder[2] == "first")
 
 modulesFolder:Destroy()
+tagged:Destroy()
+taggedClone:Destroy()
 model:Destroy()
 camera:Destroy()
 oldParent:Destroy()
