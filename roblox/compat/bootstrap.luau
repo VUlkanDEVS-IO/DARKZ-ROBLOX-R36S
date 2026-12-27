@@ -798,10 +798,10 @@ local moduleCache=setmetatable({}, {__mode="k"})
 local moduleLoading=setmetatable({}, {__mode="k"})
 local runtimeEnvironment=getfenv(0)
 local function scriptEnvironment(scriptObject)
-    return setmetatable({script=scriptObject}, {
-        __index=runtimeEnvironment,
-        __newindex=function(_,key,value) runtimeEnvironment[key]=value end,
-    })
+    -- Every Script/ModuleScript gets its own globals while standard APIs are
+    -- inherited from the host environment. Closures keep this environment even
+    -- when their coroutine yields or other scripts execute.
+    return setmetatable({script=scriptObject}, {__index=runtimeEnvironment})
 end
 function require(module)
     assert(type(module)=="table" and module.ClassName=="ModuleScript","DARKZ require expects a ModuleScript instance")
