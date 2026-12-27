@@ -427,14 +427,13 @@ local properties = {
         CanTouch={kind="boolean",default=true},CanQuery={kind="boolean",default=true},CastShadow={kind="boolean",default=true},
         Massless={kind="boolean",default=false},Transparency={kind="number",default=0,min=0,max=1},
         LocalTransparencyModifier={kind="number",default=0,min=0,max=1},Reflectance={kind="number",default=0,min=0,max=1},
-        Size={kind="Vector3",default=Vector3.new(4,1,2)},Position={kind="Vector3",default=nil,optional=true},CFrame={kind="CFrame",default=CFrame.identity},
+        Size={kind="Vector3",default=Vector3.new(4,1,2)},Position={kind="Vector3",default=nil,optional=true},
+        CFrame={kind="CFrame",default=CFrame.identity},PivotOffset={kind="CFrame",default=CFrame.identity},
         Color={kind="Color3",default=Color3.new(0.64,0.64,0.64)},Material={kind="enum",enum="Material",default=Enum.Material.Plastic},
         TopSurface={kind="enum",enum="SurfaceType",default=nil,optional=true},BottomSurface={kind="enum",enum="SurfaceType",default=nil,optional=true}},
     Part={Shape={kind="enum",enum="PartType",default=Enum.PartType.Block}},
     MeshPart={MeshId={kind="string",default=""},TextureID={kind="string",default=""}},
-    Attachment={CFrame={kind="CFrame",default=CFrame.identity},Position={kind="Vector3",default=Vector3.new()},
-        Orientation={kind="Vector3",default=Vector3.new()},Axis={kind="Vector3",default=Vector3.xAxis},
-        SecondaryAxis={kind="Vector3",default=Vector3.yAxis},Visible={kind="boolean",default=false}},
+    Attachment={CFrame={kind="CFrame",default=CFrame.identity},Visible={kind="boolean",default=false}},
     JointInstance={Part0={kind="optionalInstance",instanceClass="BasePart",default=nil},
         Part1={kind="optionalInstance",instanceClass="BasePart",default=nil},C0={kind="CFrame",default=CFrame.identity},C1={kind="CFrame",default=CFrame.identity}},
     Motor6D={Transform={kind="CFrame",default=CFrame.identity},MaxVelocity={kind="number",default=0.1,min=0},DesiredAngle={kind="number",default=0}},
@@ -617,6 +616,7 @@ local services
 local collectionService
 local playersService,teamsService,debrisService,runService
 local notifyTagAdded,notifyTagRemoved,reconcileTagMembership
+local getAttachmentWorldCFrame,setAttachmentWorldCFrame
 local tagAddedSignals,tagRemovedSignals={}, {}
 local activeTagCounts={}
 local function makeObject(className,name)
@@ -647,6 +647,23 @@ local function makeObject(className,name)
         if key=="ClassName" then return self._className end
         if key=="Parent" then return self._parent end
         if key=="Position" and classIsA(self._className,"BasePart") then return self._properties.CFrame.Position end
+        if classIsA(self._className,"Attachment") then
+            if key=="Position" then return self._properties.CFrame.Position end
+            if key=="Orientation" then
+                local x,y,z=self._properties.CFrame:ToOrientation()
+                return Vector3.new(math.deg(x),math.deg(y),math.deg(z))
+            end
+            if key=="Axis" then return self._properties.CFrame.RightVector end
+            if key=="SecondaryAxis" then return self._properties.CFrame.UpVector end
+            if key=="WorldCFrame" then return getAttachmentWorldCFrame(self) end
+            if key=="WorldPosition" then return getAttachmentWorldCFrame(self).Position end
+            if key=="WorldOrientation" then
+                local x,y,z=getAttachmentWorldCFrame(self):ToOrientation()
+                return Vector3.new(math.deg(x),math.deg(y),math.deg(z))
+            end
+            if key=="WorldAxis" then return getAttachmentWorldCFrame(self).RightVector end
+            if key=="WorldSecondaryAxis" then return getAttachmentWorldCFrame(self).UpVector end
+        end
         local value=self._properties[key]
         if value~=nil then return value end
         -- Raw host members (service methods and engine-owned signals) override
@@ -729,10 +746,65 @@ local function makeObject(className,name)
             end
             return
         end
+        if classIsA(self._className,"Attachment") then
+            if key=="WorldCFrame" then
+                assert(isType(value,"CFrame"),"Attachment.WorldCFrame expects CFrame")
+                setAttachmentWorldCFrame(self,value)
+                return
+            elseif key=="WorldPosition" then
+                assert(isType(value,"Vector3"),"Attachment.WorldPosition expects Vector3")
+                local currentWorld=getAttachmentWorldCFrame(self)
+                setAttachmentWorldCFrame(self,CFrame.new(value)*currentWorld.Rotation)
+                return
+            elseif key=="WorldOrientation" then
+                assert(isType(value,"Vector3"),"Attachment.WorldOrientation expects Vector3")
+                local currentWorld=getAttachmentWorldCFrame(self)
+                setAttachmentWorldCFrame(self,CFrame.new(currentWorld.Position)*CFrame.fromOrientation(
+                    math.rad(value.X),math.rad(value.Y),math.rad(value.Z)))
+                return
+            elseif key=="WorldAxis" or key=="WorldSecondaryAxis" then
+                assert(isType(value,"Vector3") and value.Magnitude>0,"Attachment world axes expect a non-zero Vector3")
+                local parentWorld=getAttachmentWorldCFrame(self)*self.CFrame:Inverse()
+                local localAxis=parentWorld:VectorToObjectSpace(value.Unit)
+                local localRight=self.CFrame.RightVector
+                local localUp=self.CFrame.UpVector
+                if key=="WorldAxis" then localRight=localAxis else localUp=localAxis end
+                localRight=localRight.Unit
+                localUp=(localUp-localRight*localRight:Dot(localUp)).Unit
+                if localUp.Magnitude==0 then localUp=Vector3.yAxis end
+                setAttachmentWorldCFrame(self,parentWorld*CFrame.fromMatrix(self.CFrame.Position,localRight,localUp))
+                return
+            elseif key=="Position" then
+                assert(isType(value,"Vector3"),"Attachment.Position expects Vector3")
+                local frame=self._properties.CFrame
+                self.CFrame=frame+(value-frame.Position)
+                return
+            elseif key=="Orientation" then
+                assert(isType(value,"Vector3"),"Attachment.Orientation expects Vector3")
+                self.CFrame=CFrame.new(self._properties.CFrame.Position)*CFrame.fromOrientation(
+                    math.rad(value.X),math.rad(value.Y),math.rad(value.Z))
+                return
+            elseif key=="Axis" or key=="SecondaryAxis" then
+                assert(isType(value,"Vector3") and value.Magnitude>0,"Attachment axes expect a non-zero Vector3")
+                local frame=self._properties.CFrame
+                local right=key=="Axis" and value.Unit or frame.RightVector
+                local up=key=="SecondaryAxis" and value.Unit or frame.UpVector
+                up=(up-right*right:Dot(up)).Unit
+                if up.Magnitude==0 then up=Vector3.yAxis end
+                self.CFrame=CFrame.fromMatrix(frame.Position,right,up)
+                return
+            end
+        end
         local descriptor=findDescriptor(self._className,key)
         if descriptor then
             validateProperty(self._className,key,value)
             if self._properties[key]==value then return end
+            if key=="Size" and classIsA(self._className,"BasePart") then
+                assert(value.X>=0 and value.Y>=0 and value.Z>=0,"BasePart.Size components must be non-negative")
+            end
+            if key=="PrimaryPart" and classIsA(self._className,"Model") and value~=nil then
+                assert(value:IsDescendantOf(self),"Model.PrimaryPart must be a descendant of the Model")
+            end
             if key=="Position" and classIsA(self._className,"BasePart") then
                 local nextFrame=self._properties.CFrame + (value-self._properties.CFrame.Position)
                 self._properties.CFrame=nextFrame
@@ -831,6 +903,107 @@ function objectMethods:GetTags()
     for tag in pairs(self._tags) do table.insert(result,tag) end
     table.sort(result)
     return result
+end
+function objectMethods:GetPivot()
+    assert(self:IsA("PVInstance"),"GetPivot is only valid on PVInstance")
+    if self:IsA("BasePart") then
+        return self.CFrame*self.PivotOffset
+    elseif self:IsA("Model") then
+        if self.PrimaryPart then return self.PrimaryPart:GetPivot() end
+        return self.WorldPivot
+    end
+    return self.CFrame
+end
+function objectMethods:PivotTo(targetPivot)
+    assert(self:IsA("PVInstance"),"PivotTo is only valid on PVInstance")
+    assert(isType(targetPivot,"CFrame"),"PivotTo expects a CFrame")
+    local delta=targetPivot*self:GetPivot():Inverse()
+    if self:IsA("BasePart") then
+        self.CFrame=delta*self.CFrame
+    elseif self:IsA("Model") then
+        for _,descendant in ipairs(self:GetDescendants()) do
+            if descendant:IsA("BasePart") then descendant.CFrame=delta*descendant.CFrame end
+        end
+        if not self.PrimaryPart then self.WorldPivot=targetPivot end
+    else
+        self.CFrame=delta*self.CFrame
+    end
+end
+function objectMethods:GetBoundingBox()
+    assert(self:IsA("Model"),"GetBoundingBox is only valid on Model")
+    local pivot=self:GetPivot()
+    local minimum=Vector3.new(math.huge,math.huge,math.huge)
+    local maximum=Vector3.new(-math.huge,-math.huge,-math.huge)
+    local found=false
+    for _,descendant in ipairs(self:GetDescendants()) do
+        if descendant:IsA("BasePart") then
+            found=true
+            local localFrame=pivot:ToObjectSpace(descendant.CFrame)
+            local half=descendant.Size*0.5
+            for _,xSign in ipairs({-1,1}) do
+                for _,ySign in ipairs({-1,1}) do
+                    for _,zSign in ipairs({-1,1}) do
+                        local corner=localFrame*Vector3.new(half.X*xSign,half.Y*ySign,half.Z*zSign)
+                        minimum=Vector3.new(math.min(minimum.X,corner.X),math.min(minimum.Y,corner.Y),math.min(minimum.Z,corner.Z))
+                        maximum=Vector3.new(math.max(maximum.X,corner.X),math.max(maximum.Y,corner.Y),math.max(maximum.Z,corner.Z))
+                    end
+                end
+            end
+        end
+    end
+    if not found then return pivot,Vector3.new() end
+    local size=maximum-minimum
+    local center=(minimum+maximum)*0.5
+    return pivot*CFrame.new(center),size
+end
+function objectMethods:GetExtentsSize()
+    local _,size=self:GetBoundingBox()
+    return size
+end
+function objectMethods:GetPrimaryPartCFrame()
+    assert(self:IsA("Model"),"GetPrimaryPartCFrame is only valid on Model")
+    assert(self.PrimaryPart,"Model.PrimaryPart is not assigned")
+    return self.PrimaryPart.CFrame
+end
+function objectMethods:SetPrimaryPartCFrame(targetCFrame)
+    assert(self:IsA("Model"),"SetPrimaryPartCFrame is only valid on Model")
+    assert(self.PrimaryPart,"Model.PrimaryPart is not assigned")
+    assert(isType(targetCFrame,"CFrame"),"SetPrimaryPartCFrame expects a CFrame")
+    self:PivotTo(targetCFrame)
+end
+function objectMethods:MoveTo(position)
+    assert(self:IsA("Model"),"MoveTo is only valid on Model")
+    assert(isType(position,"Vector3"),"MoveTo expects a Vector3")
+    local pivot=self:GetPivot()
+    self:PivotTo(CFrame.new(position)*pivot.Rotation)
+end
+function objectMethods:GetWorldCFrame()
+    assert(self:IsA("Attachment"),"GetWorldCFrame is only valid on Attachment")
+    return getAttachmentWorldCFrame(self)
+end
+getAttachmentWorldCFrame=function(attachment)
+    local ancestor=attachment.Parent
+    while ancestor do
+        if ancestor:IsA("Attachment") then return getAttachmentWorldCFrame(ancestor)*attachment.CFrame end
+        if ancestor:IsA("PVInstance") then return ancestor:GetPivot()*attachment.CFrame end
+        ancestor=ancestor.Parent
+    end
+    return attachment.CFrame
+end
+setAttachmentWorldCFrame=function(attachment,worldFrame)
+    local ancestor=attachment.Parent
+    while ancestor do
+        if ancestor:IsA("Attachment") then
+            attachment.CFrame=getAttachmentWorldCFrame(ancestor):ToObjectSpace(worldFrame)
+            return
+        end
+        if ancestor:IsA("PVInstance") then
+            attachment.CFrame=ancestor:GetPivot():ToObjectSpace(worldFrame)
+            return
+        end
+        ancestor=ancestor.Parent
+    end
+    attachment.CFrame=worldFrame
 end
 function objectMethods:GetPlayers()
     assert(self:IsA("Team"),"GetPlayers is only valid on Team")
