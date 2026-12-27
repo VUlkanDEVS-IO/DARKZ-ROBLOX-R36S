@@ -185,7 +185,7 @@ def render_luau(metadata: dict, manifest: dict) -> str:
                 "Members": [{"Name": m["name"], "Kind": m["kind"],
                     "ValueType": m.get("value_type"), "Parameters": m.get("parameters"),
                     "ReturnType": m.get("return_type"), "ReturnTypes": m.get("return_types"),
-                    "Tags": m.get("tags")} for m in item["members"]}
+                    "Tags": m.get("tags")} for m in item["members"]]}
                 for name, item in selected.items()},
         },
         "Enums": metadata["enums"],
