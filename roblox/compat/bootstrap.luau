@@ -1527,7 +1527,7 @@ local function bindAction(name,callback,createTouchButton,priority,...)
     end
 end
 rawset(contextActionService,"BindAction",function(_,name,callback,createTouchButton,...)
-    bindAction(name,callback,createTouchButton,0,...)
+    bindAction(name,callback,createTouchButton,nil,...)
 end)
 rawset(contextActionService,"BindActionAtPriority",function(_,name,callback,createTouchButton,priority,...)
     assert(type(priority)=="number" and priority%1==0,"BindActionAtPriority expects an integer priority")
