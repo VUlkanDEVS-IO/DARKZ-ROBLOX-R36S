@@ -489,8 +489,13 @@ local function cframeTweenLerp(startFrame,goalFrame,alpha)
         s0=math.sin((1-alpha)*theta)/sinTheta
         s1=math.sin(alpha*theta)/sinTheta
     end
-    local rotation=quaternionToRotation(
-        ax*s0+bx*s1,ay*s0+by*s1,az*s0+bz*s1,aw*s0+bw*s1)
+    local qx=ax*s0+bx*s1
+    local qy=ay*s0+by*s1
+    local qz=az*s0+bz*s1
+    local qw=aw*s0+bw*s1
+    local norm=math.sqrt(qx*qx+qy*qy+qz*qz+qw*qw)
+    assert(norm>1e-12 and norm==norm,"Tween CFrame quaternion interpolation became degenerate")
+    local rotation=quaternionToRotation(qx/norm,qy/norm,qz/norm,qw/norm)
     return newCFrame(startFrame.Position:Lerp(goalFrame.Position,alpha),rotation)
 end
 CFrame.identity=newCFrame()
