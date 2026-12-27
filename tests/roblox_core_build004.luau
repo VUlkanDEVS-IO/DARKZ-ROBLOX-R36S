@@ -283,10 +283,10 @@ assert(onceCount == 1 and onceValue == "first")
 local mutationEvent = Instance.new("BindableEvent")
 local secondCount = 0
 local secondConnection
+secondConnection = mutationEvent.Event:Connect(function() secondCount += 1 end)
 mutationEvent.Event:Connect(function()
     secondConnection:Disconnect()
 end)
-secondConnection = mutationEvent.Event:Connect(function() secondCount += 1 end)
 mutationEvent:Fire()
 assert(secondCount == 0)
 DARKZ_STEP(0)
