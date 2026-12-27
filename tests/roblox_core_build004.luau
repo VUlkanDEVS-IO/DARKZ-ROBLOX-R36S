@@ -182,6 +182,23 @@ assert(math.abs(elapsed - 0.4) < 1e-6, "task.wait returns actual elapsed time, i
 
 -- Script execution starts on eligible parenting, stops on disable/destroy, and
 -- restarts when re-enabled. Unparenting a started Script does not kill its thread.
+local scheduledThreadResult
+local coroutineTask = coroutine.create(function(first,second) scheduledThreadResult={first,second} end)
+task.spawn(coroutineTask,"spawned",17)
+DARKZ_STEP(0)
+assert(scheduledThreadResult[1]=="spawned" and scheduledThreadResult[2]==17)
+local delayedThreadResult
+local delayedCoroutine = coroutine.create(function(value) delayedThreadResult=value end)
+task.delay(0.2,delayedCoroutine,"delayed")
+DARKZ_STEP(0.2)
+assert(delayedThreadResult=="delayed","task.delay accepts an existing coroutine")
+local currentCancelRejected
+task.spawn(function()
+    currentCancelRejected=not pcall(task.cancel,coroutine.running())
+end)
+DARKZ_STEP(0)
+assert(currentCancelRejected,"task.cancel rejects a currently executing coroutine")
+
 local autoScript = Instance.new("Script")
 autoScript.Name = "LifecycleScript"
 autoScript.Source = [[
@@ -202,6 +219,59 @@ assert(ServerScriptService:GetAttribute("Starts") == 2, "re-enabling starts a fr
 DARKZ_STEP(0.5)
 assert(ServerScriptService:GetAttribute("Finishes") == 1)
 autoScript:Destroy()
+
+local selfDisablingScript = Instance.new("Script")
+selfDisablingScript.Source = [[
+    local target = script.Parent
+    target:SetAttribute("SelfDisableStarted", true)
+    script.Enabled = false
+    task.wait(0.1)
+    target:SetAttribute("SelfDisableAfterYield", true)
+]]
+selfDisablingScript.Parent = ServerScriptService
+DARKZ_STEP(0)
+assert(ServerScriptService:GetAttribute("SelfDisableStarted") == true)
+DARKZ_STEP(1)
+assert(ServerScriptService:GetAttribute("SelfDisableAfterYield") == nil,
+    "a running script may finish its current slice, but is not resumed after disabling itself")
+selfDisablingScript:Destroy()
+
+local ineligibleScript = Instance.new("Script")
+ineligibleScript.Source = [[
+    local target = script.Parent
+    target:SetAttribute("MovedScriptStarted", true)
+    task.wait(0.25)
+    target:SetAttribute("MovedScriptFinished", true)
+]]
+ineligibleScript.Parent = ServerScriptService
+DARKZ_STEP(0)
+assert(ServerScriptService:GetAttribute("MovedScriptStarted") == true)
+ineligibleScript.Parent = ReplicatedStorage
+DARKZ_STEP(1)
+assert(ServerScriptService:GetAttribute("MovedScriptFinished") == nil,
+    "Legacy Script stops when moved out of an executable container")
+ineligibleScript:Destroy()
+
+local contextSwitchScript = Instance.new("Script")
+contextSwitchScript.RunContext = Enum.RunContext.Server
+contextSwitchScript.Source = [[
+    local target = script.Parent
+    target:SetAttribute("ContextStarts", (target:GetAttribute("ContextStarts") or 0) + 1)
+    task.wait(0.25)
+    target:SetAttribute("ContextFinishes", (target:GetAttribute("ContextFinishes") or 0) + 1)
+]]
+contextSwitchScript.Parent = ReplicatedStorage
+DARKZ_STEP(0)
+assert(ReplicatedStorage:GetAttribute("ContextStarts") == 1)
+contextSwitchScript.RunContext = Enum.RunContext.Client
+DARKZ_STEP(1)
+assert(ReplicatedStorage:GetAttribute("ContextFinishes") == nil,
+    "changing RunContext stops the old execution context")
+contextSwitchScript.RunContext = Enum.RunContext.Server
+DARKZ_STEP(0)
+assert(ReplicatedStorage:GetAttribute("ContextStarts") == 2,
+    "changing RunContext to a supported server context starts a fresh thread")
+contextSwitchScript:Destroy()
 
 local detachedScript = Instance.new("Script")
 detachedScript.Source = [[
