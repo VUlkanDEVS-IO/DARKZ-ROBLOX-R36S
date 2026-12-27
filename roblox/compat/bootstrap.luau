@@ -373,6 +373,7 @@ local classParents = {
     Decal="Instance", Texture="Decal", Sound="Instance", Tool="Model", Accessory="Model",
     Highlight="Instance", ValueBase="Instance", BoolValue="ValueBase", NumberValue="ValueBase",
     IntValue="NumberValue", StringValue="ValueBase", ObjectValue="ValueBase",
+    Vector2Value="ValueBase", Vector3Value="ValueBase", Color3Value="ValueBase", CFrameValue="ValueBase",
 }
 local properties = {
     Object={},
@@ -389,6 +390,10 @@ local properties = {
         Color={kind="Color3",default=Color3.new(0.64,0.64,0.64)},Material={kind="enum",enum="Material",default=Enum.Material.Plastic},
         TopSurface={kind="enum",enum="SurfaceType",default=nil,optional=true},BottomSurface={kind="enum",enum="SurfaceType",default=nil,optional=true}},
     Part={Shape={kind="enum",enum="PartType",default=Enum.PartType.Block}},
+    MeshPart={MeshId={kind="string",default=""},TextureID={kind="string",default=""}},
+    Attachment={CFrame={kind="CFrame",default=CFrame.identity},Position={kind="Vector3",default=Vector3.new()},
+        Orientation={kind="Vector3",default=Vector3.new()},Visible={kind="boolean",default=false}},
+    Animation={AnimationId={kind="string",default=""}},
     Model={PrimaryPart={kind="optionalInstance",default=nil},WorldPivot={kind="CFrame",default=CFrame.identity}},
     Humanoid={WalkSpeed={kind="number",default=16,min=0},JumpPower={kind="number",default=50,min=0},
         JumpHeight={kind="number",default=7.2,min=0},HipHeight={kind="number",default=0},
@@ -425,6 +430,15 @@ local properties = {
     Tool={Enabled={kind="boolean",default=true},RequiresHandle={kind="boolean",default=true},CanBeDropped={kind="boolean",default=true}},
     Player={UserId={kind="number",default=0,min=0},DisplayName={kind="string",default=""}},
     ValueBase={Value={kind="variant",default=nil,optional=true}},
+    BoolValue={Value={kind="boolean",default=false}},
+    NumberValue={Value={kind="number",default=0}},
+    IntValue={Value={kind="integer",default=0}},
+    StringValue={Value={kind="string",default=""}},
+    ObjectValue={Value={kind="optionalInstance",default=nil,optional=true}},
+    Vector2Value={Value={kind="Vector2",default=Vector2.new()}},
+    Vector3Value={Value={kind="Vector3",default=Vector3.new()}},
+    Color3Value={Value={kind="Color3",default=Color3.new()}},
+    CFrameValue={Value={kind="CFrame",default=CFrame.identity}},
 }
 local function classIsA(className,expected)
     if expected=="Instance" then return true end
@@ -450,13 +464,15 @@ local function validateProperty(className,key,value)
     if kind=="string" or kind=="number" or kind=="boolean" or kind=="function" then valid=type(value)==kind
     elseif kind=="variant" then
         local t=type(value)
-        valid=t=="string" or t=="number" or t=="boolean" or isType(value,"Vector2") or isType(value,"Vector3")
-            or isType(value,"Color3") or isType(value,"CFrame") or isType(value,"UDim") or isType(value,"UDim2")
+        valid=t=="string" or t=="boolean" or (t=="number" and value==value and value~=math.huge and value~=-math.huge)
+            or isType(value,"Vector2") or isType(value,"Vector3") or isType(value,"Color3")
+            or isType(value,"CFrame") or isType(value,"UDim") or isType(value,"UDim2")
+    elseif kind=="integer" then valid=type(value)=="number" and value==value and value~=math.huge and value~=-math.huge and value%1==0
     elseif kind=="optionalInstance" then valid=value==nil or (type(value)=="table" and value._properties~=nil)
     elseif kind=="enum" then valid=isType(value,"EnumItem") and value._enumType==descriptor.enum
     else valid=isType(value,kind) end
     assert(valid,"[DARKZ] property "..className.."."..key.." expects "..(descriptor.enum or kind))
-    if kind=="number" then
+    if kind=="number" or kind=="integer" then
         assert(value==value and value~=math.huge and value~=-math.huge,"[DARKZ] property "..key.." must be finite")
         if descriptor.min then assert(value>=descriptor.min,"[DARKZ] property "..key.." below minimum") end
         if descriptor.max then assert(value<=descriptor.max,"[DARKZ] property "..key.." above maximum") end
@@ -604,6 +620,9 @@ local function makeObject(className,name)
                 if reconcileScriptLifecycle then reconcileScriptLifecycle(self) end
                 return
             end
+            if key=="RunContext" and classIsA(self._className,"BaseScript") and stopScript then
+                stopScript(self)
+            end
             self._properties[key]=value
             local signal=self._propertySignals[key]; if signal then signal:Fire() end
             self.Changed:Fire(key)
@@ -650,7 +669,8 @@ function objectMethods:SetAttribute(name,value)
     if value~=nil then
         local t=type(value)
         local supported=t=="string" or t=="boolean" or (t=="number" and value==value and value~=math.huge and value~=-math.huge)
-            or isType(value,"Vector3") or isType(value,"Color3") or isType(value,"CFrame")
+            or isType(value,"Vector2") or isType(value,"Vector3") or isType(value,"Color3")
+            or isType(value,"CFrame") or isType(value,"UDim") or isType(value,"UDim2")
         assert(supported,"unsupported attribute value")
     end
     local previous=self._attributes[name]
@@ -712,10 +732,10 @@ end
 
 -- Deterministic cooperative scheduler --------------------------------------
 local scheduler={now=0,_queue={},_nextId=0,maxQueue=4096,maxPerStep=256}
-local function enqueue(thread,wakeAt,args)
+local function enqueue(thread,wakeAt,args,waitStartedAt)
     assert(#scheduler._queue<scheduler.maxQueue,"[DARKZ] task queue limit exceeded")
     scheduler._nextId+=1
-    table.insert(scheduler._queue,{thread=thread,wakeAt=wakeAt,args=args or table.pack(),id=scheduler._nextId})
+    table.insert(scheduler._queue,{thread=thread,wakeAt=wakeAt,args=args or table.pack(),id=scheduler._nextId,waitStartedAt=waitStartedAt})
 end
 enqueueSignalWaiter=function(thread,args)
     if coroutine.status(thread)=="suspended" then enqueue(thread,scheduler.now,args) end
@@ -727,7 +747,7 @@ function task.spawn(callback,...)
 end
 function task.defer(callback,...) return task.spawn(callback,...) end
 function task.delay(seconds,callback,...)
-    assert(type(seconds)=="number" and seconds>=0 and type(callback)=="function","invalid task.delay arguments")
+    assert(type(seconds)=="number" and seconds>=0 and seconds==seconds and seconds<math.huge and type(callback)=="function","invalid task.delay arguments")
     local thread=coroutine.create(callback); enqueue(thread,scheduler.now+seconds,table.pack(...)); return thread
 end
 function task.wait(seconds)
@@ -741,22 +761,24 @@ function task.cancel(thread)
     if coroutine.status(thread)~="dead" then coroutine.close(thread) end
 end
 function DARKZ_STEP(dt,budget)
-    assert(type(dt)=="number" and dt>=0,"dt must be non-negative")
+    assert(type(dt)=="number" and dt>=0 and dt==dt and dt<math.huge,"dt must be finite and non-negative")
     scheduler.now+=dt
-    table.sort(scheduler._queue,function(a,b) if a.wakeAt==b.wakeAt then return a.id<b.id end; return a.wakeAt<b.wakeAt end)
     local resumed=0; budget=math.min(budget or scheduler.maxPerStep,scheduler.maxPerStep)
     while resumed<budget and #scheduler._queue>0 do
+        table.sort(scheduler._queue,function(a,b) if a.wakeAt==b.wakeAt then return a.id<b.id end; return a.wakeAt<b.wakeAt end)
         local item=scheduler._queue[1]
         if item.wakeAt>scheduler.now then break end
         table.remove(scheduler._queue,1)
         if coroutine.status(item.thread)~="dead" then
-            local result=table.pack(coroutine.resume(item.thread,table.unpack(item.args,1,item.args.n)))
+            local resumeArgs=item.args
+            if item.waitStartedAt~=nil then resumeArgs=table.pack(math.max(0,scheduler.now-item.waitStartedAt)) end
+            local result=table.pack(coroutine.resume(item.thread,table.unpack(resumeArgs,1,resumeArgs.n)))
             if not result[1] then safeWarn("task failed: "..tostring(result[2]))
             elseif coroutine.status(item.thread)~="dead" then
                 local yielded=result[2]
                 if type(yielded)=="table" and yielded.__darkz_wait then
                     local delay=yielded.seconds or 0
-                    enqueue(item.thread,scheduler.now+delay,table.pack(delay))
+                    enqueue(item.thread,scheduler.now+delay,table.pack(),scheduler.now)
                 end
             end
             resumed+=1
