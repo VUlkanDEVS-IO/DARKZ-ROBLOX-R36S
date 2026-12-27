@@ -263,6 +263,8 @@ assert(not pcall(function() TweenService:SmoothDamp(0, 1, 0, -1) end), "negative
 assert(not pcall(function() TweenService:SmoothDamp(0, 1, 0, 1, -1) end), "maxSpeed must be non-negative")
 assert(not pcall(function() TweenService:SmoothDamp(0, 1, 0, 1, nil, 0/0) end), "dt must be finite")
 assert(not pcall(function() TweenService:SmoothDamp(0, Vector3.one, 0, 1) end), "input value types must match")
+assert(not pcall(function() TweenService:SmoothDamp(CFrame.new(0/0,0,0),CFrame.identity,CFrame.identity,1) end),
+    "CFrame SmoothDamp rejects non-finite positions")
 assert(not pcall(function() TweenService:SmoothDamp(0, 1, Vector3.zero, 1) end),
     "velocity type must match current and target")
 local targetCFrame = CFrame.new(10, 3, -2) * CFrame.Angles(0, math.rad(90), 0)
@@ -467,6 +469,24 @@ assert(overshootTween.PlaybackState==Enum.PlaybackState.Completed)
 assert(overshootPart.CFrame.Position==Vector3.new(10,0,0) and overshootPart.Transparency==1)
 overshootTween:Destroy()
 overshootPart:Destroy()
+
+local sizeOvershootPart=Instance.new("Part")
+sizeOvershootPart.Size=Vector3.one
+local sizeOvershootTween=TweenService:Create(sizeOvershootPart,
+    TweenInfo.new(1,Enum.EasingStyle.Back,Enum.EasingDirection.Out),
+    {Size=Vector3.zero})
+sizeOvershootTween:Play()
+DARKZ_STEP(0.5)
+assert(sizeOvershootPart.Size.X>=0 and sizeOvershootPart.Size.Y>=0 and sizeOvershootPart.Size.Z>=0)
+assert(sizeOvershootTween.PlaybackState==Enum.PlaybackState.Playing,
+    "BasePart.Size easing overshoot clamps instead of cancelling")
+DARKZ_STEP(0.5)
+assert(sizeOvershootTween.PlaybackState==Enum.PlaybackState.Completed and sizeOvershootPart.Size==Vector3.zero)
+assert(not pcall(function()
+    TweenService:Create(sizeOvershootPart,TweenInfo.new(1),{Size=Vector3.new(-1,1,1)})
+end),"Create rejects negative BasePart.Size goal components")
+sizeOvershootTween:Destroy()
+sizeOvershootPart:Destroy()
 
 -- Zero duration with an infinite repeat is finite in the headless host: no
 -- scheduler time exists to advance another cycle, so the endpoint is applied once.
