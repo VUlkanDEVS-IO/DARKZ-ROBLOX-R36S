@@ -52,6 +52,8 @@ assert(#added == 0 and tagNamesAdded == 0, "detached tags must not enter live co
 
 detached.Parent = Workspace
 assert(#added == 1 and added[1] == detached)
+assert(tagNamesAdded == 0, "global TagAdded is deferred to the next scheduler resumption")
+DARKZ_STEP(0)
 assert(tagNamesAdded == 1)
 assert(#CollectionService:GetTagged(tag) == 1 and CollectionService:GetTagged(tag)[1] == detached)
 assert(table.find(CollectionService:GetAllTags(), tag) ~= nil)
@@ -70,6 +72,8 @@ assert(tagNamesRemoved == 0, "TagRemoved waits until the last live instance leav
 
 CollectionService:RemoveTag(secondTagged, tag)
 assert(#removed == 2 and removed[2] == secondTagged)
+assert(tagNamesRemoved == 0, "global TagRemoved is deferred to the next scheduler resumption")
+DARKZ_STEP(0)
 assert(tagNamesRemoved == 1)
 assert(not table.find(CollectionService:GetAllTags(), tag))
 assert(#CollectionService:GetTagged(tag) == 0)
@@ -207,13 +211,16 @@ assert(DARKZ_FIRE_CONTEXT_ACTION("DARKZ_TEST_ACTION", Enum.UserInputState.Begin,
 assert(actionCalls == 1 and lastActionName == "DARKZ_TEST_ACTION")
 assert(lastActionState == Enum.UserInputState.Begin and lastActionInput == "synthetic-input")
 ContextActionService:SetTitle("DARKZ_TEST_ACTION", "Interact")
+ContextActionService:SetDescription("DARKZ_TEST_ACTION", "DARKZ offline test")
 ContextActionService:SetImage("DARKZ_TEST_ACTION", "rbxassetid://1")
 ContextActionService:SetPosition("DARKZ_TEST_ACTION", UDim2.fromOffset(8, 9))
 local actionInfo = ContextActionService:GetBoundActionInfo("DARKZ_TEST_ACTION")
 assert(actionInfo.title == "Interact" and actionInfo.image == "rbxassetid://1")
+assert(actionInfo.description == "DARKZ offline test" and actionInfo.createTouchButton == false)
+assert(actionInfo.stackOrder > 0)
 assert(actionInfo.position.X.Scale == 0 and actionInfo.position.X.Offset == 8
     and actionInfo.position.Y.Scale == 0 and actionInfo.position.Y.Offset == 9)
-assert(#actionInfo.inputTypes == 2 and actionInfo.priorityLevel == 0)
+assert(#actionInfo.inputTypes == 2 and actionInfo.priorityLevel == 2000)
 local allActions = ContextActionService:GetAllBoundActionInfo()
 assert(allActions.DARKZ_TEST_ACTION ~= nil)
 ContextActionService:BindActionAtPriority("DARKZ_TEST_ACTION", function() return Enum.ContextActionResult.Pass end,
