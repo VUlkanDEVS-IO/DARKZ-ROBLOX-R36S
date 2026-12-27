@@ -627,7 +627,7 @@ local classParents = {
     AlignOrientation="Constraint", VectorForce="Constraint", LinearVelocity="Constraint",
     AngularVelocity="Constraint", Torque="Constraint", PlaneConstraint="Constraint",
     NoCollisionConstraint="Instance",
-    BloomEffect="Instance", BlurEffect="Instance", ColorCorrectionEffect="Instance",
+    ParticleEmitter="Instance", BloomEffect="Instance", BlurEffect="Instance", ColorCorrectionEffect="Instance",
     ColorGradingEffect="Instance", DepthOfFieldEffect="Instance", SunRaysEffect="Instance",
     BrickColorValue="ValueBase", RayValue="ValueBase", IntConstrainedValue="ValueBase",
     DoubleConstrainedValue="ValueBase", BinaryStringValue="ValueBase",
@@ -686,7 +686,7 @@ local properties = {
         CanTouch={kind="boolean",default=true},CanQuery={kind="boolean",default=true},CastShadow={kind="boolean",default=true},
         Massless={kind="boolean",default=false},Transparency={kind="number",default=0,min=0,max=1},
         LocalTransparencyModifier={kind="number",default=0,min=0,max=1},Reflectance={kind="number",default=0,min=0,max=1},
-        Size={kind="Vector3",default=Vector3.new(4,1,2)},Position={kind="Vector3",default=nil,optional=true},
+        Size={kind="Vector3",default=Vector3.new(4,1.2,2)},Position={kind="Vector3",default=nil,optional=true},
         CFrame={kind="CFrame",default=CFrame.identity},PivotOffset={kind="CFrame",default=CFrame.identity},
         Color={kind="Color3",default=Color3.new(0.64,0.64,0.64)},Material={kind="enum",enum="Material",default=Enum.Material.Plastic},
         TopSurface={kind="enum",enum="SurfaceType",default=nil,optional=true},BottomSurface={kind="enum",enum="SurfaceType",default=nil,optional=true}},
@@ -754,7 +754,7 @@ local properties = {
         ClipsDescendants={kind="boolean",default=false},SizeConstraint={kind="enum",enum="SizeConstraint",default=nil,optional=true}},
     LayerCollector={Enabled={kind="boolean",default=true},ResetOnSpawn={kind="boolean",default=true},ZIndexBehavior={kind="enum",enum="ZIndexBehavior",default=nil,optional=true}},
     TextLabel={Text={kind="string",default=""},TextColor3={kind="Color3",default=Color3.new(0,0,0)},
-        TextTransparency={kind="number",default=0,min=0,max=1},TextSize={kind="number",default=14,min=1},
+        TextTransparency={kind="number",default=0,min=0,max=1},TextSize={kind="number",default=8,min=1},
         Font={kind="enum",enum="Font",default=Enum.Font.Legacy},TextScaled={kind="boolean",default=false},
         TextWrapped={kind="boolean",default=false},RichText={kind="boolean",default=false},TextXAlignment={kind="enum",enum="TextXAlignment",default=nil,optional=true},
         TextYAlignment={kind="enum",enum="TextYAlignment",default=nil,optional=true}},
@@ -1057,8 +1057,15 @@ local function makeObject(className,name)
             if value then table.insert(value._children,self) end
             if old then old.ChildRemoved:Fire(self) end
             if value then value.ChildAdded:Fire(self) end
-            -- AncestryChanged is delivered leaf-first, with the changed root last.
-            for index=#descendants,1,-1 do descendants[index].AncestryChanged:Fire(self,value) end
+            -- AncestryChanged uses post-order depth-first traversal: deepest
+            -- descendants first, then each ancestor, with the changed root last.
+            local ancestryOrder={}
+            local function collectAncestryOrder(node)
+                for _,child in ipairs(node._children) do collectAncestryOrder(child) end
+                table.insert(ancestryOrder,node)
+            end
+            collectAncestryOrder(self)
+            for _,descendant in ipairs(ancestryOrder) do descendant.AncestryChanged:Fire(self,value) end
             self.Changed:Fire("Parent")
             local signal=self._propertySignals.Parent
             if signal then signal:Fire() end
@@ -1134,7 +1141,7 @@ local function makeObject(className,name)
             -- Roblox's property bridge performs several permissive conversions
             -- before validation. Keep the conversion local to property writes;
             -- method arguments remain strictly typed.
-            if descriptor.kind=="boolean" and classIsA(self._className,"BasePart") then
+            if descriptor.kind=="boolean" and (classIsA(self._className,"BasePart") or key=="Sandboxed") then
                 value=value~=nil and value~=false
             elseif (descriptor.kind=="number" or descriptor.kind=="integer")
                 and classIsA(self._className,"BasePart") then
