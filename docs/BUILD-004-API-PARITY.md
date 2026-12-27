@@ -29,6 +29,26 @@ An API is not considered implemented merely because a global, class, method, pro
 
 The current bootstrap does not provide a Roblox renderer, physics engine, audio engine, real input stack, network transport, replication, full DataModel lifecycle, authentication, or a real Roblox client.
 
+## Implemented checkpoint — core runtime (2026-12-27)
+
+The following behavior has been implemented in `roblox/compat/bootstrap.luau` and exercised by `tests/roblox_core_build004.luau`:
+
+- Instance tree and metadata: an expanded class-parent graph, typed descriptors for Workspace, BasePart/Part/MeshPart, Model, Humanoid, Camera, GuiBase/GuiObject and common UI classes, plus Sound, Tool, Player and ValueBase families. Direct child lookup by member name is supported.
+- Parenting/ancestry: subtree-aware `AncestryChanged` propagation with the moved root and new Parent as callback arguments; `DescendantRemoving` is emitted before hierarchy mutation (root first); `ChildRemoved` occurs after the Parent update; `ChildAdded` and `DescendantAdded` occur after insertion. Shared ancestors that still contain the moved subtree are filtered from descendant enter/leave notifications. Reentrant Parent mutation is blocked during pre-removal notifications.
+- Signals: `Connect`, `Disconnect`, `Once`, `Wait`, snapshot-safe disconnect during firing, callback error isolation and scheduler-based waiter resumption.
+- Script/module execution: isolated per-container global environments, ModuleScript caching and explicit cache clearing, cycle/error cleanup, Script auto-start for the supported server contexts, stop/restart on Enabled/Disabled changes, RunContext.Server, cancellation on Destroy, and continuation when a running Script is unparented. LocalScript client execution remains unavailable in this server-only host.
+- DataModel/local services: an expanded offline service set and deterministic `BindToClose` shutdown callbacks.
+- Typed instances: validated IntValue/BoolValue/NumberValue/StringValue/ObjectValue and Vector/Color/CFrame value objects. BasePart Position and CFrame are kept coherent. Attribute signals support the modeled value types.
+
+### Verification evidence
+
+- Native Luau host and static AArch64/QEMU both passed the Build 003 smoke suite and Build 004 core regression suite in GitHub Actions run [#52128293489](https://github.com/VUlkanDEVS-IO/DARKZ-ROBLOX-R36S/actions/runs/52128293489), head `10b0bfbd179d2cb5519c735bee60cb3a873b45d4`.
+- Run #52128293489 also passed the VM execution-time and memory-limit checks, ARM64 binary checks, assembled ArkOS bundle test and QEMU execution of the packaged bundle.
+- A later change to the capability manifest is being verified separately; this checkpoint does not mark the overall API program complete.
+- No physical R36S test has been performed yet. QEMU evidence is not hardware validation.
+
+This checkpoint is a tested compatibility subset, not a claim of full Roblox API parity. Event order is deterministic and regression-tested; platform-specific engine behaviors, deferred signal modes, renderer/physics/input/audio, networking/replication and client contexts remain outside the implemented contract.
+
 ## Build 004 workstreams and release gates
 
 | Workstream | Scope | Initial status | Completion gate |
