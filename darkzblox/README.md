@@ -92,3 +92,12 @@ The creator workspace is available at `/darkzblox/studio.html`. Engine preview 0
 The Worker package endpoints accept ZIP uploads at `POST /api/studio/projects/:id/package`, retrieve owner packages at `GET /api/studio/projects/:id/package`, and serve published packages at `GET /api/catalog/:slug/package`.
 
 For binary storage, activate Cloudflare R2 in the account dashboard, create a bucket named `darkzblox-games`, and bind it to the Worker as `GAMES_BUCKET` (R2 bucket binding). The existing D1 binding remains `DB`. Until R2 is activated and the binding is attached, package uploads return HTTP 503 and publication remains blocked.
+
+
+## Authoritative multiplayer server preview 0.2.3
+
+The separate game server is deployed at [DARKZ Game Runtime](https://darkz-game-runtime.enzolas140.workers.dev/health). It uses Cloudflare Durable Objects, hibernatable WebSockets, the existing DARK LOGIN session database, single-use connection tickets and server-side Luau (\`luau-web@1.5.1\`). The Studio page loads \`game-client.js\`, which exposes \`DARKZ_GAME.connect({ slug, roomId })\` and uses the current DARK LOGIN token from the configured session storage key.
+
+The server is authoritative for room membership, readiness, chat, movement inputs and state snapshots. It loads only server scripts from a published project's \`manifest.scripts\` and executes them in a room-local Luau VM, outside the browser. See [backend/game-runtime/README.md](../backend/game-runtime/README.md) for the protocol, API and limitations.
+
+**Deployment boundary:** the Worker and Durable Object namespace are deployed and the health check succeeds. Actual game joins are blocked until Cloudflare R2 is enabled and the \`darkzblox-games\` bucket is bound to the existing auth Worker; no published game package is available yet. The account is on Workers Free (10 ms CPU per invocation), so this is a private preview and not a public arbitrary-script hosting service.
