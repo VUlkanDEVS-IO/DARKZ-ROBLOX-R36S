@@ -1,5 +1,20 @@
 print("DARKZ Build 004 core parity tests")
 
+for _, capability in ipairs({
+    "AncestryChangedPropagation", "DescendantEvents", "ParentEventOrdering",
+    "SharedAncestorFiltering", "SignalConnect", "SignalDisconnect", "SignalOnce",
+    "SignalWait", "SignalWaitCancellation", "ScriptLifecycle", "ModuleScriptCache",
+    "ScriptEnvironmentIsolation", "InstanceTags", "CollectionServiceTagSubset",
+    "FindFirstDescendant", "WaitForChild", "CloneArchivableSemantics",
+    "ParentLockAfterDestroy", "InstanceNewParent", "ConstraintPropertyModel",
+    "ProximityPromptPropertyModel", "ClickDetectorPropertyModel",
+    "GuiLayoutPropertyModel", "ScrollingFramePropertyModel", "LightingPropertyModel"
+}) do
+    assert(DARKZ_CAPABILITIES[capability] == true, "missing tested capability flag: " .. capability)
+end
+assert(DARKZ_CAPABILITIES.Rendering == false and DARKZ_CAPABILITIES.Physics == false)
+assert(DARKZ_CAPABILITIES.Networking == false and DARKZ_CAPABILITIES.LocalScriptClientExecution == false)
+
 local Workspace = game:GetService("Workspace")
 local ServerScriptService = game:GetService("ServerScriptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
