@@ -93,7 +93,7 @@ function renderAuth(){
  $("#demo-auth-note").hidden=ONLINE;$("#demo-auth-note").innerHTML=ONLINE?"<strong>Conta DARKZ</strong><span>Autenticação conectada ao serviço DARKZ.</span>":"<strong>Login local</strong><span>O usuário, a senha em hash, o avatar e o perfil ficam neste navegador. Não é uma conta na nuvem.</span>";
  $("#auth-username-field").hidden=ONLINE&&!signup;$("#auth-display-field").hidden=!signup;$("#auth-email-field").hidden=!ONLINE;
  $("#auth-password-field").hidden=false;$("#auth-password").disabled=false;$("#auth-password").required=true;$("#auth-password").autocomplete=signup?"new-password":"current-password";
- $("#auth-username").required=true;$("#auth-username").placeholder=signup?"Escolha um nome de usuário":"Seu nome de usuário";$("#auth-username-field span").textContent=signup?"Nome de usuário":"Usuário";
+ $("#auth-username").required=!ONLINE||signup;$("#auth-username").placeholder=signup?"Escolha um nome de usuário":"Seu nome de usuário";$("#auth-username-field span").textContent=signup?"Nome de usuário":"Usuário";
  $("#auth-display-name").required=false;$("#auth-email").required=ONLINE;
  $("#auth-submit").textContent=ONLINE?(signup?"Criar conta DARKZ":"Entrar"):(signup?"Criar conta":"Entrar");
  $("#auth-legal").textContent=ONLINE?"A autenticação é processada pela API DARKZ via HTTPS.":"A senha é armazenada somente como hash local neste navegador. Recuperação em outro dispositivo exige o backend DARK LOGIN.";
@@ -145,7 +145,7 @@ async function saveProfile(e){
  const button=$("#profile-form button[type=submit]");button.disabled=true;
  try{
   let avatarUrl=state.profile.avatarUrl||"";
-  if(ONLINE&&state.avatarFile){const fd=new FormData();fd.append("avatar",state.avatarFile);const up=await api("/v1/me/avatar",{method:"POST",body:fd});avatarUrl=up.avatarUrl||up.url||avatarUrl;}else if(state.avatarPreview)avatarUrl=state.avatarPreview;
+  if(ONLINE&&state.avatarFile){const fd=new FormData();fd.append("avatar",state.avatarFile);const up=await api("/v1/me/avatar",{method:"POST",body:fd});avatarUrl=up.avatarUrl||up.url||avatarUrl;}else{avatarUrl=state.avatarPreview||"";}
   const patch={username,displayName,bio,avatarColor:state.avatarColor,avatarPreset:state.avatarPreset,avatarUrl};
   if(ONLINE){const result=await api("/v1/me/profile",{method:"PATCH",body:JSON.stringify(patch)});state.profile={...(result.user||result.profile||state.profile),...patch,demo:false};}
   else{state.profile={...state.profile,...patch,demo:true};localStorage.setItem(PROFILE_KEY,JSON.stringify(state.profile));}
@@ -187,7 +187,7 @@ function downloadDzxp(){
  const manifest={format:"DARKZBLOX-DZXP",formatVersion:1,packageType:"project-specification",project:{id:"dzxp-"+Date.now(),title:p.title,category:p.category,status:"Em desenvolvimento",creator:p.creator,description:p.description,prompt},target:{device:"R36S",resolution:{width:640,height:480},architecture:"aarch64",soc:"RK3326",cpu:"Cortex-A35",memoryMb:1024,gpu:"Mali-G31",graphicsApi:"OpenGL ES 2.0 target",controls:{confirm:"B",back:"A",directional:"D-Pad"},performance:["assets leves","memória controlada","frame pacing estável"]},files:[{path:"project.json",kind:"manifest"},{path:"README.txt",kind:"instructions"}],limitations:["Este arquivo é um manifesto/especificação e não contém um jogo executável.","A geração de código por IA e a compilação para o runtime DARKZ ainda precisam ser conectadas."]};
  const blob=new Blob([JSON.stringify(manifest,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=p.title.toLowerCase().replace(/[^a-z0-9]+/g,"-")+".dzxp";document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);
  if(!state.profile){notify("Projeto-base exportado. Entre para salvar em Meus Jogos.");return;}
- const mine=userGames(),id="user-"+manifest.project.id,entry={id,title:p.title,creator:p.creator,status:"Em desenvolvimento",category:p.category,description:p.description,tags:[p.category,"Projeto R36S"],art:"art-custom",mark:p.title.toUpperCase().slice(0,18),sub:"DARKZ ORIGINAL",filters:[],listed:$("#publish-catalog").checked};
+ const mine=userGames(),id="user-"+manifest.project.id,entry={id,title:p.title,creator:p.creator,status:"Em desenvolvimento",category:p.category,description:p.description,tags:[p.category,"Projeto R36S"],art:"art-custom",mark:p.title.toUpperCase().slice(0,18),sub:"DARKZ ORIGINAL",filters:[p.category],listed:$("#publish-catalog").checked};
  mine.unshift(entry);saveUserGames(mine);renderCatalog();renderProfileCollections();notify("Projeto-base exportado e salvo em Meus Jogos"+(entry.listed?" e no catálogo local.":"."));
 }
 function init(){
