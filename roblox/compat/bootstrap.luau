@@ -963,8 +963,16 @@ DARKZ_CAPABILITIES={
     LuauVM=true,InstanceTree=true,ClassPropertyValidation=true,Signals=true,
     BindableEvent=true,BindableFunction=true,Enum=true,CFrameMath=true,
     ModuleScripts=true,ScriptLoading=true,MemoryLimit=true,ExecutionTimeLimit=true,
+    -- Build 004: behavior covered by tests/roblox_core_build004.luau.
+    AncestryChangedPropagation=true,DescendantEvents=true,ParentEventOrdering=true,
+    SharedAncestorFiltering=true,DirectChildLookup=true,
+    SignalConnect=true,SignalDisconnect=true,SignalOnce=true,SignalWait=true,
+    ScriptLifecycle=true,RunContextServer=true,ModuleScriptCache=true,
+    ScriptEnvironmentIsolation=true,DataModelServices=true,TypedValueObjects=true,
+    ExpandedClassHierarchy=true,ExpandedPropertyDescriptors=true,
+    -- Explicit platform/runtime boundaries; these are not faked by the host.
     Rendering=false,Physics=false,Networking=false,Replication=false,
-    RobloxAuthentication=false,RobloxEngine=false,
+    RobloxAuthentication=false,RobloxEngine=false,LocalScriptClientExecution=false,
 }
 print("[DARKZ] Runtime ready: Instances, validated properties, Bindables, Enum, CFrame, Modules")
 
