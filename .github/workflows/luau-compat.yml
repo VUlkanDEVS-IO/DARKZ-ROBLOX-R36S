@@ -12,6 +12,7 @@ on:
       - "roblox/run-luau.sh"
       - "roblox/README-ARKOS.md"
       - "tests/roblox_compat_smoke.luau"
+      - "tests/roblox_core_build004.luau"
       - "tests/runtime_*.luau"
       - "third_party/luau/**"
       - ".github/workflows/luau-compat.yml"
@@ -25,6 +26,7 @@ on:
       - "roblox/run-luau.sh"
       - "roblox/README-ARKOS.md"
       - "tests/roblox_compat_smoke.luau"
+      - "tests/roblox_core_build004.luau"
       - "tests/runtime_*.luau"
       - "third_party/luau/**"
       - ".github/workflows/luau-compat.yml"
@@ -52,6 +54,7 @@ jobs:
       - name: Run compatibility regression tests
         run: |
           ./build/luau-compat/darkz-luau-host roblox/compat/bootstrap.luau tests/roblox_compat_smoke.luau 64 5000
+          ./build/luau-compat/darkz-luau-host roblox/compat/bootstrap.luau tests/roblox_core_build004.luau 64 5000
       - name: Verify execution-time budget
         run: |
           set +e
@@ -99,6 +102,7 @@ jobs:
       - name: Execute ARM64 runtime under QEMU user mode
         run: |
           qemu-aarch64 build/arkos-arm64/darkz-luau-host roblox/compat/bootstrap.luau tests/roblox_compat_smoke.luau 64 5000
+          qemu-aarch64 build/arkos-arm64/darkz-luau-host roblox/compat/bootstrap.luau tests/roblox_core_build004.luau 64 5000
       - name: Assemble ArkOS runtime bundle
         run: |
           mkdir -p build/arkos-package/roblox/bin
@@ -107,12 +111,14 @@ jobs:
           install -m 755 build/arkos-arm64/darkz-luau-host build/arkos-package/roblox/bin/darkz-luau-host
           install -m 644 roblox/compat/bootstrap.luau build/arkos-package/roblox/compat/bootstrap.luau
           install -m 644 tests/roblox_compat_smoke.luau build/arkos-package/roblox/examples/compat-smoke.luau
+          install -m 644 tests/roblox_core_build004.luau build/arkos-package/roblox/examples/core-build004.luau
           install -m 755 roblox/run-luau.sh build/arkos-package/roblox/run-luau.sh
           install -m 644 roblox/README-ARKOS.md build/arkos-package/roblox/README-ARKOS.md
           tar -czf build/darkz-luau-runtime-arkos-arm64-alpha.tar.gz -C build/arkos-package roblox
       - name: Test assembled ArkOS bundle
         run: |
           qemu-aarch64 build/arkos-package/roblox/bin/darkz-luau-host build/arkos-package/roblox/compat/bootstrap.luau build/arkos-package/roblox/examples/compat-smoke.luau 64 5000
+          qemu-aarch64 build/arkos-package/roblox/bin/darkz-luau-host build/arkos-package/roblox/compat/bootstrap.luau build/arkos-package/roblox/examples/core-build004.luau 64 5000
       - name: Publish ARM64 runtime bundle
         uses: actions/upload-artifact@v4
         with:
