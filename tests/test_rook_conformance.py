@@ -1,5 +1,8 @@
 import importlib.util
+import io
 import unittest
+from unittest import mock
+import urllib.error
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "tools/rook_conformance/run.py"
@@ -24,6 +27,19 @@ class RookConformanceAdapterTests(unittest.TestCase):
         self.assertIn("DARKZ_SIGNAL_BEHAVIOR = 'immediate'", immediate)
         self.assertIn("__DARKZ_ROOK_LOG__", source)
         self.assertIn("log('hello')", source)
+
+    def test_fetch_retries_transient_github_503(self):
+        unavailable = urllib.error.HTTPError(
+            "https://raw.githubusercontent.com/pinned", 503,
+            "Backend.max_conn reached", {}, None
+        )
+        with mock.patch.object(
+            RUNNER.urllib.request, "urlopen",
+            side_effect=[unavailable, io.BytesIO(b"pinned content")],
+        ) as urlopen, mock.patch.object(RUNNER.time, "sleep") as sleep:
+            self.assertEqual(RUNNER.fetch("https://raw.githubusercontent.com/pinned"), "pinned content")
+        self.assertEqual(urlopen.call_count, 2)
+        sleep.assert_called_once()
 
     def test_lock_is_pinned_and_case_ids_are_unique(self):
         import json
