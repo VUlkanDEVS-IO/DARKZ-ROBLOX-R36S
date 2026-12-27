@@ -16,6 +16,11 @@ on:
       - "tests/roblox_services_build004.luau"
       - "tests/roblox_instance_families_build004.luau"
       - "docs/roblox-api-manifest.json"
+      - "docs/api-diff.json"
+      - "docs/api-diff.md"
+      - "tools/api_generator/**"
+      - "tests/test_api_generator.py"
+      - "roblox/api/generated/**"
       - "tests/runtime_*.luau"
       - "third_party/luau/**"
       - ".github/workflows/luau-compat.yml"
@@ -41,6 +46,25 @@ permissions:
   contents: read
 
 jobs:
+  api-metadata-generator:
+    name: Generate and verify Roblox API metadata
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Run generator unit tests
+        run: |
+          python3 -m unittest discover -s tests -p 'test_api_generator.py' -v
+      - name: Download pinned Roblox API dump
+        run: |
+          curl --fail --location --retry 3 \
+            https://raw.githubusercontent.com/MaximumADHD/Roblox-Client-Tracker/5537d49416ca9ad4093ad21ab29392dd435c92c6/API-Dump.json \
+            --output /tmp/API-Dump.json
+      - name: Regenerate and verify committed metadata
+        run: |
+          python3 tools/api_generator/generate.py --api-dump /tmp/API-Dump.json
+          python3 tools/api_generator/generate.py --api-dump /tmp/API-Dump.json --check
+
   host-runtime-tests:
     name: Build and test native Luau runtime
     runs-on: ubuntu-24.04
@@ -119,6 +143,7 @@ jobs:
           mkdir -p build/arkos-package/roblox/compat
           mkdir -p build/arkos-package/roblox/examples
           mkdir -p build/arkos-package/roblox/api
+          mkdir -p build/arkos-package/roblox/api/generated
           python3 -m json.tool docs/roblox-api-manifest.json >/dev/null
           install -m 755 build/arkos-arm64/darkz-luau-host build/arkos-package/roblox/bin/darkz-luau-host
           install -m 644 roblox/compat/bootstrap.luau build/arkos-package/roblox/compat/bootstrap.luau
@@ -127,6 +152,7 @@ jobs:
           install -m 644 tests/roblox_services_build004.luau build/arkos-package/roblox/examples/services-build004.luau
           install -m 644 tests/roblox_instance_families_build004.luau build/arkos-package/roblox/examples/instance-families-build004.luau
           install -m 644 docs/roblox-api-manifest.json build/arkos-package/roblox/api/manifest.json
+          cp -a roblox/api/generated/. build/arkos-package/roblox/api/generated/
           install -m 755 roblox/run-luau.sh build/arkos-package/roblox/run-luau.sh
           install -m 644 roblox/README-ARKOS.md build/arkos-package/roblox/README-ARKOS.md
           tar -czf build/darkz-luau-runtime-arkos-arm64-alpha.tar.gz -C build/arkos-package roblox
@@ -135,6 +161,10 @@ jobs:
           qemu-aarch64 build/arkos-package/roblox/bin/darkz-luau-host build/arkos-package/roblox/compat/bootstrap.luau build/arkos-package/roblox/examples/compat-smoke.luau 64 5000
           test -s build/arkos-package/roblox/api/manifest.json
           python3 -m json.tool build/arkos-package/roblox/api/manifest.json >/dev/null
+          python3 -m json.tool build/arkos-package/roblox/api/generated/classes/index.json >/dev/null
+          python3 -m json.tool build/arkos-package/roblox/api/generated/enums.json >/dev/null
+          python3 -m json.tool build/arkos-package/roblox/api/generated/signatures/index.json >/dev/null
+          test -s build/arkos-package/roblox/api/generated/api_metadata.luau
           qemu-aarch64 build/arkos-package/roblox/bin/darkz-luau-host build/arkos-package/roblox/compat/bootstrap.luau build/arkos-package/roblox/examples/core-build004.luau 64 5000
           qemu-aarch64 build/arkos-package/roblox/bin/darkz-luau-host build/arkos-package/roblox/compat/bootstrap.luau build/arkos-package/roblox/examples/services-build004.luau 64 5000
           qemu-aarch64 build/arkos-package/roblox/bin/darkz-luau-host build/arkos-package/roblox/compat/bootstrap.luau build/arkos-package/roblox/examples/instance-families-build004.luau 64 5000
