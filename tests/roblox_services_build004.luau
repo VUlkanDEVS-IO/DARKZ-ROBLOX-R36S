@@ -249,6 +249,7 @@ assert(tweenPart.Transparency == 1)
 -- TweenService interpolates the documented value-type subset without a
 -- renderer: Color3, CFrame, UDim2, EnumItem and boolean endpoint values.
 local typedPart = Instance.new("Part", Workspace)
+typedPart.Color = Color3.new(0, 0, 0)
 local typedFrame = Instance.new("Frame")
 local typedInfo = TweenInfo.new(2, Enum.EasingStyle.Linear)
 local typedTween = TweenService:Create(typedPart, typedInfo, {
