@@ -473,6 +473,26 @@ function CFrame:Lerp(goal,alpha)
     local r=quaternionToRotation(ax*s0+bx*s1,ay*s0+by*s1,az*s0+bz*s1,aw*s0+bw*s1)
     return newCFrame(self._p:Lerp(goal._p,alpha),r)
 end
+local function cframeTweenLerp(startFrame,goalFrame,alpha)
+    -- Tween easings may intentionally overshoot [0,1] (Back/Elastic).
+    -- Keep ordinary CFrame:Lerp clamped, but allow property tweens to
+    -- extrapolate both translation and quaternion rotation.
+    local ax,ay,az,aw=rotationToQuaternion(startFrame._r)
+    local bx,by,bz,bw=rotationToQuaternion(goalFrame._r)
+    local dot=ax*bx+ay*by+az*bz+aw*bw
+    if dot<0 then dot=-dot; bx,by,bz,bw=-bx,-by,-bz,-bw end
+    local s0,s1
+    if dot>0.9995 then s0=1-alpha; s1=alpha
+    else
+        local theta=math.acos(math.clamp(dot,-1,1))
+        local sinTheta=math.sin(theta)
+        s0=math.sin((1-alpha)*theta)/sinTheta
+        s1=math.sin(alpha*theta)/sinTheta
+    end
+    local rotation=quaternionToRotation(
+        ax*s0+bx*s1,ay*s0+by*s1,az*s0+bz*s1,aw*s0+bw*s1)
+    return newCFrame(startFrame.Position:Lerp(goalFrame.Position,alpha),rotation)
+end
 CFrame.identity=newCFrame()
 
 -- Runtime types and property descriptors -----------------------------------
@@ -1809,8 +1829,8 @@ local function tweenInterpolate(startValue,goalValue,alpha)
     if type(startValue)=="number" then return startValue+(goalValue-startValue)*alpha end
     if type(startValue)=="boolean" then return alpha>=1 and goalValue or startValue end
     local kind=rawget(startValue,"_darkzType")
-    if kind=="Vector2" or kind=="Vector2int16" or kind=="Vector3" or kind=="Color3"
-        or kind=="CFrame" or kind=="Rect" then
+    if kind=="CFrame" then return cframeTweenLerp(startValue,goalValue,alpha) end
+    if kind=="Vector2" or kind=="Vector2int16" or kind=="Vector3" or kind=="Color3" or kind=="Rect" then
         return startValue:Lerp(goalValue,alpha)
     end
     if kind=="UDim" then
@@ -2100,7 +2120,13 @@ stepTweens=function(dt)
                             local interpolationAlpha=(type(startValue)=="boolean"
                                 or (type(startValue)=="table" and rawget(startValue,"_darkzType")=="EnumItem"))
                                 and discreteAlpha or eased
-                            data.instance[property]=tweenInterpolate(startValue,goal,interpolationAlpha)
+                            local interpolated=tweenInterpolate(startValue,goal,interpolationAlpha)
+                            local descriptor=findDescriptor(data.instance.ClassName,property)
+                            if type(interpolated)=="number" and descriptor then
+                                if descriptor.min then interpolated=math.max(descriptor.min,interpolated) end
+                                if descriptor.max then interpolated=math.min(descriptor.max,interpolated) end
+                            end
+                            data.instance[property]=interpolated
                         end
                     end)
                     if not ok then
