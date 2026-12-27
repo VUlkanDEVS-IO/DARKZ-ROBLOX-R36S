@@ -74,6 +74,7 @@ oldParent.ChildRemoved:Connect(function(child)
     assert(child == moving and child.Parent == newParent, "ChildRemoved observes the committed new parent")
     table.insert(sequence, "child-removed")
 end)
+local rootAncestryConnectionData, leafAncestryConnectionData
 local rootAncestryConnection = moving.AncestryChanged:Connect(function(changed, parent)
     table.insert(sequence, "ancestry-root")
     rootAncestryConnectionData = {changed, parent}
