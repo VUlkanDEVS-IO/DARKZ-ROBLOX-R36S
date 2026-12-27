@@ -40,11 +40,12 @@ def strip_headers(text: str) -> tuple[list[str], dict]:
         body.pop()
     return body, metadata
 
-def make_wrapper(source: str) -> str:
+def make_wrapper(source: str, signal_behavior: str | None) -> str:
     # Rook cases use log(...) and may yield. Run them as a scheduled DARKZ
     # coroutine and advance the existing deterministic scheduler, not a new VM.
     return r'''
 local __rook_lines = {}
+DARKZ_SIGNAL_BEHAVIOR = __ROOK_SIGNAL_BEHAVIOR__
 function log(...)
     local values = {}
     for i = 1, select("#", ...) do
@@ -73,13 +74,17 @@ end
 for _, line in ipairs(__rook_lines) do
     print("__DARKZ_ROOK_LOG__" .. line)
 end
-'''.replace("__ROOK_CASE__", source)
+'''.replace("__ROOK_CASE__", source).replace(
+        "__ROOK_SIGNAL_BEHAVIOR__",
+        repr(signal_behavior if signal_behavior in ("immediate", "deferred") else "deferred"),
+    )
 
 def run_case(host: Path, bootstrap: Path, case_id: str, source: str,
              expected: str, timeout: int, qemu: str | None = None) -> dict:
+    wanted, meta = strip_headers(expected)
     with tempfile.TemporaryDirectory(prefix="darkz-rook-") as temp:
         script = Path(temp) / "case.luau"
-        script.write_text(make_wrapper(source), encoding="utf-8")
+        script.write_text(make_wrapper(source, meta["signals"]), encoding="utf-8")
         command = ([str(qemu), str(host)] if qemu else [str(host)])
         command += [str(bootstrap), str(script), "96", str(timeout)]
         proc = subprocess.run(
@@ -88,7 +93,6 @@ def run_case(host: Path, bootstrap: Path, case_id: str, source: str,
         )
     actual = [line[len(MARKER):].rstrip()
               for line in proc.stdout.splitlines() if line.startswith(MARKER)]
-    wanted, meta = strip_headers(expected)
     status = "pass" if proc.returncode == 0 and actual == wanted else "mismatch"
     if proc.returncode != 0 and not actual:
         status = "runtime_error"
