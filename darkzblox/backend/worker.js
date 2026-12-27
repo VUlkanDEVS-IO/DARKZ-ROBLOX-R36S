@@ -178,6 +178,15 @@ if(p==="/api/roms/catalog"&&r.method==="GET")return await darkzRomCatalog();
 const darkzRomMatch=p.match(/^\/api\/roms\/(?:r36s-)?download\/(gba|ps1)\/([^/]+)$/i);
 if(darkzRomMatch&&r.method==="GET")return await darkzRomDownload(darkzRomMatch[1],darkzRomMatch[2]);
 
+const publicPackageMatch=p.match(/^\/api\/catalog\/([^/]+)\/package$/);
+if(publicPackageMatch&&r.method==="GET"){
+  const row=await e.DB.prepare("SELECT p.package_key,p.id FROM experiences x JOIN creator_projects p ON p.id=x.project_id WHERE x.slug=? AND x.is_listed=1 AND x.is_playable=1").bind(publicPackageMatch[1]).first();
+  if(!row||!row.package_key)return J({error:"Pacote público não encontrado."},404);
+  if(!e.GAMES_BUCKET)return J({error:"Armazenamento de pacotes indisponível."},503);
+  const object=await e.GAMES_BUCKET.get(row.package_key);
+  if(!object)return J({error:"Pacote ausente no armazenamento."},404);
+  return new Response(object.body,{status:200,headers:{...C,"Content-Type":"application/zip","Content-Disposition":'attachment; filename="darkzblox-'+row.id+'.dzxp"',"ETag":object.httpEtag||""}});
+}
 if(p==="/"||p==="/health"||p==="/api/health")return J({ok:true,service:"DARKZ HRZ STORE AUTH",database:"connected"});
 if(p==="/api/auth/register"&&r.method==="POST"){let b=await r.json(),n=String(b.username||"").trim(),pw=String(b.password||"");if(!/^[A-Za-z0-9_]{3,20}$/.test(n))return J({error:"Nome: 3–20 caracteres, letras, números ou _."},400);if(pw.length<8||pw.length>128)return J({error:"A senha precisa ter pelo menos 8 caracteres."},400);let s=R(16),id=crypto.randomUUID(),now=Math.floor(Date.now()/1000);try{await e.DB.prepare("INSERT INTO users(id,username,password_salt,password_hash,created_at,updated_at,dark_points,xp,level) VALUES(?,?,?,?,?,?,0,0,1)").bind(id,n,B(s),await P(pw,s),now,now).run()}catch(x){if(String(x).includes("UNIQUE"))return J({error:"Nome de usuário já existe."},409);throw x}let token=await issue(e,id),u={id,username:n,dark_points:0,xp:0,level:1,created_at:now};return J({ok:true,token,user:PUB(u)},201)}
 if(p==="/api/auth/login"&&r.method==="POST"){let b=await r.json(),u=await e.DB.prepare("SELECT * FROM users WHERE username=? COLLATE NOCASE").bind(String(b.username||"").trim()).first();if(!u||await P(String(b.password||""),U(u.password_salt))!==u.password_hash)return J({error:"Usuário ou senha incorretos."},401);if(u.is_banned)return J({error:"Esta conta está banida."},403);const now=Math.floor(Date.now()/1000);await e.DB.prepare("UPDATE users SET last_seen_at=? WHERE id=?").bind(now,u.id).run();u.last_seen_at=now;return J({ok:true,token:await issue(e,u.id),user:PUB(u)})}
@@ -570,9 +579,11 @@ if(p==="/api/studio/projects"&&r.method==="POST"){
   const allowed=["Terror","Aventura","Obby","Sobrevivência","RPG","Roleplay","Mistério","Ação"];
   if(title.length<2||!category||!allowed.includes(category)||description.length<5)return J({error:"Informe nome, categoria válida e descrição do projeto."},400);
   const id=crypto.randomUUID(),now=Math.floor(Date.now()/1000),listed=b.listed===true;
-  const manifest={format:"DARKZBLOX-DZXP",formatVersion:1,packageType:"project-specification",target:{device:"R36S",resolution:"640x480",architecture:"aarch64",soc:"RK3326",cpu:"Cortex-A35",memoryMb:1024,gpu:"Mali-G31",graphicsApi:"OpenGL ES 2.0",controls:{confirm:"B",back:"A",directional:"D-Pad"}}};
+  const manifest=Object.prototype.hasOwnProperty.call(b,"manifest")?b.manifest:{format:"DARKZBLOX-DZXP",formatVersion:2,packageType:"luau-3d-project",project:{id,title,category,description},requirements:{networkMode:"client-server",maxPlayers:8,target:"R36S",persistentData:true},scene:{objects:[]},scripts:[]};
+  let manifestText;try{manifestText=JSON.stringify(manifest);}catch{return J({error:"Estrutura do projeto inválida."},400)}
+  if(manifestText.length>1800000)return J({error:"A estrutura do projeto excede 1,8 MB. Mova arquivos grandes para Assets."},413);
   await e.DB.prepare("INSERT INTO creator_projects(id,user_id,title,category,description,prompt,status,listed,manifest_json,version,created_at,updated_at) VALUES(?,?,?,?,?,?,'Em desenvolvimento',?,?,?,?,?)")
-    .bind(id,a.u.id,title,category,description,prompt,listed?1:0,JSON.stringify(manifest),"0.1.0",now,now).run();
+    .bind(id,a.u.id,title,category,description,prompt,listed?1:0,manifestText,"0.1.0",now,now).run();
   const row=await e.DB.prepare("SELECT * FROM creator_projects WHERE id=? AND user_id=?").bind(id,a.u.id).first();
   if(listed)await syncProjectCatalog(e,row,a.u);
   return J({ok:true,project:projectDTO(row)},201);
@@ -583,12 +594,36 @@ if(projectRoute){
   const project=await e.DB.prepare("SELECT * FROM creator_projects WHERE id=? AND user_id=?").bind(projectRoute[1],a.u.id).first();
   if(!project)return J({error:"Projeto não encontrado."},404);
   const action=projectRoute[2]||"";
-  if(action==="package"&&r.method==="POST")return J({error:"O armazenamento de pacotes R2 ainda não está ativado nesta conta. O projeto e o catálogo já estão disponíveis; upload binário será habilitado após ativar R2."},503);
+  if(action==="package"&&r.method==="POST"){
+    if(!e.GAMES_BUCKET)return J({error:"R2 ainda não está ativado. Conclua a ativação do R2 no Cloudflare Dashboard e vincule o bucket DARKZBLOX_GAMES ao Worker."},503);
+    const type=String(r.headers.get("Content-Type")||"").toLowerCase();
+    if(!type.includes("application/zip"))return J({error:"Envie um pacote .dzxp compactado como application/zip."},415);
+    const bytes=await r.arrayBuffer();
+    if(bytes.byteLength<4||bytes.byteLength>64*1024*1024)return J({error:"O pacote precisa ter entre 4 bytes e 64 MB."},413);
+    const sig=new Uint8Array(bytes,0,4);
+    if(sig[0]!==0x50||sig[1]!==0x4b)return J({error:"Arquivo inválido: o pacote não tem assinatura ZIP."},400);
+    const version=String(project.version||"0.1.0");
+    const key="packages/"+project.user_id+"/"+project.id+"/"+version+"-"+Date.now()+".dzxp";
+    await e.GAMES_BUCKET.put(key,bytes,{httpMetadata:{contentType:"application/zip",cacheControl:"private, no-store"},customMetadata:{projectId:project.id,userId:project.user_id,format:"DARKZBLOX-DZXP"}});
+    const now=Math.floor(Date.now()/1000);
+    await e.DB.prepare("UPDATE creator_projects SET package_key=?,updated_at=? WHERE id=? AND user_id=?").bind(key,now,project.id,a.u.id).run();
+    const updated=await e.DB.prepare("SELECT * FROM creator_projects WHERE id=?").bind(project.id).first();
+    return J({ok:true,packageAvailable:true,size:bytes.byteLength,project:projectDTO(updated)});
+  }
+  if(action==="package"&&r.method==="GET"){
+    if(!e.GAMES_BUCKET)return J({error:"Armazenamento R2 indisponível."},503);
+    if(!project.package_key)return J({error:"Este projeto ainda não tem pacote enviado."},404);
+    const object=await e.GAMES_BUCKET.get(project.package_key);
+    if(!object)return J({error:"Pacote não encontrado no armazenamento."},404);
+    return new Response(object.body,{status:200,headers:{...C,"Content-Type":"application/zip","Content-Disposition":'attachment; filename="darkzblox-'+project.id+'.dzxp"',"ETag":object.httpEtag||""}});
+  }
   if(action==="publish"&&r.method==="POST"){
-    await e.DB.prepare("UPDATE creator_projects SET listed=1,status='Em desenvolvimento',updated_at=? WHERE id=? AND user_id=?").bind(Math.floor(Date.now()/1000),project.id,a.u.id).run();
+    if(!project.package_key)return J({error:"Envie um pacote .dzxp para o armazenamento antes de publicar."},409);
+    await e.DB.prepare("UPDATE creator_projects SET listed=1,status='Publicado',updated_at=? WHERE id=? AND user_id=?").bind(Math.floor(Date.now()/1000),project.id,a.u.id).run();
     const updated=await e.DB.prepare("SELECT * FROM creator_projects WHERE id=?").bind(project.id).first();
     await syncProjectCatalog(e,updated,a.u);
-    return J({ok:true,project:projectDTO(updated),listed:true});
+    await e.DB.prepare("UPDATE experiences SET is_playable=1,status='Publicado',updated_at=? WHERE project_id=?").bind(Math.floor(Date.now()/1000),project.id).run();
+    return J({ok:true,project:projectDTO(updated),listed:true,playable:true});
   }
   if(!action&&r.method==="GET")return J({project:projectDTO(project)});
   if(!action&&r.method==="PATCH"){
@@ -598,10 +633,13 @@ if(projectRoute){
     const description=Object.prototype.hasOwnProperty.call(b,"description")?clean(b.description,500):project.description;
     const prompt=Object.prototype.hasOwnProperty.call(b,"prompt")?clean(b.prompt,4000):project.prompt;
     const listed=Object.prototype.hasOwnProperty.call(b,"listed")?(b.listed===true):!!project.listed;
+    const manifest=Object.prototype.hasOwnProperty.call(b,"manifest")?b.manifest:parseField(project.manifest_json,{});
+    let manifestText;try{manifestText=JSON.stringify(manifest);}catch{return J({error:"Estrutura do projeto inválida."},400)}
+    if(manifestText.length>1800000)return J({error:"A estrutura do projeto excede 1,8 MB."},413);
     const allowed=["Terror","Aventura","Obby","Sobrevivência","RPG","Roleplay","Mistério","Ação"];
     if(title.length<2||!allowed.includes(category)||description.length<5)return J({error:"Nome, categoria ou descrição inválida."},400);
-    await e.DB.prepare("UPDATE creator_projects SET title=?,category=?,description=?,prompt=?,listed=?,updated_at=? WHERE id=? AND user_id=?")
-      .bind(title,category,description,prompt,listed?1:0,Math.floor(Date.now()/1000),project.id,a.u.id).run();
+    await e.DB.prepare("UPDATE creator_projects SET title=?,category=?,description=?,prompt=?,listed=?,manifest_json=?,updated_at=? WHERE id=? AND user_id=?")
+      .bind(title,category,description,prompt,listed?1:0,manifestText,Math.floor(Date.now()/1000),project.id,a.u.id).run();
     const updated=await e.DB.prepare("SELECT * FROM creator_projects WHERE id=?").bind(project.id).first();
     if(listed)await syncProjectCatalog(e,updated,a.u);
     else await e.DB.prepare("UPDATE experiences SET is_listed=0,updated_at=? WHERE project_id=?").bind(Math.floor(Date.now()/1000),project.id).run();
