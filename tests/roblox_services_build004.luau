@@ -195,13 +195,17 @@ ContextActionService.BoundActionRemoved:Connect(function(name)
     assert(name == "DARKZ_TEST_ACTION")
     boundRemoved += 1
 end)
+local lastActionName, lastActionState, lastActionInput
 ContextActionService:BindAction("DARKZ_TEST_ACTION", function(name, state, input)
-    assert(name == "DARKZ_TEST_ACTION" and state == Enum.UserInputState.Begin)
-    assert(input == "synthetic-input")
     actionCalls += 1
+    lastActionName, lastActionState, lastActionInput = name, state, input
     return Enum.ContextActionResult.Sink
 end, false, Enum.KeyCode.E, Enum.UserInputType.Keyboard)
 assert(boundAdded == 1)
+assert(DARKZ_FIRE_CONTEXT_ACTION("DARKZ_TEST_ACTION", Enum.UserInputState.Begin, "synthetic-input")
+    == Enum.ContextActionResult.Sink)
+assert(actionCalls == 1 and lastActionName == "DARKZ_TEST_ACTION")
+assert(lastActionState == Enum.UserInputState.Begin and lastActionInput == "synthetic-input")
 ContextActionService:SetTitle("DARKZ_TEST_ACTION", "Interact")
 ContextActionService:SetImage("DARKZ_TEST_ACTION", "rbxassetid://1")
 ContextActionService:SetPosition("DARKZ_TEST_ACTION", UDim2.fromOffset(8, 9))
@@ -215,7 +219,7 @@ ContextActionService:BindActionAtPriority("DARKZ_TEST_ACTION", function() return
 assert(boundChanged == 1 and ContextActionService:GetBoundActionInfo("DARKZ_TEST_ACTION").priorityLevel == 50)
 assert(DARKZ_FIRE_CONTEXT_ACTION("DARKZ_TEST_ACTION", Enum.UserInputState.Begin, "synthetic-input")
     == Enum.ContextActionResult.Pass)
-assert(actionCalls == 0, "re-binding replaces the original callback")
+assert(actionCalls == 1, "re-binding replaces the original callback")
 ContextActionService:UnbindAction("DARKZ_TEST_ACTION")
 ContextActionService:UnbindAction("DARKZ_TEST_ACTION")
 assert(boundRemoved == 1 and ContextActionService:GetBoundActionInfo("DARKZ_TEST_ACTION") == nil)
