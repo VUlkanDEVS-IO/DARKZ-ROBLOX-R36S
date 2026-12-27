@@ -1,6 +1,6 @@
 # DARKZ ROBLOX R36S — anúncio para Discord (2 partes)
 
-> Os textos abaixo foram divididos para caber em duas mensagens. O banner do repositório é arte de apresentação, não screenshot do jogo. A postagem no Discord ainda depende de habilitar o módulo Anúncios no servidor.
+> As duas mensagens abaixo foram separadas para respeitar o limite de caracteres. A capa é arte de apresentação, não screenshot do jogo. A postagem direta ainda não foi feita: o módulo Anúncios do Qreate não está habilitado/disponível neste servidor.
 
 ## PARTE 1/2 — Apresentação
 
@@ -25,7 +25,7 @@ Estamos desenvolvendo um runtime nativo para o R36S com ArkOS, feito para execut
 📦 **ZIP pronto para extração no cartão SD:**
 https://github.com/VUlkanDEVS-IO/DARKZ-ROBLOX-R36S/actions/runs/52151172186
 
-Na página do Actions, baixe o artefato `darkz-roblox-v1.0-beta1-arkos-arm64` e extraia na raiz do cartão SD, mantendo a pasta `roms/`. Depois abra o menu Ports do ArkOS.
+Na página do Actions, baixe o artefato `darkz-roblox-v1.0-beta1-arkos-arm64` e extraia esse primeiro ZIP no PC. Dentro dele, procure `DARKZ-ROBLOX-v1.0-beta1-arkos-arm64.zip`. É esse segundo ZIP que deve ser extraído na raiz do cartão SD, mantendo a pasta `roms/`.
 
 **Planos futuros:**
 1. Testes reais no R36S e correções de compatibilidade Mali/EGL/GLES.
