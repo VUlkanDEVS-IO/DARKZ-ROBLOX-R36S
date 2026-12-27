@@ -11,7 +11,7 @@ Run selected Rook Luau conformance cases against the **existing embedded DARKZ L
 - License: Apache-2.0 (attribution and license link in `NOTICE-ROOK.md`)
 - Case list and source pin: `tools/rook_conformance/source-lock.json`
 
-The runner fetches unmodified case and expectation files from the pinned commit. No floating `main` URLs are used.
+The runner fetches unmodified case and expectation files from the pinned commit. No floating `main` URLs are used. `case-map.json` connects each case to the relevant DARKZ API names and subsystem areas, so the report can be used to prioritize manifest work.
 
 ## Initial coverage
 
