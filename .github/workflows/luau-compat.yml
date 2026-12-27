@@ -111,6 +111,7 @@ jobs:
           mkdir -p build/arkos-package/roblox/compat
           mkdir -p build/arkos-package/roblox/examples
           mkdir -p build/arkos-package/roblox/api
+          python3 -m json.tool docs/roblox-api-manifest.json >/dev/null
           install -m 755 build/arkos-arm64/darkz-luau-host build/arkos-package/roblox/bin/darkz-luau-host
           install -m 644 roblox/compat/bootstrap.luau build/arkos-package/roblox/compat/bootstrap.luau
           install -m 644 tests/roblox_compat_smoke.luau build/arkos-package/roblox/examples/compat-smoke.luau
@@ -122,6 +123,8 @@ jobs:
       - name: Test assembled ArkOS bundle
         run: |
           qemu-aarch64 build/arkos-package/roblox/bin/darkz-luau-host build/arkos-package/roblox/compat/bootstrap.luau build/arkos-package/roblox/examples/compat-smoke.luau 64 5000
+          test -s build/arkos-package/roblox/api/manifest.json
+          python3 -m json.tool build/arkos-package/roblox/api/manifest.json >/dev/null
           qemu-aarch64 build/arkos-package/roblox/bin/darkz-luau-host build/arkos-package/roblox/compat/bootstrap.luau build/arkos-package/roblox/examples/core-build004.luau 64 5000
       - name: Publish ARM64 runtime bundle
         uses: actions/upload-artifact@v4
