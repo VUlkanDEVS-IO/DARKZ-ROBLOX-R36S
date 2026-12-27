@@ -689,9 +689,9 @@
     "Roblox authentication, cloud services and Roblox Player/Studio integration"
   ],
   "verification": {
-    "host_native": "GitHub Actions run #52132394626: native compatibility regression suites passed",
-    "arm64_static_qemu": "GitHub Actions run #52132394626: static AArch64/QEMU regression suites and packaged ArkOS test passed",
-    "arkos_bundle": "all four compatibility test suites executed from the packaged runtime; manifest JSON validated before and after packaging",
+    "host_native": "GitHub Actions run #52134302522: all four compatibility suites passed on the native embedded Luau host",
+    "arm64_static_qemu": "GitHub Actions run #52134302522: static AArch64/QEMU tests and packaged ArkOS bundle tests passed",
+    "arkos_bundle": "all four compatibility suites executed from the packaged runtime; manifest JSON validated before and after packaging",
     "r36s_physical_hardware": "not tested",
     "release_status": "development checkpoint; tested partial offline API profile, not complete Roblox API parity"
   },
