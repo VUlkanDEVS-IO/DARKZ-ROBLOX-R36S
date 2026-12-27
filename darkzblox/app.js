@@ -75,7 +75,7 @@ function renderAuth() {
   $("#auth-mode-switch").hidden=false; $$(".mode-option").forEach(b=>b.classList.toggle("active",b.dataset.authMode===state.mode));
   $("#demo-auth-note").hidden=ONLINE; $("#auth-username-field").hidden=ONLINE&&!signup;
   $("#auth-display-field").hidden=!signup; $("#auth-email-field").hidden=!ONLINE; $("#auth-password-field").hidden=!ONLINE;
-  $("#auth-email").required=ONLINE;$("#auth-password").required=ONLINE;$("#auth-username").required=!ONLINE||signup;$("#auth-display-name").required=signup;
+  $("#auth-email").required=ONLINE;$("#auth-password").required=ONLINE;$("#auth-password").disabled=!ONLINE;$("#auth-password").placeholder=ONLINE?"Mínimo de 10 caracteres":"Disponível quando DARK LOGIN estiver conectado";$("#auth-password-field").hidden=false;$("#auth-username").required=!ONLINE||signup;$("#auth-username").placeholder=signup?"Escolha um nome de usuário":"Seu usuário ou e-mail";$("#auth-username-field span").textContent=signup?"Nome de usuário":"Usuário ou e-mail";$("#auth-display-name").required=signup;
   $("#auth-submit").textContent=ONLINE?(signup?"Criar conta DARKZ":"Entrar"):(signup?"Criar perfil de prévia":"Entrar neste navegador");
   $("#auth-legal").textContent=ONLINE?"A autenticação é processada pela API DARKZ via HTTPS.":"Este modo não cria uma conta online nem envia dados a um servidor. Não informe senha.";
   $("#auth-password").value="";
@@ -146,7 +146,7 @@ function init() {
   document.addEventListener("click",e=>{if(!e.target.closest(".account-menu"))$("#account-dropdown").hidden=true;});
   $("#search-shortcut").addEventListener("click",()=>{setView("discover");setTimeout(()=>$("#catalog-search").focus(),60);});
   const topSearch=$("#top-search"); if(topSearch)topSearch.addEventListener("keydown",e=>{if(e.key==="Enter"){setView("discover");$("#catalog-search").value=topSearch.value;$("#catalog-search").dispatchEvent(new Event("input",{bubbles:true}));$("#catalog-search").focus();}});
-  const aiGenerate=$("#ai-generate"); if(aiGenerate)aiGenerate.addEventListener("click",()=>{const prompt=$("#ai-prompt").value.trim();if(!prompt){notify("Descreva sua ideia antes de continuar.",true);return;}if(!state.profile){openAuth("signup");return;}notify("O gerador de experiências será ativado quando a API e o serviço de IA DARKZ forem conectados.");});
+  const aiGenerate=$("#ai-generate"); if(aiGenerate)aiGenerate.addEventListener("click",()=>{const prompt=$("#ai-prompt").value.trim();if(!prompt){notify("Descreva sua ideia antes de continuar.",true);return;}if(!state.profile){openAuth("signup");return;}notify("A publicação com geração por IA será ativada quando a API DARKZ e o serviço de IA estiverem conectados.");});
   $("#creator-start").addEventListener("click",()=>{if(!state.profile)openAuth("signup");else notify("O portal de upload será ativado após a implantação da API e do storage.");});
   $$("[data-auth-mode]").forEach(b=>b.addEventListener("click",()=>{state.mode=b.dataset.authMode;renderAuth();}));
   $$("[data-close-dialog]").forEach(b=>b.addEventListener("click",()=>closeDialog(b.dataset.closeDialog)));
