@@ -1965,13 +1965,13 @@ local function smoothDampVector3(current,target,velocity,smoothTime,maxSpeed,dt)
     return output,nextVelocity
 end
 local cframeAngularVelocityCache=setmetatable({}, {__mode="k"})
-local function encodeAngularVelocity(angularVelocity)
-    -- Keep the public velocity as a valid CFrame. Its rotation encodes the
-    -- angular velocity vector as an axis-angle rotation; the weak cache retains
-    -- the exact vector between calls, avoiding matrix drift from repeated steps.
+local function encodeAngularVelocity(linearVelocity,angularVelocity)
+    -- Keep the public velocity as a valid CFrame. Its Position stores linear
+    -- velocity and its rotation encodes angular velocity as axis-angle. The
+    -- weak cache retains the exact vector between calls without matrix drift.
     local magnitude=angularVelocity.Magnitude
     local rotation=magnitude>1e-12 and CFrame.fromAxisAngle(angularVelocity.Unit,magnitude) or CFrame.identity
-    local encoded=newCFrame(Vector3.zero,rotation._r)
+    local encoded=newCFrame(linearVelocity,rotation._r)
     cframeAngularVelocityCache[encoded]=angularVelocity
     return encoded
 end
@@ -2029,7 +2029,7 @@ rawset(tweenService,"SmoothDamp",function(_,current,target,velocity,smoothTime,m
         if remainingAngle>1e-8 then
             rotation=target.Rotation*CFrame.fromAxisAngle(remainingError.Unit,-remainingAngle)
         end
-        return CFrame.new(position)*rotation,newCFrame(nextLinearVelocity,encodeAngularVelocity(nextAngularVelocity)._r)
+        return CFrame.new(position)*rotation,encodeAngularVelocity(nextLinearVelocity,nextAngularVelocity)
     end
     error("[DARKZ] TweenService:SmoothDamp supports number, Vector2, Vector3 and CFrame",2)
 end)
