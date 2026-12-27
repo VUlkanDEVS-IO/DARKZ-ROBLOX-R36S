@@ -773,7 +773,8 @@ local function makeObject(className,name)
             if descriptor.default~=nil then object._properties[key]=descriptor.default end
         end
     end
-    object._properties.Name=name or className
+    local defaultNames={BindableEvent="Event",BindableFunction="Function",BoolValue="Value",IntValue="Value",NumberValue="Value",StringValue="Value",ObjectValue="Value",CFrameValue="Value",Vector3Value="Value",Color3Value="Value",BrickColorValue="Value",RayValue="Value",IntConstrainedValue="Value",DoubleConstrainedValue="Value",BinaryStringValue="Value",BlockMesh="Mesh",CylinderMesh="Mesh",FileMesh="Mesh",SpecialMesh="Mesh",WedgePart="Wedge",CornerWedgePart="CornerWedge",TrussPart="Truss",UnionOperation="Union",NegateOperation="NegativePart",IntersectOperation="Intersection",Shirt="Clothing",Pants="Clothing",ShirtGraphic="Shirt Graphic",BodyColors="Body Colors",Hint="Message",NumberPose="Pose",Plane="PlaneConstraint",BloomEffect="Bloom",BlurEffect="Blur",ColorCorrectionEffect="ColorCorrection",ColorGradingEffect="ColorGrading",DepthOfFieldEffect="DepthOfField",SunRaysEffect="SunRays"}
+    object._properties.Name=name or defaultNames[className] or className
     if classIsA(className,"Model") then object._modelScale=1 end
     object.ChildAdded=SignalClass.new(); object.ChildRemoved=SignalClass.new()
     object.DescendantAdded=SignalClass.new(); object.DescendantRemoving=SignalClass.new()
@@ -818,9 +819,28 @@ local function makeObject(className,name)
         if rawValue~=nil then return rawValue end
         local method=objectMethods[key]
         if method then return method end
-        -- Roblox Instance supports direct child lookup through member syntax.
+        -- Exact child names are resolved before Roblox's lowercase-first-letter
+        -- compatibility lookup, so a child named "anchored" shadows that alias.
         for _,child in ipairs(self._children) do
             if child.Name==key then return child end
+        end
+        if type(key)=="string" and #key>0 then
+            local canonical=string.upper(string.sub(key,1,1))..string.sub(key,2)
+            if canonical~=key then
+                local aliasValue=self._properties[canonical]
+                if aliasValue~=nil then return aliasValue end
+                local aliasRaw=rawget(self,canonical)
+                if aliasRaw~=nil then return aliasRaw end
+                local aliasMethod=objectMethods[canonical]
+                if aliasMethod then
+                    return function(...)
+                        if select(1,...)~=self then
+                            error("Expected ':' not '.' calling member function "..canonical,2)
+                        end
+                        return aliasMethod(...)
+                    end
+                end
+            end
         end
         return nil
     end
@@ -836,7 +856,9 @@ local function makeObject(className,name)
             if old==value then return end
             if value~=nil then
                 assert(type(value)=="table" and value._properties,"[DARKZ] Parent must be an Instance")
-                assert(value~=self and not value:IsDescendantOf(self),"[DARKZ] parenting would create a cycle")
+                assert(value~=self,"Attempt to set "..self.ClassName.." as its own parent")
+                assert(not value:IsDescendantOf(self),
+                    "Attempt to set parent of "..self.ClassName.." to "..value:GetFullName().." would result in circular reference")
                 assert(not self._destroyed and not self._destroying and not value._destroyed and not value._destroying,"[DARKZ] destroyed instances cannot be parented")
             end
             assert(not rawget(self,"_parentMutation"),"[DARKZ] reentrant Parent mutation is not allowed during ancestry notifications")
@@ -1310,6 +1332,7 @@ function objectMethods:GetDescendants()
     visit(self); return result
 end
 function objectMethods:FindFirstChild(name,recursive)
+    assert(name~=nil,"Argument 1 missing or nil")
     assert(type(name)=="string","FindFirstChild expects a name")
     assert(recursive==nil or type(recursive)=="boolean","recursive must be a boolean")
     for _,child in ipairs(self._children) do if child.Name==name then return child end end
@@ -1596,6 +1619,8 @@ end
 Instance={}
 function Instance.new(className,parent)
     assert(type(className)=="string","Instance.new expects a class name")
+    assert(className=="Instance" or classParents[className]~=nil,
+        "Unable to create an Instance of type \"" .. tostring(className) .. "\"")
     assert(className~="Tween" and className~="TweenBase",
         "[DARKZ] Tween and TweenBase are not creatable; use TweenService:Create()")
     local instance=makeObject(className)
