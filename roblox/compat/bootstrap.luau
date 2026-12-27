@@ -339,6 +339,8 @@ local classParents = {
 }
 local properties = {
     Instance={Name={kind="string",default="Instance"},Archivable={kind="boolean",default=true}},
+    DataModel={PlaceId={kind="number",default=0,min=0},GameId={kind="number",default=0,min=0},JobId={kind="string",default=""},
+        PrivateServerId={kind="string",default=""},PrivateServerOwnerId={kind="number",default=0,min=0}},
     BasePart={Anchored={kind="boolean",default=false},CanCollide={kind="boolean",default=true},
         CanTouch={kind="boolean",default=true},CanQuery={kind="boolean",default=true},
         Transparency={kind="number",default=0,min=0,max=1},Reflectance={kind="number",default=0,min=0,max=1},
@@ -646,12 +648,27 @@ rawset(runService,"Heartbeat",Signal.new())
 rawset(runService,"RenderStepped",Signal.new())
 local services={Workspace=workspaceRoot,ReplicatedStorage=replicatedStorage,Players=players,RunService=runService}
 game=makeObject("DataModel","Game")
+game.Loaded=Signal.new()
+local closeCallbacks={}
 rawset(game,"GetService",function(_,name)
     local service=services[name]
     assert(service,"[DARKZ] unsupported service: "..tostring(name))
     return service
 end)
 rawset(game,"FindService",function(_,name) return services[name] end)
+rawset(game,"IsLoaded",function() return true end)
+rawset(game,"BindToClose",function(_,callback)
+    assert(type(callback)=="function","BindToClose expects a function")
+    table.insert(closeCallbacks,callback)
+end)
+function DARKZ_SHUTDOWN()
+    for index=#closeCallbacks,1,-1 do
+        local ok,err=pcall(closeCallbacks[index])
+        if not ok then safeWarn("BindToClose callback failed: "..tostring(err)) end
+    end
+    table.clear(closeCallbacks)
+end
+for _,service in pairs(services) do service.Parent=game end
 workspace=workspaceRoot
 local globalEnvironment=getfenv(0)
 globalEnvironment.Enum=Enum
