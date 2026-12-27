@@ -230,9 +230,15 @@ function Vector3.new(x,y,z) return setmetatable({_darkzType="Vector3",X=float32(
 function Vector3Mt.__index(v,key)
     if key=="Magnitude" then return math.sqrt(v.X*v.X+v.Y*v.Y+v.Z*v.Z) end
     if key=="Unit" then local m=math.sqrt(v.X*v.X+v.Y*v.Y+v.Z*v.Z); return m==0 and Vector3.new() or Vector3.new(v.X/m,v.Y/m,v.Z/m) end
-    return Vector3[key]
+    local member=Vector3[key]
+    if member~=nil then return member end
+    error(tostring(key).." is not a valid member of Vector3",0)
 end
-function Vector3.Dot(a,b) return a.X*b.X+a.Y*b.Y+a.Z*b.Z end
+Vector3Mt.__newindex=function(_,key,_) error(tostring(key).." cannot be assigned to",0) end
+function Vector3.Dot(a,b)
+    if not isType(b,"Vector3") then error("invalid argument #2 (Vector3 expected, got "..typeof(b)..")",0) end
+    return a.X*b.X+a.Y*b.Y+a.Z*b.Z
+end
 function Vector3.Cross(a,b) return Vector3.new(a.Y*b.Z-a.Z*b.Y,a.Z*b.X-a.X*b.Z,a.X*b.Y-a.Y*b.X) end
 function Vector3:Lerp(b,t) return Vector3.new(self.X+(b.X-self.X)*t,self.Y+(b.Y-self.Y)*t,self.Z+(b.Z-self.Z)*t) end
 function Vector3:FuzzyEq(b,e) e=e or 1e-5; return math.abs(self.X-b.X)<=e and math.abs(self.Y-b.Y)<=e and math.abs(self.Z-b.Z)<=e end
@@ -257,6 +263,13 @@ function Color3.fromHSV(h,s,v)
     local p=v*(1-s); local q=v*(1-f*s); local t=v*(1-(1-f)*s)
     local values={{v,t,p},{q,v,p},{p,v,t},{p,q,v},{t,p,v},{v,p,q}}
     local c=values[(i%6)+1]; return Color3.new(c[1],c[2],c[3])
+end
+function Color3:Lerp(goal,alpha)
+    if not isType(goal,"Color3") then
+        local expected=type(goal)=="number" and "double" or typeof(goal)
+        error("Unable to cast "..expected.." to Color3",0)
+    end
+    return Color3.new(self.R+(goal.R-self.R)*alpha,self.G+(goal.G-self.G)*alpha,self.B+(goal.B-self.B)*alpha)
 end
 function Color3:Lerp(b,t) return Color3.new(self.R+(b.R-self.R)*t,self.G+(b.G-self.G)*t,self.B+(b.B-self.B)*t) end
 function Color3:ToHSV()
@@ -303,9 +316,21 @@ BrickColor.Black=BrickColor.new("Black")
 local UDim = {}
 function UDim.new(scale,offset) return {_darkzType="UDim",Scale=scale or 0,Offset=offset or 0} end
 local UDim2 = {}
-function UDim2.new(xs,xo,ys,yo) return {_darkzType="UDim2",X=UDim.new(xs,xo),Y=UDim.new(ys,yo)} end
+local UDim2Mt={}
+function UDim2.new(xs,xo,ys,yo) return setmetatable({_darkzType="UDim2",X=UDim.new(xs,xo),Y=UDim.new(ys,yo)},UDim2Mt) end
 function UDim2.fromScale(x,y) return UDim2.new(x,0,y,0) end
 function UDim2.fromOffset(x,y) return UDim2.new(0,x,0,y) end
+function UDim2:Lerp(goal,alpha)
+    if not isType(goal,"UDim2") then
+        local expected=type(goal)=="number" and "double" or typeof(goal)
+        error("Unable to cast "..expected.." to UDim2",0)
+    end
+    return UDim2.new(self.X.Scale+(goal.X.Scale-self.X.Scale)*alpha,
+        self.X.Offset+(goal.X.Offset-self.X.Offset)*alpha,
+        self.Y.Scale+(goal.Y.Scale-self.Y.Scale)*alpha,
+        self.Y.Offset+(goal.Y.Offset-self.Y.Offset)*alpha)
+end
+UDim2Mt.__index=UDim2
 
 local Rect = {}
 local RectMt = {}
@@ -391,6 +416,23 @@ Enum.DominantAxis=makeEnum("DominantAxis",{"Width","Height"})
 Enum.ApplyStrokeMode=makeEnum("ApplyStrokeMode",{"Contextual","Border"})
 Enum.HumanoidRigType=makeEnum("HumanoidRigType",{"R6","R15"})
 Enum.ActuatorRelativeTo=makeEnum("ActuatorRelativeTo",{"Attachment0","World"})
+
+local Ray={}
+local RayMt={}
+function Ray.new(origin,direction)
+    if not isType(origin,"Vector3") then error("invalid argument #1 to 'new' (Vector3 expected, got "..typeof(origin)..")",0) end
+    if not isType(direction,"Vector3") then error("invalid argument #2 to 'new' (Vector3 expected, got "..typeof(direction)..")",0) end
+    return setmetatable({_darkzType="Ray",Origin=origin,Direction=direction},RayMt)
+end
+function Ray:ClosestPoint(point)
+    if not isType(point,"Vector3") then error("invalid argument #2 (Vector3 expected, got "..typeof(point)..")",0) end
+    local denominator=self.Direction:Dot(self.Direction)
+    if denominator==0 then return self.Origin end
+    local distance=math.max(0,(point-self.Origin):Dot(self.Direction)/denominator)
+    return self.Origin+self.Direction*distance
+end
+RayMt.__index=Ray
+RayMt.__tostring=function(value) return "Ray("..tostring(value.Origin)..", "..tostring(value.Direction)..")" end
 
 -- TweenInfo is immutable; values are kept outside the exposed object table.
 TweenInfo={}
@@ -579,6 +621,9 @@ end
 function CFrame.new(...)
     local args=table.pack(...)
     if args.n==1 and isType(args[1],"Vector3") then return newCFrame(args[1]) end
+    if args.n==1 and type(args[1])~="number" then
+        error("invalid argument #1 to 'new' (Vector3 expected, got "..typeof(args[1])..")",0)
+    end
     if args.n==0 then return newCFrame() end
     if args.n>=12 then
         local p=Vector3.new(args[1],args[2],args[3]); local r={}
@@ -630,7 +675,9 @@ function CFrameMt.__index(cf,key)
 end
 function CFrameMt.__mul(a,b)
     if isType(b,"Vector3") then return a._p+rotateVector(a._r,b) end
-    assert(isType(b,"CFrame"),"CFrame multiplication expects CFrame or Vector3")
+    if not isType(b,"CFrame") then
+        error("invalid argument #2 (Vector3 expected, got "..typeof(b)..")",0)
+    end
     return newCFrame(a._p+rotateVector(a._r,b._p),multiplyRotation(a._r,b._r))
 end
 function CFrameMt.__add(a,b) return newCFrame(a._p+b,a._r) end
@@ -647,7 +694,10 @@ function CFrame:Inverse()
     local rt={r[1],r[4],r[7],r[2],r[5],r[8],r[3],r[6],r[9]}
     return newCFrame(rotateVector(rt,-self._p),rt)
 end
-function CFrame:ToWorldSpace(other) return self*other end
+function CFrame:ToWorldSpace(other)
+    if not isType(other,"CFrame") then error("invalid argument #2 (CFrame expected, got "..typeof(other)..")",0) end
+    return self*other
+end
 function CFrame:ToObjectSpace(other) return self:Inverse()*other end
 function CFrame:PointToWorldSpace(point) return self*point end
 function CFrame:PointToObjectSpace(point) return self:Inverse()*point end
@@ -3214,6 +3264,7 @@ end
 globalEnvironment.Enum=Enum
 globalEnvironment.BrickColor=BrickColor
 globalEnvironment.Random=Random
+globalEnvironment.Ray=Ray
 globalEnvironment.spawn=function(callback,...) return task.defer(callback,...) end
 globalEnvironment.delay=function(seconds,callback,...) return task.delay(seconds,callback,...) end
 globalEnvironment.wait=function(seconds) return task.wait(seconds) end
