@@ -8,7 +8,6 @@ end
 local enqueueSignalWaiter
 local enqueueSignalCallback
 local cloneBindableArgs
-local immediateSignalDepth=0
 local signalWaitConnections=setmetatable({}, {__mode="k"})
 local Signal = {}
 Signal.__index = Signal
@@ -55,7 +54,7 @@ function Signal:Fire(...)
         local connection=snapshot[index]
         if connection.Connected then
             local callbackArgs=(self._bindable and cloneBindableArgs) and cloneBindableArgs(args) or args
-            if immediateSignalDepth>0 or DARKZ_SIGNAL_BEHAVIOR=="immediate" then
+            if DARKZ_SIGNAL_BEHAVIOR=="immediate" then
                 local ok,err=pcall(connection._callback,table.unpack(callbackArgs,1,callbackArgs.n))
                 if not ok then safeWarn("signal callback failed: "..tostring(err)) end
             else
@@ -63,7 +62,7 @@ function Signal:Fire(...)
             end
         end
     end
-    if immediateSignalDepth==0 and DARKZ_SIGNAL_BEHAVIOR~="immediate" and #dispatch>0 then
+    if DARKZ_SIGNAL_BEHAVIOR~="immediate" and #dispatch>0 then
         if enqueueSignalCallback then
             enqueueSignalCallback(dispatch)
         else
@@ -1605,7 +1604,6 @@ function objectMethods:Destroy()
     local originalChildren=table.clone(self._children)
     self._destroying=true
     self._parentLocked=true
-    immediateSignalDepth+=1
     self.Destroying:Fire()
     if destroyTween and self:IsA("Tween") then destroyTween(self) end
     if cancelTweensForInstance then cancelTweensForInstance(self) end
@@ -1626,7 +1624,6 @@ function objectMethods:Destroy()
     end
     for _,signal in pairs(self._propertySignals) do signal:Destroy() end
     for _,signal in pairs(self._attributeSignals) do signal:Destroy() end
-    immediateSignalDepth-=1
 end
 function objectMethods:Clone()
     assert(not self._destroyed and not self._destroying,"[DARKZ] cannot clone a destroyed Instance")
