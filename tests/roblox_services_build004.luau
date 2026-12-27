@@ -281,8 +281,21 @@ local defaultDtValue,defaultDtVelocity=TweenService:SmoothDamp(0, 10, 0, 0.5)
 local explicitDtValue,explicitDtVelocity=TweenService:SmoothDamp(0, 10, 0, 0.5, math.huge, 0.125)
 assert(defaultDtValue==explicitDtValue and defaultDtVelocity==explicitDtVelocity,
     "omitted dt uses the most recent deterministic host frame delta")
-assert(not pcall(function() TweenService:SmoothDamp(0, 1, 0, 1, nil, math.huge) end)==false,
+assert(not pcall(function() TweenService:SmoothDamp(0, 1, 0, 1, nil, math.huge) end),
     "positive infinite dt is rejected")
+
+-- Rect and Vector2int16 are among the documented TweenService value types.
+local rectA,rectB=Rect.new(0,0,10,20),Rect.new(10,20,30,60)
+local rectMid=DARKZ_TWEEN_TEST_INTERPOLATE(rectA,rectB,0.5)
+assert(rectMid.Min==Vector2.new(5,10) and rectMid.Max==Vector2.new(20,40))
+assert(rectMid.Width==15 and rectMid.Height==30)
+assert(not pcall(function() Rect.new(Vector3.zero,Vector2.zero) end),"Rect rejects incompatible constructor types")
+local int16A,int16B=Vector2int16.new(0,0),Vector2int16.new(10,20)
+local int16Mid=DARKZ_TWEEN_TEST_INTERPOLATE(int16A,int16B,0.5)
+assert(int16Mid==Vector2int16.new(5,10))
+assert(Vector2int16.new(1.9,-1.1)==Vector2int16.new(1,-2),"Vector2int16 floors components")
+assert(Vector2int16.new(32768,-32769)==Vector2int16.new(-32768,32767),"Vector2int16 wraps signed 16-bit overflow")
+assert(not pcall(function() Vector2int16.new(math.huge,0) end),"Vector2int16 rejects non-finite components")
 
 -- Create captures compatible property goals; Play advances only via DARKZ_STEP.
 local tweenPart = Instance.new("Part", Workspace)
@@ -291,13 +304,21 @@ local tweenCompletedState = nil
 local tween = TweenService:Create(tweenPart, TweenInfo.new(2, Enum.EasingStyle.Linear), {Transparency = 1})
 assert(tween.Instance == tweenPart and tween.TweenInfo.Time == 2)
 assert(tween.PlaybackState == Enum.PlaybackState.Begin)
-tween.Completed:Connect(function(state) tweenCompletedState = state end)
+assert(not pcall(function() tween.Instance = Instance.new("Part") end),"Tween.Instance is read-only")
+assert(not pcall(function() tween.TweenInfo = TweenInfo.new(4) end),"Tween.TweenInfo is read-only")
+assert(not pcall(function() tween.PlaybackState = Enum.PlaybackState.Completed end),"Tween.PlaybackState is read-only")
+local playbackSignal=tween:GetPropertyChangedSignal("PlaybackState")
+assert(playbackSignal==tween:GetPropertyChangedSignal("PlaybackState"))
+local playbackChanges,completedEvents=0,0
+playbackSignal:Connect(function() playbackChanges+=1 end)
+tween.Completed:Connect(function(state) tweenCompletedState = state; completedEvents+=1 end)
 tween:Play()
 assert(tween.PlaybackState == Enum.PlaybackState.Playing)
 DARKZ_STEP(0.5)
 assert(math.abs(tweenPart.Transparency - 0.25) < 1e-6)
 tween:Pause()
 assert(tween.PlaybackState == Enum.PlaybackState.Paused)
+assert(completedEvents==0,"Pause does not fire Completed")
 DARKZ_STEP(0.5)
 assert(math.abs(tweenPart.Transparency - 0.25) < 1e-6, "paused Tween does not advance")
 tween:Play()
@@ -311,6 +332,24 @@ tween:Play()
 DARKZ_STEP(2)
 assert(tween.PlaybackState == Enum.PlaybackState.Completed and tweenCompletedState == Enum.PlaybackState.Completed)
 assert(tweenPart.Transparency == 1)
+assert(completedEvents==2 and playbackChanges>=5,"PlaybackState changes and terminal events are emitted")
+tween:Play()
+DARKZ_STEP(2)
+assert(tween.PlaybackState==Enum.PlaybackState.Completed and completedEvents==3,
+    "Play after Completed starts a fresh playback")
+tween:Destroy()
+assert(completedEvents==3,"Destroy after completion does not emit a duplicate Cancelled event")
+
+-- Empty goal dictionaries still create a valid no-op Tween with normal lifecycle.
+local emptyTarget=Instance.new("Part")
+local emptyTween=TweenService:Create(emptyTarget,TweenInfo.new(0),{})
+local emptyCompleted=false
+emptyTween.Completed:Connect(function(state) emptyCompleted=state==Enum.PlaybackState.Completed end)
+emptyTween:Play()
+DARKZ_STEP(0)
+assert(emptyCompleted and emptyTween.PlaybackState==Enum.PlaybackState.Completed)
+emptyTween:Destroy()
+emptyTarget:Destroy()
 
 -- A Tween started by a task resumed during this step starts at the new
 -- scheduler timestamp; it does not consume the dt that preceded its Play().
@@ -394,8 +433,8 @@ DARKZ_STEP(1)
 assert(secondConflict.PlaybackState == Enum.PlaybackState.Completed)
 assert(conflictPart.Position == Vector3.new(-10, 0, 0))
 
--- Invalid goals and unsupported value types must fail rather than silently no-op.
-assert(not pcall(function() TweenService:Create(tweenPart, TweenInfo.new(), {}) end), "empty goals are rejected")
+-- Invalid goals and unsupported value types fail rather than silently no-op.
+assert(not pcall(function() TweenService:Create(tweenPart, TweenInfo.new(), {NotAProperty = 1}) end))
 assert(not pcall(function() TweenService:Create(tweenPart, TweenInfo.new(), {NotAProperty = 1}) end))
 assert(not pcall(function() TweenService:Create(tweenPart, TweenInfo.new(), {Name = "not tweenable"}) end))
 assert(not pcall(function() TweenService:Create(tweenPart, TweenInfo.new(), {Transparency = "opaque"}) end))
