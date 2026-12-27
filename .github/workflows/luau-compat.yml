@@ -30,6 +30,8 @@ on:
       - "roblox/README-ARKOS.md"
       - "tests/roblox_compat_smoke.luau"
       - "tests/roblox_core_build004.luau"
+      - "tests/roblox_services_build004.luau"
+      - "tests/roblox_instance_families_build004.luau"
       - "docs/roblox-api-manifest.json"
       - "tests/runtime_*.luau"
       - "third_party/luau/**"
