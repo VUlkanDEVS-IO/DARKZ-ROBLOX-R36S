@@ -1702,16 +1702,30 @@ local guiService=makeObject("GuiService","GuiService")
 -- This is a value/property scheduler, not a renderer or physics update loop.
 local activeTweens={}
 local activeTweenSet={}
+local tweenState=setmetatable({}, {__mode="k"})
+local tweenRegistry=setmetatable({}, {__mode="k"})
 local TweenMethods={}
 local TweenMeta={}
 TweenMeta.__index=function(self,key)
-    if key=="PlaybackState" then return self._playbackState end
-    return TweenMethods[key] or rawget(self,key)
+    local state=tweenState[self]
+    if not state then return TweenMethods[key] end
+    if key=="PlaybackState" then return state.playbackState end
+    if key=="Instance" then return state.instance end
+    if key=="TweenInfo" then return state.tweenInfo end
+    if key=="Completed" then return state.completed end
+    return TweenMethods[key]
 end
+TweenMeta.__newindex=function(_,key)
+    error("[DARKZ] Tween."..tostring(key).." is read-only",2)
+end
+TweenMeta.__tostring=function() return "Tween" end
+
 local function tweenSetState(tween,state)
-    if tween._playbackState==state then return end
-    tween._playbackState=state
-    tween._playbackStateChanged:Fire()
+    local data=tweenState[tween]
+    if not data or data.playbackState==state then return false end
+    data.playbackState=state
+    data.playbackStateChanged:Fire()
+    return true
 end
 local function tweenRemoveActive(tween)
     if not activeTweenSet[tween] then return end
@@ -1721,10 +1735,11 @@ local function tweenRemoveActive(tween)
     end
 end
 local function tweenFinish(tween,state)
+    local data=tweenState[tween]
+    if not data then return end
     tweenRemoveActive(tween)
-    tweenSetState(tween,state)
-    if state==Enum.PlaybackState.Completed or state==Enum.PlaybackState.Cancelled then
-        tween.Completed:Fire(state)
+    if tweenSetState(tween,state) and (state==Enum.PlaybackState.Completed or state==Enum.PlaybackState.Cancelled) then
+        data.completed:Fire(state)
     end
 end
 local function easingBounceOut(t)
@@ -1751,28 +1766,31 @@ local function easingIn(style,t)
         if t==0 or t==1 then return t end
         return -(2^(10*t-10))*math.sin((t*10-10.75)*(2*math.pi/3))
     end
-    error("[DARKZ] unsupported easing style",3)
+    error("[DARKZ] TweenService easing style is not supported by GetValue",3)
 end
 local function easingValue(alpha,style,direction)
+    assert(type(alpha)=="number" and alpha==alpha,"TweenService:GetValue alpha must be a number and not NaN")
+    assert(isType(style,"EnumItem") and style._enumType=="EasingStyle","GetValue expects EasingStyle")
+    assert(style~=Enum.EasingStyle.Bezier and style~=Enum.EasingStyle.Spring,
+        "TweenService:GetValue does not support EasingStyle.Bezier or EasingStyle.Spring")
+    assert(isType(direction,"EnumItem") and direction._enumType=="EasingDirection","GetValue expects EasingDirection")
     alpha=math.clamp(alpha,0,1)
-    local value
     if direction==Enum.EasingDirection.In then
-        value=easingIn(style,alpha)
+        return easingIn(style,alpha)
     elseif direction==Enum.EasingDirection.Out then
-        value=1-easingIn(style,1-alpha)
+        return 1-easingIn(style,1-alpha)
     elseif direction==Enum.EasingDirection.InOut then
-        if alpha<0.5 then value=easingIn(style,alpha*2)*0.5
-        else value=1-easingIn(style,(1-alpha)*2)*0.5 end
-    else
-        error("[DARKZ] invalid EasingDirection",3)
+        if alpha<0.5 then return easingIn(style,alpha*2)*0.5 end
+        return 1-easingIn(style,(1-alpha)*2)*0.5
     end
-    return value
+    error("[DARKZ] invalid EasingDirection",3)
 end
+
 local function tweenValueSupported(value)
     if type(value)=="number" or type(value)=="boolean" then return true end
     local kind=type(value)=="table" and rawget(value,"_darkzType")
-    return kind=="Vector2" or kind=="Vector3" or kind=="Color3" or kind=="CFrame"
-        or kind=="UDim" or kind=="UDim2" or kind=="EnumItem"
+    return kind=="Vector2" or kind=="Vector2int16" or kind=="Vector3" or kind=="Color3"
+        or kind=="CFrame" or kind=="Rect" or kind=="UDim" or kind=="UDim2" or kind=="EnumItem"
 end
 local function tweenValuesCompatible(startValue,goalValue)
     if type(startValue)~=type(goalValue) then return false end
@@ -1787,7 +1805,8 @@ local function tweenInterpolate(startValue,goalValue,alpha)
     if type(startValue)=="number" then return startValue+(goalValue-startValue)*alpha end
     if type(startValue)=="boolean" then return alpha>=1 and goalValue or startValue end
     local kind=rawget(startValue,"_darkzType")
-    if kind=="Vector2" or kind=="Vector3" or kind=="Color3" or kind=="CFrame" then
+    if kind=="Vector2" or kind=="Vector2int16" or kind=="Vector3" or kind=="Color3"
+        or kind=="CFrame" or kind=="Rect" then
         return startValue:Lerp(goalValue,alpha)
     end
     if kind=="UDim" then
@@ -1802,89 +1821,89 @@ local function tweenInterpolate(startValue,goalValue,alpha)
             startValue.Y.Offset+(goalValue.Y.Offset-startValue.Y.Offset)*alpha)
     end
     if kind=="EnumItem" then return alpha>=1 and goalValue or startValue end
-    error("[DARKZ] unsupported tween value type")
+    error("[DARKZ] unsupported TweenService interpolation value type",2)
 end
-local function tweenHasConflict(first,second)
-    if first.Instance~=second.Instance then return false end
-    for property in pairs(first._goals) do
-        if second._goals[property]~=nil then return true end
+-- Direct, deterministic datatype tests use the same interpolation function as
+-- Create(). This is a DARKZ test hook, not a Roblox API member.
+DARKZ_TWEEN_TEST_INTERPOLATE=tweenInterpolate
+
+local function tweenHasConflict(firstState,secondState)
+    if firstState.instance~=secondState.instance then return false end
+    for property in pairs(firstState.goals) do
+        if secondState.goals[property]~=nil then return true end
     end
     return false
 end
+local function tweenStateIsReserved(state)
+    return state.playbackState==Enum.PlaybackState.Playing
+        or state.playbackState==Enum.PlaybackState.Delayed
+        or state.playbackState==Enum.PlaybackState.Paused
+end
 function TweenMethods:GetPropertyChangedSignal(property)
     assert(property=="PlaybackState","[DARKZ] Tween only exposes PlaybackState as a modeled property signal")
-    return self._playbackStateChanged
+    return tweenState[self].playbackStateChanged
 end
 function TweenMethods:Play()
-    assert(not self._destroyed,"[DARKZ] cannot play a destroyed Tween")
-    assert(not self.Instance._destroyed,"[DARKZ] cannot play a Tween whose target was destroyed")
-    if self.PlaybackState==Enum.PlaybackState.Playing or self.PlaybackState==Enum.PlaybackState.Delayed then return end
-    if self.PlaybackState==Enum.PlaybackState.Paused then
+    local data=tweenState[self]
+    assert(data and not data.destroyed,"[DARKZ] cannot play a destroyed Tween")
+    assert(not data.instance._destroyed,"[DARKZ] cannot play a Tween whose target was destroyed")
+    if data.playbackState==Enum.PlaybackState.Playing or data.playbackState==Enum.PlaybackState.Delayed then return end
+    if data.playbackState==Enum.PlaybackState.Paused then
         activeTweenSet[self]=true
         table.insert(activeTweens,self)
         tweenSetState(self,Enum.PlaybackState.Playing)
         return
     end
     local conflicts={}
-    for _,other in ipairs(activeTweens) do
-        if other~=self and tweenHasConflict(other,self) then table.insert(conflicts,other) end
+    for other,otherData in pairs(tweenState) do
+        if other~=self and not otherData.destroyed and tweenStateIsReserved(otherData)
+            and tweenHasConflict(otherData,data) then
+            table.insert(conflicts,other)
+        end
     end
     for _,other in ipairs(conflicts) do tweenFinish(other,Enum.PlaybackState.Cancelled) end
-    self._startValues={}
-    for property in pairs(self._goals) do
-        self._startValues[property]=self.Instance[property]
-    end
-    self._elapsed=0
+    data.startValues={}
+    for property in pairs(data.goals) do data.startValues[property]=data.instance[property] end
+    data.elapsed=0
     activeTweenSet[self]=true
     table.insert(activeTweens,self)
-    local info=tweenInfoValues[self.TweenInfo]
+    local info=tweenInfoValues[data.tweenInfo]
     tweenSetState(self,info.DelayTime>0 and Enum.PlaybackState.Delayed or Enum.PlaybackState.Playing)
 end
 function TweenMethods:Pause()
-    if self.PlaybackState~=Enum.PlaybackState.Playing then return end
+    local data=tweenState[self]
+    if not data or data.destroyed or data.playbackState~=Enum.PlaybackState.Playing then return end
     tweenRemoveActive(self)
     tweenSetState(self,Enum.PlaybackState.Paused)
 end
 function TweenMethods:Cancel()
-    if self._destroyed then return end
+    local data=tweenState[self]
+    if not data or data.destroyed then return end
+    if data.playbackState==Enum.PlaybackState.Completed or data.playbackState==Enum.PlaybackState.Cancelled then return end
     tweenFinish(self,Enum.PlaybackState.Cancelled)
-    self._elapsed=0
-    self._startValues=nil
+    data.elapsed=0
+    data.startValues=nil
 end
 function TweenMethods:Destroy()
-    if self._destroyed then return end
-    self:Cancel()
-    self._destroyed=true
-    self.Completed:Destroy()
-    self._playbackStateChanged:Destroy()
+    local data=tweenState[self]
+    if not data or data.destroyed then return end
+    if data.playbackState~=Enum.PlaybackState.Completed and data.playbackState~=Enum.PlaybackState.Cancelled then
+        self:Cancel()
+    end
+    data.destroyed=true
+    tweenRemoveActive(self)
+    data.completed:Destroy()
+    data.playbackStateChanged:Destroy()
 end
+
 rawset(tweenService,"GetValue",function(_,alpha,style,direction)
-    assert(type(alpha)=="number" and alpha==alpha and alpha~=math.huge and alpha~=-math.huge,
-        "TweenService:GetValue alpha must be finite")
-    assert(isType(style,"EnumItem") and style._enumType=="EasingStyle","GetValue expects EasingStyle")
-    assert(isType(direction,"EnumItem") and direction._enumType=="EasingDirection","GetValue expects EasingDirection")
     return easingValue(alpha,style,direction)
 end)
-rawset(tweenService,"SmoothDamp",function(_,current,target,velocity,smoothTime,maxSpeed,dt)
-    assert(type(smoothTime)=="number" and smoothTime==smoothTime and smoothTime>0 and smoothTime<math.huge,
-        "TweenService:SmoothDamp smoothTime must be finite and positive")
-    maxSpeed=maxSpeed==nil and math.huge or maxSpeed
-    assert(type(maxSpeed)=="number" and maxSpeed==maxSpeed and maxSpeed>=0,
-        "TweenService:SmoothDamp maxSpeed must be non-negative")
-    dt=dt==nil and 1/60 or dt
-    assert(type(dt)=="number" and dt==dt and dt>=0 and dt<math.huge,
-        "TweenService:SmoothDamp dt must be finite and non-negative")
-    local valueKind
-    if type(current)=="number" then valueKind="number"
-    elseif isType(current,"Vector2") then valueKind="Vector2"
-    elseif isType(current,"Vector3") then valueKind="Vector3"
-    else error("[DARKZ] SmoothDamp supports number, Vector2 and Vector3 in this offline profile",2) end
-    local expectedType=valueKind=="number" and "number" or valueKind
-    local function matches(value)
-        return valueKind=="number" and type(value)=="number" or isType(value,expectedType)
-    end
-    assert(matches(target) and matches(velocity),"SmoothDamp current, target and velocity types must match")
-    if dt==0 then return current,velocity end
+
+local function finiteNumber(value)
+    return type(value)=="number" and value==value and value~=math.huge and value~=-math.huge
+end
+local function smoothDampScalar(current,target,velocity,smoothTime,maxSpeed,dt)
     local smooth=math.max(0.0001,smoothTime)
     local omega=2/smooth
     local x=omega*dt
@@ -1892,36 +1911,125 @@ rawset(tweenService,"SmoothDamp",function(_,current,target,velocity,smoothTime,m
     local change=current-target
     local originalTarget=target
     local maxChange=maxSpeed*smooth
-    if valueKind=="number" then
-        change=math.clamp(change,-maxChange,maxChange)
-    else
-        local magnitude=change.Magnitude
-        if magnitude>maxChange then change=change.Unit*maxChange end
-    end
+    if maxChange<math.huge then change=math.clamp(change,-maxChange,maxChange) end
     target=current-change
     local temp=(velocity+change*omega)*dt
     local nextVelocity=(velocity-temp*omega)*exp
     local output=target+(change+temp)*exp
-    local overshot
-    if valueKind=="number" then
-        overshot=(originalTarget-current>0 and output>originalTarget)
-            or (originalTarget-current<0 and output<originalTarget)
-    else
-        overshot=(originalTarget-current):Dot(output-originalTarget)>0
-    end
-    if overshot then
-        output=originalTarget
-        nextVelocity=valueKind=="number" and 0 or (valueKind=="Vector2" and Vector2.new() or Vector3.new())
+    local overshot=(originalTarget-current>0 and output>originalTarget)
+        or (originalTarget-current<0 and output<originalTarget)
+    if overshot then output=originalTarget; nextVelocity=0 end
+    return output,nextVelocity
+end
+local function smoothDampVector2(current,target,velocity,smoothTime,maxSpeed,dt)
+    local smooth=math.max(0.0001,smoothTime)
+    local omega=2/smooth
+    local x=omega*dt
+    local exp=1/(1+x+0.48*x*x+0.235*x*x*x)
+    local change=current-target
+    local originalTarget=target
+    local maxChange=maxSpeed*smooth
+    local magnitude=change.Magnitude
+    if magnitude>maxChange and magnitude>0 then change=change.Unit*maxChange end
+    target=current-change
+    local temp=(velocity+change*omega)*dt
+    local nextVelocity=(velocity-temp*omega)*exp
+    local output=target+(change+temp)*exp
+    if (originalTarget-current):Dot(output-originalTarget)>0 then
+        return originalTarget,Vector2.zero
     end
     return output,nextVelocity
+end
+local function smoothDampVector3(current,target,velocity,smoothTime,maxSpeed,dt)
+    local smooth=math.max(0.0001,smoothTime)
+    local omega=2/smooth
+    local x=omega*dt
+    local exp=1/(1+x+0.48*x*x+0.235*x*x*x)
+    local change=current-target
+    local originalTarget=target
+    local maxChange=maxSpeed*smooth
+    local magnitude=change.Magnitude
+    if magnitude>maxChange and magnitude>0 then change=change.Unit*maxChange end
+    target=current-change
+    local temp=(velocity+change*omega)*dt
+    local nextVelocity=(velocity-temp*omega)*exp
+    local output=target+(change+temp)*exp
+    if (originalTarget-current):Dot(output-originalTarget)>0 then
+        return originalTarget,Vector3.zero
+    end
+    return output,nextVelocity
+end
+local function encodeAngularVelocity(angularVelocity)
+    -- CFrame is the documented velocity carrier. Its position stores linear
+    -- velocity; the skew-symmetric part of its rotation matrix stores angular
+    -- velocity. CFrame.identity therefore encodes zero velocity.
+    local x,y,z=angularVelocity.X,angularVelocity.Y,angularVelocity.Z
+    return {1,-z,y,z,1,-x,-y,x,1}
+end
+local function decodeAngularVelocity(rotation)
+    return Vector3.new((rotation[8]-rotation[6])*0.5,
+        (rotation[3]-rotation[7])*0.5,(rotation[4]-rotation[2])*0.5)
+end
+rawset(tweenService,"SmoothDamp",function(_,current,target,velocity,smoothTime,maxSpeed,dt)
+    assert(finiteNumber(smoothTime) and smoothTime>=0,
+        "TweenService:SmoothDamp smoothTime must be finite and non-negative")
+    maxSpeed=maxSpeed==nil and math.huge or maxSpeed
+    assert(type(maxSpeed)=="number" and maxSpeed==maxSpeed and maxSpeed>=0,
+        "TweenService:SmoothDamp maxSpeed must be non-negative")
+    dt=dt==nil and scheduler.deltaTime or dt
+    assert(finiteNumber(dt) and dt>=0,"TweenService:SmoothDamp dt must be finite and non-negative")
+    local function finiteVector2(value)
+        return isType(value,"Vector2") and finiteNumber(value.X) and finiteNumber(value.Y)
+    end
+    local function finiteVector3(value)
+        return isType(value,"Vector3") and finiteNumber(value.X) and finiteNumber(value.Y) and finiteNumber(value.Z)
+    end
+    if type(current)=="number" then
+        assert(finiteNumber(current) and finiteNumber(target) and finiteNumber(velocity),
+            "SmoothDamp number current, target and velocity must be finite numbers")
+        if dt==0 then return current,velocity end
+        return smoothDampScalar(current,target,velocity,smoothTime,maxSpeed,dt)
+    elseif isType(current,"Vector2") then
+        assert(finiteVector2(current) and finiteVector2(target) and finiteVector2(velocity),
+            "SmoothDamp Vector2 current, target and velocity must be finite Vector2 values")
+        if dt==0 then return current,velocity end
+        return smoothDampVector2(current,target,velocity,smoothTime,maxSpeed,dt)
+    elseif isType(current,"Vector3") then
+        assert(finiteVector3(current) and finiteVector3(target) and finiteVector3(velocity),
+            "SmoothDamp Vector3 current, target and velocity must be finite Vector3 values")
+        if dt==0 then return current,velocity end
+        return smoothDampVector3(current,target,velocity,smoothTime,maxSpeed,dt)
+    elseif isType(current,"CFrame") then
+        assert(isType(target,"CFrame") and isType(velocity,"CFrame"),
+            "SmoothDamp CFrame current, target and velocity must all be CFrame")
+        assert(finiteVector3(current.Position) and finiteVector3(target.Position)
+            and finiteVector3(velocity.Position),"SmoothDamp CFrame positions must be finite")
+        if dt==0 then return current,velocity end
+        local position,nextLinearVelocity=smoothDampVector3(
+            current.Position,target.Position,velocity.Position,smoothTime,maxSpeed,dt)
+        local relativeRotation=current.Rotation:ToObjectSpace(target.Rotation)
+        local errorAxis,errorAngle=relativeRotation:ToAxisAngle()
+        local rotationError=errorAxis*errorAngle
+        local angularVelocity=decodeAngularVelocity(velocity._r)
+        local remainingError,nextAngularVelocity=smoothDampVector3(
+            rotationError,Vector3.zero,angularVelocity,smoothTime,maxSpeed,dt)
+        local remainingAngle=remainingError.Magnitude
+        local rotation=target.Rotation
+        if remainingAngle>1e-8 then
+            rotation=target.Rotation*CFrame.fromAxisAngle(remainingError.Unit,-remainingAngle)
+        end
+        return CFrame.new(position)*rotation,newCFrame(nextLinearVelocity,encodeAngularVelocity(nextAngularVelocity))
+    end
+    error("[DARKZ] TweenService:SmoothDamp supports number, Vector2, Vector3 and CFrame",2)
 end)
+
 rawset(tweenService,"Create",function(_,instance,tweenInfo,propertyTable)
     assert(type(instance)=="table" and instance._properties~=nil and not instance._destroyed,
         "TweenService:Create expects a live Instance")
-    assert(isType(tweenInfo,"TweenInfo"),"TweenService:Create expects TweenInfo")
+    assert(isType(tweenInfo,"TweenInfo") and tweenInfoValues[tweenInfo]~=nil,
+        "TweenService:Create expects a TweenInfo created by TweenInfo.new")
     assert(type(propertyTable)=="table","TweenService:Create expects a property dictionary")
     local goals={}
-    local goalCount=0
     for property,goal in pairs(propertyTable) do
         assert(type(property)=="string","Tween goal property keys must be strings")
         assert(findDescriptor(instance.ClassName,property),"[DARKZ] cannot tween unknown property "..property)
@@ -1930,30 +2038,32 @@ rawset(tweenService,"Create",function(_,instance,tweenInfo,propertyTable)
         assert(startValue~=nil and tweenValuesCompatible(startValue,goal),
             "[DARKZ] unsupported or incompatible tween value for "..property)
         goals[property]=goal
-        goalCount+=1
     end
-    assert(goalCount>0,"TweenService:Create requires at least one goal property")
-    local tween=setmetatable({
-        _darkzType="Tween",Instance=instance,TweenInfo=tweenInfo,_goals=goals,
-        _playbackState=Enum.PlaybackState.Begin,_elapsed=0,_startValues=nil,_destroyed=false,
-        Completed=Signal.new(),_playbackStateChanged=Signal.new()
-    },TweenMeta)
+    local tween=setmetatable({},TweenMeta)
+    tweenState[tween]={
+        instance=instance,tweenInfo=tweenInfo,goals=goals,
+        playbackState=Enum.PlaybackState.Begin,elapsed=0,startValues=nil,destroyed=false,
+        completed=Signal.new(),playbackStateChanged=Signal.new()
+    }
+    tweenRegistry[tween]=true
     return tween
 end)
+
 stepTweens=function(dt)
     local snapshot=table.clone(activeTweens)
     for _,tween in ipairs(snapshot) do
-        if activeTweenSet[tween] and not tween._destroyed then
-            if tween.Instance._destroyed then
+        local data=tweenState[tween]
+        if activeTweenSet[tween] and data and not data.destroyed then
+            if data.instance._destroyed then
                 tweenFinish(tween,Enum.PlaybackState.Cancelled)
             else
-                local info=tweenInfoValues[tween.TweenInfo]
-                tween._elapsed+=dt
-                if tween._elapsed<info.DelayTime then
+                local info=tweenInfoValues[data.tweenInfo]
+                data.elapsed+=dt
+                if data.elapsed<info.DelayTime then
                     tweenSetState(tween,Enum.PlaybackState.Delayed)
                 else
                     tweenSetState(tween,Enum.PlaybackState.Playing)
-                    local runElapsed=tween._elapsed-info.DelayTime
+                    local runElapsed=data.elapsed-info.DelayTime
                     local duration=info.Time
                     local repeatCount=info.RepeatCount
                     local cycleCount=repeatCount<0 and math.huge or repeatCount+1
@@ -1966,7 +2076,6 @@ stepTweens=function(dt)
                     elseif cycleCount~=math.huge and runElapsed>=duration*cycleCount then
                         completed=true
                         cycleIndex=cycleCount-1
-                        phase=1
                     else
                         cycleIndex=math.floor(runElapsed/duration)
                         phase=(runElapsed-cycleIndex*duration)/duration
@@ -1974,8 +2083,8 @@ stepTweens=function(dt)
                     local eased=easingValue(phase,info.EasingStyle,info.EasingDirection)
                     if info.Reverses and cycleIndex%2==1 then eased=1-eased end
                     local ok,err=pcall(function()
-                        for property,goal in pairs(tween._goals) do
-                            tween.Instance[property]=tweenInterpolate(tween._startValues[property],goal,eased)
+                        for property,goal in pairs(data.goals) do
+                            data.instance[property]=tweenInterpolate(data.startValues[property],goal,eased)
                         end
                     end)
                     if not ok then
@@ -1990,10 +2099,13 @@ stepTweens=function(dt)
     end
 end
 cancelTweensForInstance=function(instance)
-    local snapshot=table.clone(activeTweens)
-    for _,tween in ipairs(snapshot) do
-        if tween.Instance==instance then tweenFinish(tween,Enum.PlaybackState.Cancelled) end
+    local pending={}
+    for tween,data in pairs(tweenState) do
+        if data.instance==instance and not data.destroyed and tweenStateIsReserved(data) then
+            table.insert(pending,tween)
+        end
     end
+    for _,tween in ipairs(pending) do tweenFinish(tween,Enum.PlaybackState.Cancelled) end
 end
 
 rawset(runService,"IsClient",function() return false end)
