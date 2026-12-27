@@ -15,7 +15,9 @@
   },
   "tests": [
     "tests/roblox_compat_smoke.luau",
-    "tests/roblox_core_build004.luau"
+    "tests/roblox_core_build004.luau",
+    "tests/roblox_services_build004.luau",
+    "tests/roblox_instance_families_build004.luau"
   ],
   "instance_contract": {
     "status": "tested_subset",
@@ -26,15 +28,15 @@
       "child_added": "after the new Parent is assigned",
       "descendant_added": "after insertion; emitted for every new descendant in parent-first order",
       "shared_ancestor_filtering": "ancestors that continue to contain the subtree do not receive false descendant leave/enter events",
-      "reentrancy": "Parent changes on nodes in the moved subtree are rejected during the synchronous ancestry event transaction"
+      "reentrancy": "Parent changes on the moved subtree are rejected during the synchronous ancestry transaction"
     },
     "destroy": "fires Destroying, destroys children, unparents the instance, locks Parent, and disconnects its signals",
     "clone": "returns nil for a non-Archivable root, skips non-Archivable descendants, and copies modeled properties, attributes and tags",
     "attributes": "typed modeled values, AttributeChanged, GetAttributeChangedSignal, GetAttributes",
-    "tags": "Instance AddTag/RemoveTag/HasTag/GetTags; CollectionService AddTag/RemoveTag/HasTag/GetTagged and tag-added/tag-removed signals",
+    "tags": "Tags are retained on detached instances; CollectionService tracks only DataModel descendants. GetInstanceAdded/RemovedSignal are per-instance signals, TagAdded/Removed are deferred global tag-lifetime signals; GetTagged/GetAllTags return live DataModel memberships.",
     "lookup": "direct child member lookup, FindFirstChild, FindFirstChildOfClass, FindFirstChildWhichIsA, FindFirstDescendant, ancestry queries, GetFullName",
-    "wait_for_child": "WaitForChild returns existing children, suspends on ChildAdded, supports deterministic timeout and disconnects the ChildAdded listener/cancels the timer when its waiting coroutine is cancelled",
-    "lifecycle": "Destroy fires Destroying, destroys descendants, removes the instance from its parent, locks Parent and disconnects signals"
+    "wait_for_child": "Existing-child lookup, scheduler-backed waiting, timeout and cleanup of listener/timer when the waiter coroutine is cancelled",
+    "lifecycle": "Destroy fires Destroying, destroys descendants, unparents the instance, locks Parent and disconnects signals"
   },
   "classes": [
     {
@@ -429,6 +431,94 @@
         "boolean Value validation"
       ],
       "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "PVInstance",
+      "inherits": "Instance",
+      "status": "partial",
+      "tested_members": [
+        "GetPivot",
+        "PivotTo"
+      ],
+      "tests": "tests/roblox_instance_families_build004.luau"
+    },
+    {
+      "name": "BasePart",
+      "inherits": "PVInstance",
+      "status": "partial",
+      "tested_members": [
+        "Position",
+        "CFrame",
+        "Size",
+        "PivotOffset",
+        "GetPivot",
+        "PivotTo",
+        "GetClosestPointOnSurface (Part/Block only)"
+      ],
+      "notes": "GetClosestPointOnSurface currently supports oriented Part blocks only; meshes and other shapes explicitly reject the query.",
+      "tests": "tests/roblox_instance_families_build004.luau"
+    },
+    {
+      "name": "Model",
+      "inherits": "PVInstance",
+      "status": "partial",
+      "tested_members": [
+        "PrimaryPart",
+        "WorldPivot",
+        "GetPivot",
+        "PivotTo",
+        "GetBoundingBox",
+        "GetExtentsSize",
+        "GetPrimaryPartCFrame",
+        "SetPrimaryPartCFrame",
+        "MoveTo"
+      ],
+      "tests": "tests/roblox_instance_families_build004.luau"
+    },
+    {
+      "name": "Attachment",
+      "inherits": "Instance",
+      "status": "partial",
+      "tested_members": [
+        "CFrame",
+        "Position",
+        "Orientation",
+        "Axis",
+        "SecondaryAxis",
+        "WorldCFrame",
+        "WorldPosition",
+        "WorldOrientation",
+        "WorldAxis",
+        "WorldSecondaryAxis"
+      ],
+      "notes": "World transforms are resolved through Attachment ancestors or BasePart.CFrame; they are not based on BasePart.PivotOffset.",
+      "tests": "tests/roblox_instance_families_build004.luau"
+    },
+    {
+      "name": "Team",
+      "inherits": "Instance",
+      "status": "partial",
+      "tested_members": [
+        "PlayerAdded",
+        "PlayerRemoved",
+        "GetPlayers",
+        "AutoAssignable"
+      ],
+      "tests": "tests/roblox_services_build004.luau"
+    },
+    {
+      "name": "Player",
+      "inherits": "Instance",
+      "status": "partial",
+      "tested_members": [
+        "UserId",
+        "DisplayName",
+        "Character",
+        "CharacterAdded",
+        "CharacterRemoving",
+        "Team"
+      ],
+      "tests": "tests/roblox_services_build004.luau"
     }
   ],
   "services": [
@@ -440,10 +530,82 @@
         "RemoveTag",
         "HasTag",
         "GetTagged",
+        "GetTags",
+        "GetAllTags",
         "GetInstanceAddedSignal",
-        "GetInstanceRemovedSignal"
+        "GetInstanceRemovedSignal",
+        "TagAdded",
+        "TagRemoved"
       ],
-      "tests": "tests/roblox_core_build004.luau"
+      "notes": "Tags on detached instances are not exposed in the DataModel collection. Global tag lifetime signals are deferred; per-instance signals are emitted for DataModel membership changes.",
+      "tests": "tests/roblox_services_build004.luau"
+    },
+    {
+      "name": "Players",
+      "status": "partial",
+      "tested_members": [
+        "GetPlayers",
+        "GetPlayerFromCharacter",
+        "GetPlayerByUserId",
+        "PlayerAdded",
+        "PlayerRemoving"
+      ],
+      "notes": "Local offline registry, no actual Roblox sessions or authentication.",
+      "tests": "tests/roblox_services_build004.luau"
+    },
+    {
+      "name": "Teams",
+      "status": "partial",
+      "tested_members": [
+        "GetTeams",
+        "TeamAdded",
+        "TeamRemoved",
+        "Team:GetPlayers",
+        "Player.Team events"
+      ],
+      "tests": "tests/roblox_services_build004.luau"
+    },
+    {
+      "name": "Debris",
+      "status": "partial",
+      "tested_members": [
+        "AddItem",
+        "MaxItems",
+        "delayed destruction",
+        "early-destroy timer cancellation"
+      ],
+      "notes": "Deterministic cooperative scheduler; bounded item list.",
+      "tests": "tests/roblox_services_build004.luau"
+    },
+    {
+      "name": "RunService",
+      "status": "partial",
+      "tested_members": [
+        "IsServer",
+        "IsClient",
+        "IsStudio",
+        "Heartbeat"
+      ],
+      "notes": "Heartbeat is manually stepped by DARKZ_STEP; RenderStepped is not a real render loop.",
+      "tests": "tests/roblox_services_build004.luau"
+    },
+    {
+      "name": "ContextActionService",
+      "status": "partial",
+      "tested_members": [
+        "BindAction",
+        "BindActionAtPriority",
+        "UnbindAction",
+        "UnbindAllActions",
+        "GetBoundActionInfo",
+        "GetAllBoundActionInfo",
+        "SetTitle",
+        "SetDescription",
+        "SetImage",
+        "SetPosition"
+      ],
+      "notes": "Only an offline action registry and synthetic DARKZ_FIRE_CONTEXT_ACTION dispatch exist; physical keyboard/gamepad/touch input is unsupported.",
+      "tests": "tests/roblox_services_build004.luau"
     },
     {
       "name": "Lighting",
@@ -459,18 +621,6 @@
         "GlobalShadows"
       ],
       "tests": "tests/roblox_core_build004.luau"
-    },
-    {
-      "name": "RunService",
-      "status": "partial",
-      "tested_members": [
-        "IsClient",
-        "IsServer",
-        "IsStudio",
-        "Heartbeat",
-        "RenderStepped"
-      ],
-      "notes": "Heartbeat/RenderStepped are modeled signals; there is no real frame renderer."
     }
   ],
   "signal_and_task": {
@@ -493,22 +643,38 @@
     "script_threads_cancel_after_current_resume_when_disabled": true,
     "tests": "tests/roblox_core_build004.luau",
     "wait_for_child_cancellation_cleanup": true,
-    "cancellation_cleanup": "WaitForChild timeout timer and ChildAdded connection are cleaned up when the waiting coroutine is cancelled"
+    "cancellation_cleanup": "WaitForChild timeout timer and ChildAdded connection are cleaned up when the waiting coroutine is cancelled",
+    "context_action_dispatch": "Synthetic action dispatch only; no physical input backend"
   },
   "unsupported_subsystems": [
     "Roblox renderer and real GUI composition",
     "Physics simulation, collision detection and constraint solving",
     "Real audio playback and mixing",
-    "Real keyboard/gamepad input dispatch",
+    "Real keyboard/gamepad/touch input dispatch",
     "Client execution and LocalScript client context",
     "Network transport, RemoteEvent/RemoteFunction transport and replication",
     "Roblox authentication and Roblox Player/Studio integration"
   ],
   "verification": {
-    "host_native": "GitHub Actions run #52129932775: passed",
-    "arm64_static_qemu": "GitHub Actions run #52129932775: passed",
-    "arkos_bundle": "runtime and core suite executed under QEMU; API JSON manifest validated and included",
+    "host_native": "GitHub Actions run #52132394626: compatibility regression suite passed",
+    "arm64_static_qemu": "GitHub Actions run #52132394626: runtime tests and packaged ArkOS bundle passed; publication step pending at manifest update time",
     "r36s_physical_hardware": "not tested",
-    "release_status": "development checkpoint; not a complete Roblox API implementation"
+    "release_status": "development checkpoint; tested partial offline API profile, not complete Roblox API parity"
+  },
+  "data_model_contract": {
+    "service_lookup": "GetService returns registered offline singletons, returns nil for known Instance classes that are not services, and errors for unknown service/class names; FindService is a non-creating lookup.",
+    "services_tested": [
+      "Workspace",
+      "Players",
+      "Teams",
+      "Debris",
+      "CollectionService",
+      "RunService",
+      "ContextActionService",
+      "Lighting",
+      "ReplicatedStorage",
+      "ServerScriptService"
+    ],
+    "tests": "tests/roblox_services_build004.luau"
   }
 }
