@@ -802,9 +802,6 @@ local function makeObject(className,name)
             if key=="Size" and classIsA(self._className,"BasePart") then
                 assert(value.X>=0 and value.Y>=0 and value.Z>=0,"BasePart.Size components must be non-negative")
             end
-            if key=="PrimaryPart" and classIsA(self._className,"Model") and value~=nil then
-                assert(value:IsDescendantOf(self),"Model.PrimaryPart must be a descendant of the Model")
-            end
             if key=="Position" and classIsA(self._className,"BasePart") then
                 local nextFrame=self._properties.CFrame + (value-self._properties.CFrame.Position)
                 self._properties.CFrame=nextFrame
