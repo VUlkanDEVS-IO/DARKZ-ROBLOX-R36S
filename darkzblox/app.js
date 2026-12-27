@@ -82,15 +82,8 @@ function profileProjectCard(p){
  const g={title:p.title,creator:"Projeto pessoal",category:p.category,status:p.status,art:"art-custom",mark:p.title,sub:"PROJETO R36S"};
  return '<button type="button" class="game-card" data-studio-project-id="'+escapeHTML(p.id)+'">'+artMarkup(g)+'<span class="game-card-title">'+escapeHTML(p.title)+'</span><span class="game-card-creator">'+escapeHTML(p.category)+'</span><span class="status-pill">'+escapeHTML(p.status)+'</span></button>';
 }
-function openSavedProject(id){
- const p=(state.remoteProjects||[]).find(x=>x.id===id)||userGames().find(x=>x.id===id);
- if(!p)return;
- $("#studio-title").value=p.title||"";
- $("#studio-category").value=p.category||"Aventura";
- $("#studio-description").value=p.description||"";
- $("#studio-prompt").value=p.prompt||"";
- setView("creators");goStudioStep(0);
-}
+function openSavedProject(id){window.location.href="./studio.html?project="+encodeURIComponent(id);}
+
 function renderProfileCollections(){
  const mine=ONLINE?(state.remoteProjects||[]):userGames();
  const fav=allGames().filter(g=>favorites().includes(g.slug||g.id));
@@ -125,7 +118,7 @@ function setView(name){
  $$(".view").forEach(el=>{const on=el.id==="view-"+target;el.hidden=!on;el.classList.toggle("active",on);});
  $$(".nav-link,.side-link").forEach(el=>el.classList.toggle("active",el.dataset.viewTarget===target));
  if($("#account-dropdown"))$("#account-dropdown").hidden=true;
- if(target==="discover")renderCatalog();if(target==="profile")renderProfile();if(target==="creators")updateStudioPreview();
+ if(target==="discover")renderCatalog();if(target==="profile")renderProfile();
  if(location.hash!=="#"+target)history.replaceState(null,"","#"+target);
  window.scrollTo({top:0,behavior:"smooth"});
 }
@@ -306,76 +299,6 @@ function goStudioStep(n){
  if(step>0&&!$("#studio-title").value.trim()){notify("Dê um nome ao projeto no passo 1.",true);state.studioStep=0;return;}
  if(step>0&&!$("#studio-description").value.trim()){notify("Adicione uma descrição curta no passo 1.",true);state.studioStep=0;return;}
  state.studioStep=step;
- $$(".studio-step").forEach(b=>b.classList.toggle("active",Number(b.dataset.step)===step));
- $$(".studio-page").forEach(p=>{const on=Number(p.dataset.page)===step;p.hidden=!on;p.classList.toggle("active",on);});
- $("#studio-back").disabled=step===0;$("#studio-next").hidden=step===4;$("#studio-next").textContent=step===3?"Ir para exportação":"Continuar";$("#studio-step-count").textContent="Etapa "+(step+1)+" de 5";
- updateStudioPreview();
-}
-function fillStudioFromGame(g){
- state.studioIdea=g;$("#studio-title").value=g.title+" — Projeto DARKZ";$("#studio-category").value=(g.category.split("/")[0]||"Aventura").trim();$("#studio-description").value=g.description;
- $("#studio-prompt").value="Crie uma experiência original inspirada nesta ideia, sem copiar assets, mapas, personagens ou marcas de terceiros.\n\nConceito: "+g.title+"\nDescrição: "+g.description+"\nCategoria: "+g.category+"\n\nRequisitos R36S: 640x480, ARM64/RK3326, Mali-G31, controles D-Pad, B confirma e A volta; assets leves e memória controlada.\n\nEstruture: loop principal, estados de jogo, cenas, UI, entidades e lógica de interação.";
- setView("creators");goStudioStep(2);notify("Ideia de "+g.title+" carregada no Studio.");
-}
-async function downloadDzxp(){
- const p=projectFromForm();
- if(!p.title||!p.description){notify("Complete o nome e a descrição do projeto antes de exportar.",true);return;}
- const prompt=p.prompt||$("#studio-prompt").value.trim()||("Desenvolva "+p.title+": "+p.description);
- const listed=$("#publish-catalog").checked;
- let savedProject=null;
- if(ONLINE){
-  if(!state.profile){notify("Entre na sua conta DARK LOGIN antes de salvar o projeto.",true);openAuth("login");return;}
-  try{
-   const result=await api("/api/studio/projects",{method:"POST",body:JSON.stringify({title:p.title,category:p.category,description:p.description,prompt,listed})});
-   savedProject=result.project;
-   state.remoteProjects=state.remoteProjects||[];
-   state.remoteProjects.unshift(savedProject);
-  }catch(err){notify("Falha ao salvar projeto no servidor: "+err.message,true);return;}
- }else if(state.profile){
-  const mine=userGames(),id="user-"+Date.now();
-  const entry={id,title:p.title,creator:p.creator,status:"Em desenvolvimento",category:p.category,description:p.description,prompt,tags:[p.category,"Projeto R36S"],art:"art-custom",mark:p.title.toUpperCase().slice(0,18),sub:"DARKZ ORIGINAL",filters:[p.category],listed};
-  mine.unshift(entry);saveUserGames(mine);
- }
- const manifest={format:"DARKZBLOX-DZXP",formatVersion:1,packageType:"project-specification",
-  project:{id:savedProject?.id||"dzxp-"+Date.now(),title:p.title,category:p.category,status:"Em desenvolvimento",creator:p.creator,description:p.description,prompt,listed},
-  target:{device:"R36S",resolution:{width:640,height:480},architecture:"aarch64",soc:"RK3326",cpu:"Cortex-A35",memoryMb:1024,gpu:"Mali-G31",graphicsApi:"OpenGL ES 2.0 target",
-   controls:{confirm:"B",back:"A",directional:"D-Pad"},performance:["assets leves","memória controlada","frame pacing estável"]},
-  files:[{path:"project.json",kind:"manifest"},{path:"README.txt",kind:"instructions"}],
-  limitations:["Este arquivo é um manifesto/especificação e não contém um jogo executável.","A geração de código por IA, compilação e armazenamento de pacotes binários ainda dependem de serviços não conectados."]};
- const blob=new Blob([JSON.stringify(manifest,null,2)],{type:"application/json"});
- const url=URL.createObjectURL(blob),a=document.createElement("a");
- a.href=url;a.download=p.title.toLowerCase().replace(/[^a-z0-9]+/g,"-")+".dzxp";
- document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);
- if(ONLINE&&listed)await loadCatalogFromServer();
- renderProfileCollections();
- notify(ONLINE?"Projeto salvo no servidor e manifesto .dzxp exportado.":"Projeto-base exportado e salvo localmente.");
-}
-
-function init(){
- $$("[data-view-target]").forEach(b=>b.addEventListener("click",()=>{const target=b.dataset.viewTarget;if((target==="profile"||target==="library")&&!state.profile)openAuth("signup");else setView(target);}));
- $("#login-open").addEventListener("click",()=>openAuth("login"));$("#signup-open").addEventListener("click",()=>openAuth("signup"));$("#profile-signup").addEventListener("click",()=>openAuth("signup"));$("#auth-form").addEventListener("submit",submitAuth);
- $("#profile-form").addEventListener("submit",saveProfile);$("#edit-profile-open").addEventListener("click",editProfile);$("#logout-button").addEventListener("click",logout);
- $("#account-trigger").addEventListener("click",()=>{const m=$("#account-dropdown");m.hidden=!m.hidden;$("#account-trigger").setAttribute("aria-expanded",String(!m.hidden));});
- document.addEventListener("click",e=>{if(!e.target.closest(".account-menu"))$("#account-dropdown").hidden=true;});
- $("#search-shortcut").addEventListener("click",()=>{setView("discover");setTimeout(()=>$("#catalog-search").focus(),50);});
- const top=$("#top-search");if(top)top.addEventListener("keydown",e=>{if(e.key==="Enter"){setView("discover");$("#catalog-search").value=top.value;renderCatalog();$("#catalog-search").focus();}});
- $("#catalog-search").addEventListener("input",renderCatalog);
- $$(".filter-chip").forEach(b=>b.addEventListener("click",()=>{state.filter=b.dataset.filter;$$(".filter-chip").forEach(x=>x.classList.toggle("selected",x===b));renderCatalog();}));
- $("#game-favorite").addEventListener("click",async()=>{if(!state.selectedGame)return;if(!state.profile){openAuth("signup");return;}const id=state.selectedGame.slug||state.selectedGame.id,isFav=favorites().includes(id);try{if(ONLINE){await api("/api/catalog/"+encodeURIComponent(id)+"/favorite",{method:isFav?"DELETE":"POST"});state.remoteFavorites=isFav?favorites().filter(x=>x!==id):favorites().concat(id);}else{const ids=favorites();saveFavorites(isFav?ids.filter(x=>x!==id):ids.concat(id));}$("#game-favorite").textContent=favorites().includes(id)?"★ Favoritado":"☆ Favoritar";renderProfileCollections();}catch(err){notify(err.message||"Não foi possível alterar os favoritos.",true);}});
- $("#game-create-similar").addEventListener("click",()=>{if(state.selectedGame){closeDialog("game-dialog");fillStudioFromGame(state.selectedGame);}});
- $$("[data-close-dialog]").forEach(b=>b.addEventListener("click",()=>closeDialog(b.dataset.closeDialog)));
- $("#auth-dialog").addEventListener("cancel",e=>{if(!$("#login-worlds").hidden)e.preventDefault();});
- $("#avatar-file").addEventListener("change",e=>{const file=e.target.files?.[0];if(!file)return;state.avatarChanged=true;if(!["image/png","image/jpeg","image/webp"].includes(file.type)){notify("Escolha PNG, JPG ou WebP.",true);e.target.value="";return;}if(file.size>MAX_AVATAR){notify("A foto precisa ter no máximo 700 KB.",true);e.target.value="";return;}state.avatarFile=file;state.avatarPreset="";$$(".avatar-preset").forEach(b=>b.classList.remove("selected"));const reader=new FileReader();reader.onload=()=>{state.avatarPreview=String(reader.result||"");avatar($("#edit-avatar-preview"),{...state.profile,avatarUrl:state.avatarPreview,avatarPreset:"",avatarColor:state.avatarColor},"avatar-editor");};reader.readAsDataURL(file);});
- $$(".avatar-preset").forEach(b=>b.addEventListener("click",()=>{state.avatarPreset=b.dataset.preset;state.avatarPreview="";state.avatarFile=null;state.avatarChanged=true;$("#avatar-file").value="";$$(".avatar-preset").forEach(x=>x.classList.toggle("selected",x===b));avatar($("#edit-avatar-preview"),{...state.profile,avatarPreset:state.avatarPreset,avatarUrl:"",avatarColor:state.avatarColor},"avatar-editor");}));
- $$(".color-choice").forEach(b=>b.addEventListener("click",()=>{state.avatarColor=b.dataset.avatarColor;$$(".color-choice").forEach(x=>x.classList.toggle("selected",x===b));avatar($("#edit-avatar-preview"),{...state.profile,avatarPreset:state.avatarPreset,avatarUrl:state.avatarPreview,avatarColor:state.avatarColor},"avatar-editor");}));
- $$(".profile-tab").forEach(b=>b.addEventListener("click",()=>switchProfileTab(b.dataset.profileTab)));
- document.addEventListener("click",e=>{const mode=e.target.closest("[data-auth-mode]");if(mode){e.preventDefault();state.mode=mode.dataset.authMode;renderAuth();}});
- $$(".studio-step").forEach(b=>b.addEventListener("click",()=>goStudioStep(Number(b.dataset.step))));
- $("#studio-back").addEventListener("click",()=>goStudioStep(state.studioStep-1));$("#studio-next").addEventListener("click",()=>goStudioStep(state.studioStep+1));
- $("#studio-title").addEventListener("input",updateStudioPreview);$("#studio-category").addEventListener("change",updateStudioPreview);
- $("#studio-description").addEventListener("input",()=>{if(!$("#studio-prompt").value.trim())$("#studio-prompt").value=$("#studio-description").value;updateStudioPreview();});
- $("#catalog-idea-button").addEventListener("click",()=>{if(state.studioIdea){fillStudioFromGame(state.studioIdea);}else{notify("Abra primeiro os detalhes de um jogo do catálogo e escolha Criar parecido com IA.",true);}});
- $("#studio-generate").addEventListener("click",()=>{const p=projectFromForm();if(!p.title||!p.description){notify("Complete o conceito no passo 1.",true);return;}if(!$("#studio-prompt").value.trim())$("#studio-prompt").value="Estruture "+p.title+" para o R36S. "+p.description+" Inclua cenas, lógica, entidades, UI e controles B confirmar/A voltar.";$("#studio-ai-note").textContent="Prompt técnico preparado localmente. A chamada ao modelo de IA ainda não está conectada.";notify("Especificação do prompt preparada.");});
- $("#studio-export").addEventListener("click",downloadDzxp);
 
  $("#status-details").addEventListener("click",()=>notify(ONLINE?"API DARKZ configurada.":"Login, perfil, favoritos e projetos desta prévia ficam neste navegador. Sincronização online ainda depende do backend DARK LOGIN."));
  document.addEventListener("keydown",e=>{if(e.key==="/"&&!["INPUT","TEXTAREA"].includes(document.activeElement.tagName)){e.preventDefault();setView("discover");$("#catalog-search").focus();}});
