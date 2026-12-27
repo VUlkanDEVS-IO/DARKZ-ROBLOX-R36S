@@ -29,26 +29,42 @@ An API is not considered implemented merely because a global, class, method, pro
 
 The current bootstrap does not provide a Roblox renderer, physics engine, audio engine, real input stack, network transport, replication, full DataModel lifecycle, authentication, or a real Roblox client.
 
-## Implemented checkpoint — core runtime (2026-12-27)
+## Implemented checkpoint — offline Instance and service profile (2026-12-27)
 
-The current Build 004 compatibility subset lives in `roblox/compat/bootstrap.luau`. Its behavior-level regression coverage is in `tests/roblox_core_build004.luau`, with the older Build 003 smoke suite retained in `tests/roblox_compat_smoke.luau`.
+The current Build 004 subset lives in `roblox/compat/bootstrap.luau`. Tests are split by behavior family:
 
-- **Instance tree and parenting:** expanded inheritance metadata and constructors, optional parent argument for `Instance.new`, direct child lookup, recursive/non-recursive find methods, ancestor/descendant queries and `FindFirstDescendant`. `WaitForChild` supports an existing-child lookup, scheduler-backed waiting and deterministic timeout; cancellation disconnects its `ChildAdded` listener and removes its timer task.
-- **Ancestry/event order:** every instance in the moved subtree receives `AncestryChanged`, with arguments identifying the moved root and its new Parent. `DescendantRemoving` is fired before hierarchy mutation in parent-first order. `ChildRemoved` runs after the Parent update; `ChildAdded` and `DescendantAdded` follow insertion. Shared ancestors that continue to contain the subtree are excluded from false descendant enter/leave events. Reentrant Parent mutation is blocked while pre-removal events run.
-- **Signals and tasks:** `Connect`, `Disconnect`, `Once`, `Wait`, callback error isolation, safe listener disconnection during firing, and scheduler resumption for waiters. Task APIs accept callbacks or existing coroutines for `spawn/defer/delay`; `wait` returns elapsed time; cancelling a Signal waiter disconnects its listener.
-- **Script/module lifecycle:** isolated globals for each Script/ModuleScript, ModuleScript cache and explicit clearing, cycle detection and error cleanup. Server Scripts auto-start in supported contexts; changing Enabled/Disabled or RunContext stops/restarts the execution, destroying an ancestor cancels descendant scripts, and an already-running Script continues after it is unparented. LocalScript client execution remains unsupported in this server-only host.
-- **Destroy/Clone/attributes/tags:** Destroy fires Destroying, destroys children, unparents the instance, locks Parent and disconnects signals. Clone returns nil for a non-Archivable root and skips non-Archivable descendants. Attribute signals support the modeled value types. Instance tags and the offline CollectionService subset provide Add/Remove/Has/GetTagged plus tag-added/tag-removed signals.
-- **Expanded classes and properties:** metadata now includes common parts, attachments, joints/constraints, Humanoid/Animation classes, prompts and click detectors, GUI containers/elements/layout constraints, scrolling frames, decals/textures, sounds, tools, teams, typed ValueBase families and more Workspace/Lighting/Camera/Player properties. These are property/data models, not implementations of physics, rendering, sound playback or input dispatch.
-- **DataModel/services:** an expanded offline service set and deterministic reverse-registration-order `BindToClose` callbacks.
-- **Machine-readable support list:** `docs/roblox-api-manifest.json` records the current partial/tested subset and unsupported engine areas. CI packages it as `roblox/api/manifest.json`.
+- `tests/roblox_compat_smoke.luau` — retained Build 003 regression suite.
+- `tests/roblox_core_build004.luau` — Instance tree, ancestry, signal/task, Script/ModuleScript lifecycle.
+- `tests/roblox_services_build004.luau` — service lookup, CollectionService, Players, Teams, Debris, RunService and ContextActionService.
+- `tests/roblox_instance_families_build004.luau` — BasePart, Model, Attachment, PVInstance and constraint data contracts.
+
+### Instance and DataModel
+
+- Expanded constructor and query surface: `Instance.new(className, parent)`, direct child lookup, child/descendant searches, ancestry queries, tags, attributes and `WaitForChild` with cancellation-safe cleanup.
+- `game:GetService(name)` returns registered offline service singletons, returns nil for known Instance classes that are not services, and rejects unknown class/service names. `FindService` is a non-creating lookup.
+- Parenting retains the tested event order and subtree propagation; Destroy locks Parent and disconnects its signals; Clone respects Archivable.
+- CollectionService only tracks instances inside the DataModel. Tags assigned while detached become visible when the instance enters the tree. Per-tag instance signals and global TagAdded/TagRemoved lifetime signals are separate; global tag lifetime signals are deferred through the cooperative scheduler. `GetTagged`, `GetTags` and `GetAllTags` return the active membership set.
+- Offline services tested: Players (player registry and character/team relationships), Teams (team registry and player membership), Debris (bounded delayed destruction and timer cancellation), RunService (server context and stepped Heartbeat), and ContextActionService (action registry, metadata, priority and synthetic dispatch).
+
+### BasePart, Model and Attachment
+
+- BasePart has coherent Position/CFrame updates, PivotOffset, PVInstance pivot methods, non-negative Size checks and a tested closest-point query for oriented block `Part` geometry only. MeshParts, wedges and non-block shapes are explicitly rejected by that query instead of receiving a fabricated geometry result.
+- Model exposes PrimaryPart/WorldPivot pivot behavior, `GetPivot`, `PivotTo`, `GetBoundingBox`, `GetExtentsSize`, `GetPrimaryPartCFrame`, `SetPrimaryPartCFrame` and `MoveTo`. Bounding box is computed by transforming all eight block corners of descendant BaseParts into the pivot frame.
+- Attachment supports local and world CFrame/position/orientation/axis aliases and nested Attachment transforms. Its world transform uses the parent BasePart.CFrame, independently of BasePart.PivotOffset.
+- Constraint classes accept typed Attachment references and expose modeled properties. No constraint solver, collision system, force integration or rigid-body simulation is present.
+
+### Input and platform boundaries
+
+ContextActionService supports action binding metadata and a deterministic `DARKZ_FIRE_CONTEXT_ACTION` harness function for synthetic events. It does not receive physical keyboard, gamepad or touch input. Likewise, service/property metadata does not imply a real renderer, GUI compositor, physics, audio or network backend.
 
 ### Verification evidence
 
-- GitHub Actions run [#52129932775](https://github.com/VUlkanDEVS-IO/DARKZ-ROBLOX-R36S/actions/runs/52129932775), head `87f580ce78a3563c89a76217d57a3f3e6e954f7e`, completed successfully on both the native host and static AArch64/QEMU jobs.
-- That run passed the Build 003 smoke suite, the Build 004 core suite including CollectionService tag queries/signals, VM time/memory guard checks, ARM64 ELF checks, the packaged ArkOS runtime tests, and JSON validation of the API manifest before and after packaging.
-- The physical R36S has not been tested. QEMU success is not hardware validation.
+- Run [#52132294734](https://github.com/VUlkanDEVS-IO/DARKZ-ROBLOX-R36S/actions/runs/52132294734), head `f70d52a2c79da5d6130a521494793c666cf7b8ec`, passed the Build 003 smoke suite plus all three Build 004 suites on the native host and static AArch64/QEMU.
+- The run included VM time/memory budget guards, ARM64 static ELF checks, ArkOS bundle assembly, packaged test execution and JSON manifest validation.
+- A subsequent test added verification that Attachment world transforms do not inherit BasePart.PivotOffset; this is being validated in the next CI run.
+- No physical R36S test has been performed. QEMU is not hardware validation.
 
-This is a tested compatibility subset, not full Roblox API parity. Deferred signal modes, actual Roblox renderer/compositor, physics and constraint solving, audio playback, real hardware input, client contexts, network transport/replication, authentication and the proprietary Roblox engine remain outside the implementation.
+This is a tested partial offline compatibility profile, not full Roblox API parity. Physical input, renderer/compositor, physics/constraint solving, audio, client execution, network transport/replication, authentication and the proprietary Roblox engine remain unsupported.
 
 ## Build 004 workstreams and release gates
 
