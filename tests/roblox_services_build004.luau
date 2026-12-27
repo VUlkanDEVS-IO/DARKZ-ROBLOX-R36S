@@ -274,7 +274,7 @@ for _=1,120 do
 end
 assert(previousPositionError<0.01 and previousAngleError<0.01,
     "CFrame SmoothDamp converges position and orientation")
-assert(isType(cframeVelocity,"CFrame"),"CFrame SmoothDamp returns CFrame velocity state")
+assert(cframeVelocity._darkzType=="CFrame","CFrame SmoothDamp returns CFrame velocity state")
 local beforeDefaultDt = TweenService:SmoothDamp(0, 10, 0, 0.5, math.huge, 0.125)
 DARKZ_STEP(0.125)
 local defaultDtValue,defaultDtVelocity=TweenService:SmoothDamp(0, 10, 0, 0.5)
