@@ -1808,6 +1808,7 @@ DARKZ_CAPABILITIES={
     PlayersServiceSubset=true,TeamsServiceSubset=true,DebrisService=true,RunServiceServerContext=true,
     RunServiceHeartbeatDispatch=true,ContextActionServiceBindingRegistry=true,
     PVInstancePivotAPI=true,ModelBoundingBoxAPI=true,BasePartPivotOffset=true,AttachmentWorldSpaceAPI=true,
+    BasePartClosestPointBlockGeometry=true,
     -- Explicit platform/runtime boundaries; these are not faked by the host.
     Rendering=false,Physics=false,Networking=false,Replication=false,
     RobloxAuthentication=false,RobloxEngine=false,LocalScriptClientExecution=false,
