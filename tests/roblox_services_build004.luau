@@ -5,7 +5,8 @@ for _, capability in ipairs({
     "CollectionServiceGlobalTagSignals", "PlayersServiceSubset", "TeamsServiceSubset",
     "DebrisService", "RunServiceServerContext", "RunServiceHeartbeatDispatch",
     "ContextActionServiceBindingRegistry", "TweenServiceCreate", "TweenServiceGetValue",
-    "TweenInfoValidation", "TweenPlaybackLifecycle", "TweenConflictCancellation"
+    "TweenInfoValidation", "TweenPlaybackLifecycle", "TweenConflictCancellation",
+    "TweenServiceSmoothDampSubset"
 }) do
     assert(DARKZ_CAPABILITIES[capability] == true, "missing service capability: " .. capability)
 end
@@ -217,6 +218,26 @@ end
 assert(not pcall(function() TweenService:GetValue(0.5, Enum.Material.Plastic, Enum.EasingDirection.Out) end))
 assert(not pcall(function() TweenService:GetValue(0.5, Enum.EasingStyle.Linear, Enum.Material.Plastic) end))
 assert(not pcall(function() TweenService:GetValue(0/0, Enum.EasingStyle.Linear, Enum.EasingDirection.Out) end))
+
+-- SmoothDamp is a tested scalar/vector subset. CFrame is intentionally rejected.
+local smoothed, smoothVelocity = TweenService:SmoothDamp(0, 10, 0, 1, math.huge, 0.1)
+assert(smoothed > 0 and smoothed < 10 and smoothVelocity > 0)
+local smoothedAgain, smoothVelocityAgain = TweenService:SmoothDamp( smoothed, 10, smoothVelocity, 1, math.huge, 0.1)
+assert(smoothedAgain > smoothed and smoothedAgain < 10 and smoothVelocityAgain > 0)
+local smoothVector, smoothVectorVelocity = TweenService:SmoothDamp(
+    Vector3.zero, Vector3.new(10, 0, 0), Vector3.zero, 1, math.huge, 0.1)
+assert(smoothVector.X > 0 and smoothVector.X < 10 and smoothVectorVelocity.X > 0)
+local smoothVector2, smoothVectorVelocity2 = TweenService:SmoothDamp(
+    Vector2.zero, Vector2.new(0, 10), Vector2.zero, 1, math.huge, 0.1)
+assert(smoothVector2.Y > 0 and smoothVector2.Y < 10 and smoothVectorVelocity2.Y > 0)
+local unchanged, unchangedVelocity = TweenService:SmoothDamp(2, 10, 3, 1, math.huge, 0)
+assert(unchanged == 2 and unchangedVelocity == 3, "zero dt leaves SmoothDamp state unchanged")
+assert(not pcall(function() TweenService:SmoothDamp(0, 1, 0, 0) end), "smoothTime must be positive")
+assert(not pcall(function() TweenService:SmoothDamp(0, 1, 0, 1, -1) end), "maxSpeed must be non-negative")
+assert(not pcall(function() TweenService:SmoothDamp(0, 1, 0, 1, nil, 0/0) end), "dt must be finite")
+assert(not pcall(function() TweenService:SmoothDamp(0, Vector3.one, 0, 1) end), "input value types must match")
+assert(not pcall(function() TweenService:SmoothDamp(CFrame.identity, CFrame.new(1,0,0), CFrame.identity, 1) end),
+    "CFrame SmoothDamp is outside the supported offline subset")
 
 -- Create captures compatible property goals; Play advances only via DARKZ_STEP.
 local tweenPart = Instance.new("Part", Workspace)
