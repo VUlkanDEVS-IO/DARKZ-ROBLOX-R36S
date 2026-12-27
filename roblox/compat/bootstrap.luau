@@ -1304,7 +1304,7 @@ DARKZ_CAPABILITIES={
     ScriptEnvironmentIsolation=true,DataModelServices=true,TypedValueObjects=true,
     ExpandedClassHierarchy=true,ExpandedPropertyDescriptors=true,
     InstanceTags=true,CollectionServiceTagSubset=true,FindFirstDescendant=true,
-    WaitForChild=true,CloneArchivableSemantics=true,ParentLockAfterDestroy=true,
+    WaitForChild=true,WaitForChildCancellationCleanup=true,CloneArchivableSemantics=true,ParentLockAfterDestroy=true,
     InstanceNewParent=true,ConstraintPropertyModel=true,ProximityPromptPropertyModel=true,
     ClickDetectorPropertyModel=true,GuiLayoutPropertyModel=true,ScrollingFramePropertyModel=true,
     LightingPropertyModel=true,
