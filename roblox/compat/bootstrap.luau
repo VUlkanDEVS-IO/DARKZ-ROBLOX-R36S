@@ -917,6 +917,22 @@ function objectMethods:GetTags()
     table.sort(result)
     return result
 end
+function objectMethods:GetClosestPointOnSurface(worldPoint)
+    assert(self:IsA("BasePart"),"GetClosestPointOnSurface is only valid on BasePart")
+    assert(isType(worldPoint,"Vector3"),"GetClosestPointOnSurface expects a Vector3")
+    assert(self.ClassName=="Part" and self.Shape==Enum.PartType.Block,
+        "[DARKZ] GetClosestPointOnSurface currently supports only block Part geometry")
+    local localPoint=self.CFrame:PointToObjectSpace(worldPoint)
+    local half=self.Size*0.5
+    local inside=math.abs(localPoint.X)<=half.X and math.abs(localPoint.Y)<=half.Y and math.abs(localPoint.Z)<=half.Z
+    if inside then return worldPoint end
+    local closest=Vector3.new(
+        math.clamp(localPoint.X,-half.X,half.X),
+        math.clamp(localPoint.Y,-half.Y,half.Y),
+        math.clamp(localPoint.Z,-half.Z,half.Z))
+    return self.CFrame:PointToWorldSpace(closest)
+end
+
 function objectMethods:GetPivot()
     assert(self:IsA("PVInstance"),"GetPivot is only valid on PVInstance")
     if self:IsA("BasePart") then
