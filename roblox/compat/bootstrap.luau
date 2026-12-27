@@ -491,7 +491,7 @@ local stopScript
 local services
 local function makeObject(className,name)
     assert(className=="Instance" or classParents[className]~=nil,"[DARKZ] unsupported Instance class: "..tostring(className))
-    local object={_className=className,_parent=nil,_children={},_attributes={},_attributeSignals={},_propertySignals={},_destroyed=false,_destroying=false,_properties={}}
+    local object={_className=className,_parent=nil,_children={},_attributes={},_tags={},_attributeSignals={},_propertySignals={},_destroyed=false,_destroying=false,_parentLocked=false,_properties={}}
     local chain={}; local current=className
     while current do table.insert(chain,current); current=classParents[current] end
     for i=#chain,1,-1 do
@@ -525,6 +525,7 @@ local function makeObject(className,name)
     mt.__newindex=function(self,key,value)
         if key=="ClassName" then error("[DARKZ] ClassName is read-only",2) end
         if key=="Parent" then
+            if self._parentLocked then error("[DARKZ] Parent is locked after Destroy()",2) end
             local old=self._parent
             if old==value then return end
             if value~=nil then
@@ -639,7 +640,35 @@ local function makeObject(className,name)
     return setmetatable(object,mt)
 end
 
-function objectMethods:IsA(expected) return classIsA(self._className,expected) end
+function objectMethods:IsA(expected)
+    assert(type(expected)=="string","IsA expects a class name")
+    return classIsA(self._className,expected)
+end
+function objectMethods:AddTag(tag)
+    assert(type(tag)=="string" and #tag>0,"AddTag expects a non-empty string")
+    self._tags[tag]=true
+end
+function objectMethods:RemoveTag(tag)
+    assert(type(tag)=="string" and #tag>0,"RemoveTag expects a non-empty string")
+    self._tags[tag]=nil
+end
+function objectMethods:HasTag(tag)
+    assert(type(tag)=="string" and #tag>0,"HasTag expects a non-empty string")
+    return self._tags[tag]==true
+end
+function objectMethods:GetTags()
+    local result={}
+    for tag in pairs(self._tags) do table.insert(result,tag) end
+    table.sort(result)
+    return result
+end
+function objectMethods:FindFirstDescendant(name)
+    assert(type(name)=="string","FindFirstDescendant expects a name")
+    for _,descendant in ipairs(self:GetDescendants()) do
+        if descendant.Name==name then return descendant end
+    end
+    return nil
+end
 function objectMethods:GetChildren() return table.clone(self._children) end
 function objectMethods:GetDescendants()
     local result={}
@@ -647,28 +676,39 @@ function objectMethods:GetDescendants()
     visit(self); return result
 end
 function objectMethods:FindFirstChild(name,recursive)
+    assert(type(name)=="string","FindFirstChild expects a name")
+    assert(recursive==nil or type(recursive)=="boolean","recursive must be a boolean")
     for _,child in ipairs(self._children) do if child.Name==name then return child end end
     if recursive then for _,child in ipairs(self._children) do local found=child:FindFirstChild(name,true); if found then return found end end end
     return nil
 end
 function objectMethods:FindFirstChildOfClass(className)
+    assert(type(className)=="string","FindFirstChildOfClass expects a class name")
     for _,child in ipairs(self._children) do if child.ClassName==className then return child end end
     return nil
 end
 function objectMethods:FindFirstChildWhichIsA(className,recursive)
+    assert(type(className)=="string","FindFirstChildWhichIsA expects a class name")
+    assert(recursive==nil or type(recursive)=="boolean","recursive must be a boolean")
     for _,child in ipairs(self._children) do if child:IsA(className) then return child end end
     if recursive then for _,child in ipairs(self._children) do local found=child:FindFirstChildWhichIsA(className,true); if found then return found end end end
     return nil
 end
 function objectMethods:IsDescendantOf(ancestor)
-    local current=self.Parent; while current do if current==ancestor then return true end; current=current.Parent end; return false
+    assert(type(ancestor)=="table" and ancestor._properties~=nil,"IsDescendantOf expects an Instance")
+    local current=self.Parent
+    while current do if current==ancestor then return true end; current=current.Parent end
+    return false
 end
 function objectMethods:GetFullName()
     local names={self.Name}; local current=self.Parent
     while current do table.insert(names,1,current.Name); current=current.Parent end
     return table.concat(names,".")
 end
-function objectMethods:GetAttribute(name) return self._attributes[name] end
+function objectMethods:GetAttribute(name)
+    assert(type(name)=="string","GetAttribute expects a string name")
+    return self._attributes[name]
+end
 function objectMethods:SetAttribute(name,value)
     assert(type(name)=="string" and #name>0,"attribute name must be a non-empty string")
     if value~=nil then
@@ -705,6 +745,7 @@ function objectMethods:Destroy()
     if stopScript then stopScript(self) end
     self:ClearAllChildren()
     self.Parent=nil
+    self._parentLocked=true
     self._destroyed=true
     self._destroying=false
     for key,value in pairs(self) do
@@ -715,10 +756,11 @@ function objectMethods:Destroy()
 end
 function objectMethods:Clone()
     assert(not self._destroyed and not self._destroying,"[DARKZ] cannot clone a destroyed Instance")
-    assert(self.Archivable,"[DARKZ] instance is not Archivable")
+    if not self.Archivable then return nil end
     local clone=makeObject(self._className,self.Name)
     for key,value in pairs(self._properties) do clone._properties[key]=value end
     for key,value in pairs(self._attributes) do clone._attributes[key]=value end
+    for tag in pairs(self._tags) do clone._tags[tag]=true end
     for _,child in ipairs(self._children) do
         if child.Archivable then child:Clone().Parent=clone end
     end
@@ -840,11 +882,40 @@ function DARKZ_STEP(dt,budget)
 end
 function DARKZ_PENDING_TASKS() return #scheduler._queue end
 
+function objectMethods:WaitForChild(childName,timeOut)
+    assert(type(childName)=="string","WaitForChild expects a child name")
+    if timeOut~=nil then
+        assert(type(timeOut)=="number" and timeOut>=0 and timeOut==timeOut and timeOut<math.huge,
+            "WaitForChild timeout must be finite and non-negative")
+    end
+    local found=self:FindFirstChild(childName)
+    if found then return found end
+    if timeOut==nil then
+        while true do
+            local child=self.ChildAdded:Wait()
+            if child.Name==childName then return child end
+        end
+    end
+    local wake=Signal.new()
+    local matched=nil
+    local connection=self.ChildAdded:Connect(function(child)
+        if child.Name==childName then matched=child; wake:Fire() end
+    end)
+    local timer=task.delay(timeOut,function() wake:Fire() end)
+    wake:Wait()
+    connection:Disconnect()
+    if coroutine.status(timer)~="dead" then task.cancel(timer) end
+    wake:Destroy()
+    return matched
+end
+
 -- Roblox-like Instance and script module system ----------------------------
 Instance={}
-function Instance.new(className)
+function Instance.new(className,parent)
     assert(type(className)=="string","Instance.new expects a class name")
-    return makeObject(className)
+    local instance=makeObject(className)
+    if parent~=nil then instance.Parent=parent end
+    return instance
 end
 local moduleCache=setmetatable({}, {__mode="k"})
 local moduleLoading=setmetatable({}, {__mode="k"})
