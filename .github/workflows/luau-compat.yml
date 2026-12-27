@@ -13,6 +13,7 @@ on:
       - "roblox/README-ARKOS.md"
       - "tests/roblox_compat_smoke.luau"
       - "tests/roblox_core_build004.luau"
+      - "docs/roblox-api-manifest.json"
       - "tests/runtime_*.luau"
       - "third_party/luau/**"
       - ".github/workflows/luau-compat.yml"
@@ -27,6 +28,7 @@ on:
       - "roblox/README-ARKOS.md"
       - "tests/roblox_compat_smoke.luau"
       - "tests/roblox_core_build004.luau"
+      - "docs/roblox-api-manifest.json"
       - "tests/runtime_*.luau"
       - "third_party/luau/**"
       - ".github/workflows/luau-compat.yml"
@@ -108,10 +110,12 @@ jobs:
           mkdir -p build/arkos-package/roblox/bin
           mkdir -p build/arkos-package/roblox/compat
           mkdir -p build/arkos-package/roblox/examples
+          mkdir -p build/arkos-package/roblox/api
           install -m 755 build/arkos-arm64/darkz-luau-host build/arkos-package/roblox/bin/darkz-luau-host
           install -m 644 roblox/compat/bootstrap.luau build/arkos-package/roblox/compat/bootstrap.luau
           install -m 644 tests/roblox_compat_smoke.luau build/arkos-package/roblox/examples/compat-smoke.luau
           install -m 644 tests/roblox_core_build004.luau build/arkos-package/roblox/examples/core-build004.luau
+          install -m 644 docs/roblox-api-manifest.json build/arkos-package/roblox/api/manifest.json
           install -m 755 roblox/run-luau.sh build/arkos-package/roblox/run-luau.sh
           install -m 644 roblox/README-ARKOS.md build/arkos-package/roblox/README-ARKOS.md
           tar -czf build/darkz-luau-runtime-arkos-arm64-alpha.tar.gz -C build/arkos-package roblox
