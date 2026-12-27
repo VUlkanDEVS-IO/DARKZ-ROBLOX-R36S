@@ -14,6 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 LOCK = Path(__file__).with_name("source-lock.json")
+CASE_MAP = Path(__file__).with_name("case-map.json")
 MARKER = "__DARKZ_ROOK_LOG__"
 
 def fetch(url: str) -> str:
@@ -119,6 +120,7 @@ def main() -> int:
     if not args.host.is_file() or not args.bootstrap.is_file():
         parser.error("--host and --bootstrap must point to existing files")
     lock = json.loads(LOCK.read_text(encoding="utf-8"))
+    case_map = json.loads(CASE_MAP.read_text(encoding="utf-8")).get("cases", {})
     selected = args.case or lock["cases"]
     unknown = sorted(set(selected) - set(lock["cases"]))
     if unknown:
@@ -138,6 +140,9 @@ def main() -> int:
         result = run_case(args.host.resolve(), args.bootstrap.resolve(),
                           case_id, source, expected, args.timeout_ms,
                           (shutil.which(args.qemu) or args.qemu) if args.qemu else None)
+        result["api_refs"] = case_map.get(case_id, {}).get("api_refs", [])
+        result["areas"] = case_map.get(case_id, {}).get("areas", [])
+        result["expected_signal_behavior"] = case_map.get(case_id, {}).get("signal_behavior")
         results.append(result)
         print(f"{'PASS' if result['status'] == 'pass' else 'DIFF'} {case_id} "
               f"({result['actual_lines']}/{result['expected_lines']} lines)")
