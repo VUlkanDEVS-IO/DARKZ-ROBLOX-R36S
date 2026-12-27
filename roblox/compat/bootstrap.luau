@@ -274,7 +274,7 @@ function Color3:Lerp(goal,alpha)
     end
     return Color3.new(self.R+(goal.R-self.R)*alpha,self.G+(goal.G-self.G)*alpha,self.B+(goal.B-self.B)*alpha)
 end
-function Color3:Lerp(b,t) return Color3.new(self.R+(b.R-self.R)*t,self.G+(b.G-self.G)*t,self.B+(b.B-self.B)*t) end
+
 function Color3:ToHSV()
     local maxv=math.max(self.R,self.G,self.B); local minv=math.min(self.R,self.G,self.B); local d=maxv-minv
     local h=0
@@ -3002,6 +3002,7 @@ local function jsonDecode(source)
         end
         local number=tonumber(string.sub(source,start,cursor-1))
         if number==nil or number==math.huge or number==-math.huge then fail() end
+        if number==0 then return 0 end
         return number
     end
     parseValue=function(depth)
