@@ -109,6 +109,7 @@ def main() -> int:
     parser.add_argument("--bootstrap", type=Path, required=True)
     parser.add_argument("--report", type=Path)
     parser.add_argument("--qemu", type=Path, help="execute the ARM64 host through this QEMU user-mode binary")
+    parser.add_argument("--qemu", type=Path, help="execute the ARM64 host through this QEMU user-mode binary")
     parser.add_argument("--case", action="append", help="run only this exact group/name (repeatable)")
     parser.add_argument("--timeout-ms", type=int, default=5000)
     parser.add_argument("--strict", action="store_true",
