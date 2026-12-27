@@ -1139,7 +1139,7 @@ local function makeObject(className,name)
             if key=="RunContext" and reconcileScriptLifecycle then reconcileScriptLifecycle(self) end
             return
         end
-        error(tostring(key).." is not a valid member of "..self._className.." \""..tostring(self.Name).."\",0)
+        error(tostring(key).." is not a valid member of "..self._className.." \""..tostring(self.Name).."\"",0)
     end
     return setmetatable(object,mt)
 end
