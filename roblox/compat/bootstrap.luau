@@ -142,10 +142,17 @@ cloneBindableArgs=function(args)
     return result
 end
 
+local function float32(value)
+    if type(value)~="number" or value==0 or value~=value or value==math.huge or value==-math.huge then return value end
+    local magnitude=math.abs(value)
+    local exponent=math.floor(math.log(magnitude)/math.log(2))
+    local quantum=2^(math.max(exponent,-126)-23)
+    return (value<0 and -1 or 1)*math.floor(magnitude/quantum+0.5)*quantum
+end
 local Vector2 = {}
 local Vector2Mt = {}
 function Vector2.new(x, y)
-    return setmetatable({_darkzType="Vector2", X=x or 0, Y=y or 0}, Vector2Mt)
+    return setmetatable({_darkzType="Vector2", X=float32(x or 0), Y=float32(y or 0)}, Vector2Mt)
 end
 function Vector2Mt.__index(v, key)
     if key == "Magnitude" then return math.sqrt(v.X*v.X + v.Y*v.Y) end
@@ -208,7 +215,7 @@ Vector2int16.zero=Vector2int16.new(0,0)
 
 local Vector3 = {}
 local Vector3Mt = {}
-function Vector3.new(x,y,z) return setmetatable({_darkzType="Vector3",X=x or 0,Y=y or 0,Z=z or 0},Vector3Mt) end
+function Vector3.new(x,y,z) return setmetatable({_darkzType="Vector3",X=float32(x or 0),Y=float32(y or 0),Z=float32(z or 0)},Vector3Mt) end
 function Vector3Mt.__index(v,key)
     if key=="Magnitude" then return math.sqrt(v.X*v.X+v.Y*v.Y+v.Z*v.Z) end
     if key=="Unit" then local m=math.sqrt(v.X*v.X+v.Y*v.Y+v.Z*v.Z); return m==0 and Vector3.new() or Vector3.new(v.X/m,v.Y/m,v.Z/m) end
@@ -226,7 +233,7 @@ Vector3Mt.__unm=function(a) return Vector3.new(-a.X,-a.Y,-a.Z) end
 Vector3Mt.__mul=function(a,b) if type(a)=="number" then a,b=b,a end; if type(b)=="number" then return Vector3.new(a.X*b,a.Y*b,a.Z*b) end; return Vector3.new(a.X*b.X,a.Y*b.Y,a.Z*b.Z) end
 Vector3Mt.__div=function(a,b) if type(b)=="number" then return Vector3.new(a.X/b,a.Y/b,a.Z/b) end; return Vector3.new(a.X/b.X,a.Y/b.Y,a.Z/b.Z) end
 Vector3Mt.__eq=function(a,b) return a.X==b.X and a.Y==b.Y and a.Z==b.Z end
-Vector3Mt.__tostring=function(a) return string.format("%.6g, %.6g, %.6g",a.X,a.Y,a.Z) end
+Vector3Mt.__tostring=function(a) return string.format("%.17g, %.17g, %.17g",a.X,a.Y,a.Z) end
 Vector3.zero=Vector3.new(0,0,0); Vector3.one=Vector3.new(1,1,1)
 Vector3.xAxis=Vector3.new(1,0,0); Vector3.yAxis=Vector3.new(0,1,0); Vector3.zAxis=Vector3.new(0,0,1)
 
@@ -483,7 +490,12 @@ end
 function CFrameMt.__add(a,b) return newCFrame(a._p+b,a._r) end
 function CFrameMt.__sub(a,b) return newCFrame(a._p-b,a._r) end
 function CFrameMt.__eq(a,b) return a._p==b._p and table.concat(a._r,",")==table.concat(b._r,",") end
-function CFrameMt.__tostring(a) return "CFrame("..tostring(a._p)..")" end
+function CFrameMt.__tostring(a)
+    local values=table.pack(a:GetComponents())
+    local parts={}
+    for index=1,values.n do parts[index]=string.format("%.17g",values[index]) end
+    return table.concat(parts,", ")
+end
 function CFrame:Inverse()
     local r=self._r
     local rt={r[1],r[4],r[7],r[2],r[5],r[8],r[3],r[6],r[9]}
@@ -905,6 +917,7 @@ local function makeObject(className,name)
         object.PlayerRemoved=SignalClass.new()
     end
     local mt={}
+    mt.__tostring=function(self) return tostring(self.Name) end
     mt.__index=function(self,key)
         if key=="ClassName" then return self._className end
         if key=="Parent" then return self._parent end
