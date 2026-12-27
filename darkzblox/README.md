@@ -65,17 +65,30 @@ O endpoint de package está criado no Worker, mas devolve HTTP 503 porque R2 ain
 
 ## DARKZ Studio 3D (MVP)
 
-The creator workspace is available at `/darkzblox/studio.html`. Engine preview 0.2.1 uses Three.js r170 for the viewport, Cannon-es for local rigid-body simulation, CodeMirror 6 with Lua tokenization/autocomplete, and `luau-web` for local Luau compilation/execution in WebAssembly.
+The creator workspace is available at `/darkzblox/studio.html`. Engine preview 0.2.2 uses Three.js r170 for the viewport, Cannon-es for local rigid-body simulation, CodeMirror 6 with Lua tokenization/autocomplete, and `luau-web` for local Luau execution.
 
-- Scene rendering uses the official Three.js import map for both `three` and `three/addons/`, pinned to r170 so core and control addons stay on the same version.\n- Play mode builds a local Cannon-es physics world with gravity, static colliders, optional dynamic bodies (`Anchored`) and collision toggles (`CanCollide`). The current collider generation uses box bounds; it is not yet a production-grade character controller or mesh-accurate physics system.\n- The Luau editor preview uses CodeMirror 6, Lua syntax highlighting and a basic completion list. It is not yet a full Luau language server, debugger, diagnostics engine or Roblox API implementation.\n- Imported source files can be included in local `.DZXP` exports. The cloud D1 manifest currently stores scene metadata and scripts; binary asset persistence and downloads still require the R2 bucket.
-- Scene objects are saved in `Workspace` with transforms and materials.
-- Server scripts are stored under `ServerScriptService`; client scripts under `StarterPlayerScripts`.
-- World requirements currently persist network mode, max players, target device and data persistence settings.
-- The `.dzxp` export is a ZIP containing `project.json`, scene data and Luau files. It is a project package, not a standalone runnable game binary.
-- The in-browser Luau sandbox exposes basic logging. Server/client script folders are project organization only; separate VMs, a network message bus, authoritative multiplayer replication and Roblox service compatibility are not implemented yet.\n- There is no standalone R36S runtime binary yet. The R36S target remains a planned native ARM64 runtime using SDL2/OpenGL ES and a Luau VM, with package installation/sync to be implemented.
+### Isolated Luau preview runtime
+
+- Play and **Executar Luau** create two distinct Luau VM states: one for `ServerScriptService` and one for `StarterPlayerScripts`.
+- Server scripts start before client scripts. Each side receives its own `DARKZ` API and separate VM globals.
+- Server API: `DARKZ.OnClientMessage(callback)`, `DARKZ.SendToClient(playerId, channel, payload)`, and `DARKZ.Broadcast(channel, payload)`.
+- Client API: `DARKZ.OnServerMessage(callback)`, `DARKZ.SendToServer(channel, payload)`, and `DARKZ.GetPlayerId()`.
+- The default server/client scripts demonstrate a ping/pong message round trip. Payloads are strings and the preview player id is `local-player`.
+- `node --test tests/studio-runtime.test.mjs` covers VM separation, server-before-client ordering, and bidirectional message delivery.
+
+**Boundary:** this bridge runs locally inside the browser preview. It is not yet a network server, multiplayer session, authoritative replication, or protection against hostile scripts running forever. Online communication requires a separately deployed Cloudflare Durable Object endpoint with authenticated WebSocket sessions; that is the next server-side milestone.
+
+### Existing engine capabilities and remaining limits
+
+- Scene rendering uses Three.js r170. Play mode uses Cannon-es with gravity, static colliders, optional dynamic bodies (`Anchored`) and collision toggles (`CanCollide`). Collider generation currently uses box bounds; it is not production-grade mesh collision or a full character controller.
+- The editor uses CodeMirror 6, Lua syntax highlighting and basic completion. It is not a full Luau language server, debugger, diagnostics engine or Roblox API implementation.
+- Imported source files can be included in local `.DZXP` exports. D1 currently stores scene metadata and scripts; binary asset persistence and downloads still require the R2 bucket.
+- Scene objects are saved in `Workspace` with transforms and materials. Server scripts are stored under `ServerScriptService`; client scripts under `StarterPlayerScripts`.
+- The `.dzxp` export is a ZIP project package containing `project.json`, scene data, Luau files and imported source assets. It is not a standalone runnable game binary.
+- There is no standalone R36S runtime binary yet. The R36S target remains a planned native ARM64 runtime using SDL2/OpenGL ES and a Luau VM.
 
 ### Game package storage
 
 The Worker package endpoints accept ZIP uploads at `POST /api/studio/projects/:id/package`, retrieve owner packages at `GET /api/studio/projects/:id/package`, and serve published packages at `GET /api/catalog/:slug/package`.
 
-For binary storage, activate Cloudflare R2 in the account dashboard, create a bucket named `darkzblox-games`, and bind it to the Worker as `GAMES_BUCKET` (R2 bucket binding). The existing D1 binding remains `DB`. Until R2 is activated and the binding is attached, package uploads return HTTP 503 and publication remains blocked. R2 activation is an account-level dashboard step and may require completing Cloudflare's checkout flow.
+For binary storage, activate Cloudflare R2 in the account dashboard, create a bucket named `darkzblox-games`, and bind it to the Worker as `GAMES_BUCKET` (R2 bucket binding). The existing D1 binding remains `DB`. Until R2 is activated and the binding is attached, package uploads return HTTP 503 and publication remains blocked.
