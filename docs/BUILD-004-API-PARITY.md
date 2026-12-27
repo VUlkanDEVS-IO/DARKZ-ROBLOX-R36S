@@ -49,20 +49,32 @@ The current Build 004 subset lives in `roblox/compat/bootstrap.luau`. Tests are 
 ### BasePart, Model and Attachment
 
 - BasePart has coherent Position/CFrame updates, PivotOffset, PVInstance pivot methods, non-negative Size checks and a tested closest-point query for oriented block `Part` geometry only. MeshParts, wedges and non-block shapes are explicitly rejected by that query instead of receiving a fabricated geometry result.
-- Model exposes PrimaryPart/WorldPivot pivot behavior, `GetPivot`, `PivotTo`, `GetBoundingBox`, `GetExtentsSize`, `GetPrimaryPartCFrame`, `SetPrimaryPartCFrame` and `MoveTo`. Bounding box is computed by transforming all eight block corners of descendant BaseParts into the pivot frame.
+- `GetJoints()` finds modeled joints and constraints whose endpoints are BaseParts inside Workspace. `GetConnectedParts(recursive)` traverses only the rigid connection subset `Weld`, `Motor6D` and `WeldConstraint`; articulated constraints appear in GetJoints but do not make the parts rigidly connected. `BreakJoints()` destroys modeled active joints/constraints directly connected to the receiver. These are data-tree contracts, not solver activation or engine assembly simulation.
+- Model exposes PrimaryPart/WorldPivot pivot behavior, `GetPivot`, `PivotTo`, `GetBoundingBox`, `GetExtentsSize`, `GetPrimaryPartCFrame`, `SetPrimaryPartCFrame`, `MoveTo`, `GetScale` and `ScaleTo`. Bounding box is computed by transforming all eight block corners of descendant BaseParts into the pivot frame. ScaleTo uses an absolute canonical scale around the model pivot and covers BasePart CFrame positions, Size, PivotOffset translations, Attachment local offsets and nested Model pivots/scale metadata. Other geometric descendant properties remain partial.
 - Attachment supports local and world CFrame/position/orientation/axis aliases and nested Attachment transforms. Its world transform uses the parent BasePart.CFrame, independently of BasePart.PivotOffset.
-- Constraint classes accept typed Attachment references and expose modeled properties. No constraint solver, collision system, force integration or rigid-body simulation is present.
+- Constraint classes accept typed Attachment references and expose modeled properties. No constraint solver, collision system, force integration, mass calculation, contact generation, network ownership or rigid-body simulation is present.
+
+### Offline service interpolation
+
+TweenService now exposes `Create`, `GetValue` and a partial `SmoothDamp` implementation. `TweenInfo.new` validates all documented fields and returns read-only values. TweenBase supports Begin/Delayed/Playing/Paused/Completed/Cancelled, pause/resume, conflict cancellation, repeats, reverse cycles and Completed events. Tween updates advance deterministically through `DARKZ_STEP(dt)`; supported goal types are number, boolean, CFrame, Color3, EnumItem, UDim, UDim2, Vector2 and Vector3. SmoothDamp supports number, Vector2 and Vector3 only; CFrame is not implemented. This does not create a rendering loop or GUI compositor.
 
 ### Input and platform boundaries
 
-ContextActionService supports action binding metadata and a deterministic `DARKZ_FIRE_CONTEXT_ACTION` harness function for synthetic events. It does not receive physical keyboard, gamepad or touch input. Likewise, service/property metadata does not imply a real renderer, GUI compositor, physics, audio or network backend.
+ContextActionService supports action binding metadata and a deterministic `DARKZ_FIRE_CONTEXT_ACTION` harness function for synthetic events. It does not receive physical keyboard, gamepad or touch input. Mass/assembly-root/contact/velocity/network-ownership APIs, DataStore/Marketplace/cloud services and player streaming persistence remain unsupported until their engine or cloud contracts can be modeled honestly.
+
+### API status policy
+
+The machine-readable `docs/roblox-api-manifest.json` now has a per-API status catalog:
+- `tested` means the behavior listed for that API is directly asserted.
+- `partial` means a bounded subset is implemented and tested, but documented types, engine context or edge cases remain missing.
+- `unsupported` means the API is deliberately absent because it depends on an engine/cloud subsystem not implemented by this runtime.
+
+Examples: `Model:GetScale` and `TweenInfo.new` are tested; `Model:ScaleTo`, BasePart joint queries and TweenService methods are partial; BasePart mass, contacts, assembly root and network ownership are unsupported.
 
 ### Verification evidence
 
-- Run [#52132394626](https://github.com/VUlkanDEVS-IO/DARKZ-ROBLOX-R36S/actions/runs/52132394626), head `5cfa5604fdc634d2cf6f1550cd5192690c8ae2d9`, passed the Build 003 smoke suite plus all three Build 004 suites on both the native host and static AArch64/QEMU.
-- The run covered ancestry/signal/script lifecycle, CollectionService live membership and deferred global tag events, Players/Teams/Debris/RunService, ContextActionService metadata and synthetic dispatch, Model pivots/bounds, Attachment local/world transforms independent of PivotOffset, and block-only closest-point geometry.
+- Run [#52134106784](https://github.com/VUlkanDEVS-IO/DARKZ-ROBLOX-R36S/actions/runs/52134106784), head `82785ce01230bd3dccbcff8e68212c3c0a76d400`, passed all four compatibility suites on both the native host and static AArch64/QEMU. This includes BasePart joint graph behavior, nested Model scaling, TweenInfo/easing, typed Tween interpolation, SmoothDamp scalar/vector boundaries and scheduler-start timing.
 - The run also passed VM time/memory budget guards, static ARM64 ELF checks, ArkOS bundle assembly, packaged execution of all four suites, and JSON manifest validation before and after packaging.
-- Run [#52132628335](https://github.com/VUlkanDEVS-IO/DARKZ-ROBLOX-R36S/actions/runs/52132628335), head `d591180e0768b8c6b38805ffb3e266534333795a`, then validated the updated JSON manifest, packaged it into the ArkOS bundle, re-executed the packaged Build 003/004 suites, and completed both native and ARM64/QEMU jobs successfully.
 - No physical R36S test has been performed. QEMU is not hardware validation.
 
 This is a tested partial offline compatibility profile, not full Roblox API parity. Physical input, renderer/compositor, physics/constraint solving, audio, client execution, network transport/replication, authentication and the proprietary Roblox engine remain unsupported.
