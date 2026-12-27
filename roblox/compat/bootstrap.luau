@@ -750,7 +750,11 @@ local function validateProperty(className,key,value)
         if valid and value~=nil and descriptor.instanceClass then valid=value:IsA(descriptor.instanceClass) end
     elseif kind=="enum" then valid=isType(value,"EnumItem") and value._enumType==descriptor.enum
     else valid=isType(value,kind) end
-    assert(valid,"[DARKZ] property "..className.."."..key.." expects "..(descriptor.enum or kind))
+    if not valid then
+        local expected=descriptor.enum or kind
+        if kind=="CFrame" then expected="CoordinateFrame" end
+        error("Unable to assign property "..key..". "..expected.." expected, got "..typeof(value),0)
+    end
     if kind=="number" or kind=="integer" then
         assert(value==value and value~=math.huge and value~=-math.huge,"[DARKZ] property "..key.." must be finite")
         if descriptor.min then assert(value>=descriptor.min,"[DARKZ] property "..key.." below minimum") end
@@ -867,6 +871,9 @@ local function makeObject(className,name)
     end
     mt.__newindex=function(self,key,value)
         if key=="ClassName" then error("[DARKZ] ClassName is read-only",2) end
+        if key=="UniqueId" or key=="SourceAssetId" then
+            error("The current thread cannot write '"..key.."' (lacking capability RobloxScript)",0)
+        end
         if classIsA(self._className,"Tween") and
             (key=="Instance" or key=="TweenInfo" or key=="PlaybackState") then
             error("[DARKZ] Tween."..key.." is read-only",2)
@@ -1003,8 +1010,9 @@ local function makeObject(className,name)
                 if type(value)~="number" then value=tonumber(value) or 0 end
             elseif descriptor.kind=="string" and key=="Name" then
                 if value==nil then error("Unable to assign property Name. string expected, got nil",0) end
-                if type(value)~="string" then value=tostring(value) end
+                if type(value)=="number" then value=tostring(value) end
             elseif descriptor.kind=="enum" then
+                local originalValue=value
                 local enumType=Enum[descriptor.enum]
                 if type(value)=="string" and enumType then
                     value=enumType[value]
@@ -1013,7 +1021,11 @@ local function makeObject(className,name)
                         if item.Value==value then value=item; break end
                     end
                     -- Material's legacy numeric IDs are not ordinal enum indices.
-                    if descriptor.enum=="Material" and value==288 then value=Enum.Material.Neon end
+                    if descriptor.enum=="Material" and originalValue==288 then value=Enum.Material.Neon end
+                end
+                if value==nil then
+                    local shown=type(originalValue)=="string" and ('"'..originalValue..'"') or tostring(originalValue)
+                    error("Unable to assign property "..key..". Invalid value "..shown.." for enum "..descriptor.enum,0)
                 end
             end
             validateProperty(self._className,key,value)
