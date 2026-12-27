@@ -3268,6 +3268,9 @@ rawset(debrisService,"AddItem",function(_,item,lifetime)
 end)
 for _,service in pairs(services) do service.Parent=game; service._parentLocked=true end
 workspace=workspaceRoot
+if type(DARKZ_BIND_WORKSPACE) == "function" then
+    DARKZ_BIND_WORKSPACE(workspaceRoot)
+end
 local globalEnvironment=getfenv(0)
 local nativeType=type
 local nativeError=error

@@ -277,48 +277,26 @@ void walkInstances(lua_State* state, int objectIndex, std::vector<RenderPart>& p
     lua_settop(state, base);
 }
 
+static char gWorkspaceRegistryKey;
+
+int bindWorkspaceForRenderer(lua_State* state) {
+    if (lua_type(state, 1) != kLuaTable)
+        return luaL_error(state, "[DARKZ] renderer Workspace binding expects an Instance table");
+    lua_pushlightuserdata(state, &gWorkspaceRegistryKey);
+    lua_pushvalue(state, 1);
+    lua_rawset(state, LUA_REGISTRYINDEX);
+    return 0;
+}
+
 std::vector<RenderPart> collectScene(lua_State* state) {
     std::vector<RenderPart> parts;
     const int base = lua_gettop(state);
-
-    // The bootstrap exports the Workspace service as the canonical lowercase
-    // global. Prefer it over a method lookup on the emulated DataModel.
-    lua_getglobal(state, "workspace");
+    lua_pushlightuserdata(state, &gWorkspaceRegistryKey);
+    lua_rawget(state, LUA_REGISTRYINDEX);
     if (lua_type(state, -1) == kLuaTable) {
         walkInstances(state, -1, parts);
     } else {
-        lua_pop(state, 1);
-        lua_getglobal(state, "game");
-        if (lua_type(state, -1) == kLuaTable) {
-            lua_getfield(state, -1, "GetService");
-            lua_pushvalue(state, -2);
-            lua_pushstring(state, "Workspace");
-            if (lua_pcall(state, 2, 1, 0) == LUA_OK && lua_type(state, -1) == kLuaTable)
-                walkInstances(state, -1, parts);
-            else if (lua_gettop(state) > base) {
-                const char* error = lua_tostring(state, -1);
-                if (error) std::cerr << "[DARKZ] Workspace lookup: " << error << "\n";
-            }
-        }
-    }
-
-    if (parts.empty()) {
-        lua_getglobal(state, "workspace");
-        if (lua_type(state, -1) == kLuaTable) {
-            lua_getfield(state, -1, "_children");
-            size_t childCount = 0;
-            if (lua_type(state, -1) == kLuaTable) {
-                lua_pushnil(state);
-                while (lua_next(state, -2) != 0) {
-                    ++childCount;
-                    lua_pop(state, 1);
-                }
-            }
-            std::cerr << "[DARKZ] Workspace has " << childCount
-                      << " direct children but no supported renderable Part.\n";
-        } else {
-            std::cerr << "[DARKZ] global workspace is not a Luau table.\n";
-        }
+        std::cerr << "[DARKZ] bootstrap did not register Workspace for the renderer.\n";
     }
     lua_settop(state, base);
     return parts;
@@ -360,6 +338,8 @@ void setInputGlobals(lua_State* state, const InputState& input) {
         lua_pop(state, 1);
         lua_newtable(state);
         lua_setglobal(state, "DARKZ_INPUT");
+    lua_pushcfunction(state, bindWorkspaceForRenderer, "DARKZ_BIND_WORKSPACE");
+    lua_setglobal(state, "DARKZ_BIND_WORKSPACE");
         lua_getglobal(state, "DARKZ_INPUT");
     }
     const int index = lua_gettop(state);
