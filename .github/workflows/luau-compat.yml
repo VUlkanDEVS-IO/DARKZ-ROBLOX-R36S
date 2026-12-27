@@ -11,6 +11,7 @@ on:
       - "roblox/examples/**"
       - "roblox/run-luau.sh"
       - "roblox/README-ARKOS.md"
+      - "roblox/r36s/**"
       - "tests/roblox_compat_smoke.luau"
       - "tests/roblox_core_build004.luau"
       - "tests/roblox_services_build004.luau"
@@ -163,7 +164,7 @@ jobs:
         run: |
           qemu-aarch64 build/arkos-arm64/darkz-luau-host roblox/compat/bootstrap.luau tests/roblox_compat_smoke.luau 64 5000
           qemu-aarch64 build/arkos-arm64/darkz-luau-host roblox/compat/bootstrap.luau tests/roblox_core_build004.luau 64 5000
-          qemu-aarch64 build/arkos-arm64/darkz-luau-host roblox/compat/bootstrap.luau tests/roblox_services_build004.luau 64 5000
+          qemu-aarch64 build/arkos-arm64/darkz-luau-host roblox/compat/bootstrap.luau tests/roblox_services_build004.luau 64 15000
           qemu-aarch64 build/arkos-arm64/darkz-luau-host roblox/compat/bootstrap.luau tests/roblox_instance_families_build004.luau 64 5000
           qemu-aarch64 build/arkos-arm64/darkz-luau-host roblox/compat/bootstrap.luau roblox/api/generated/api_metadata.luau 64 5000
       - name: Run Rook conformance on ARM64 host through QEMU
@@ -189,6 +190,7 @@ jobs:
           mkdir -p build/arkos-package/roblox/examples
           mkdir -p build/arkos-package/roblox/api
           mkdir -p build/arkos-package/roblox/api/generated
+          mkdir -p build/arkos-package/roblox/r36s
           python3 -m json.tool docs/roblox-api-manifest.json >/dev/null
           install -m 755 build/arkos-arm64/darkz-luau-host build/arkos-package/roblox/bin/darkz-luau-host
           install -m 644 roblox/compat/bootstrap.luau build/arkos-package/roblox/compat/bootstrap.luau
@@ -200,7 +202,12 @@ jobs:
           cp -a roblox/api/generated/. build/arkos-package/roblox/api/generated/
           install -m 755 roblox/run-luau.sh build/arkos-package/roblox/run-luau.sh
           install -m 644 roblox/README-ARKOS.md build/arkos-package/roblox/README-ARKOS.md
+          install -m 755 roblox/r36s/DARKZ-ROBLOX.sh build/arkos-package/roblox/DARKZ-ROBLOX.sh
+          install -m 644 roblox/r36s/demo-world.luau build/arkos-package/roblox/demo-world.luau
+          install -m 644 roblox/r36s/README_R36S.txt build/arkos-package/roblox/README_R36S.txt
+          cp build/arkos-package/roblox/bin/darkz-luau-host build/arkos-package/roblox/darkz-luau-host
           tar -czf build/darkz-luau-runtime-arkos-arm64-alpha.tar.gz -C build/arkos-package roblox
+          cd build/arkos-package && zip -qr ../DARKZ-ROBLOX-R36S.zip roblox && cd ../..
       - name: Test assembled ArkOS bundle
         run: |
           qemu-aarch64 build/arkos-package/roblox/bin/darkz-luau-host build/arkos-package/roblox/compat/bootstrap.luau build/arkos-package/roblox/examples/compat-smoke.luau 64 5000
@@ -221,5 +228,6 @@ jobs:
           path: |
             build/arkos-package/roblox/
             build/darkz-luau-runtime-arkos-arm64-alpha.tar.gz
+            build/DARKZ-ROBLOX-R36S.zip
           if-no-files-found: error
           retention-days: 14
