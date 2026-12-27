@@ -125,13 +125,16 @@ Vector2int16Mt.__mul=function(a,b)
     assert(isType(b,"Vector2int16"),"Vector2int16 multiplication expects a number or Vector2int16")
     return Vector2int16.new(a.X*b.X,a.Y*b.Y)
 end
+local function truncateTowardZero(value)
+    return value<0 and math.ceil(value) or math.floor(value)
+end
 Vector2int16Mt.__div=function(a,b)
     if type(b)=="number" then
         assert(b~=0,"Vector2int16 division by zero")
-        return Vector2int16.new(a.X/b,a.Y/b)
+        return Vector2int16.new(truncateTowardZero(a.X/b),truncateTowardZero(a.Y/b))
     end
     assert(isType(b,"Vector2int16") and b.X~=0 and b.Y~=0,"Vector2int16 division expects non-zero Vector2int16")
-    return Vector2int16.new(math.floor(a.X/b.X),math.floor(a.Y/b.Y))
+    return Vector2int16.new(truncateTowardZero(a.X/b.X),truncateTowardZero(a.Y/b.Y))
 end
 Vector2int16Mt.__eq=function(a,b) return a.X==b.X and a.Y==b.Y end
 Vector2int16Mt.__tostring=function(a) return string.format("%d, %d",a.X,a.Y) end
@@ -643,8 +646,10 @@ local properties = {
         KeyboardKeyCode={kind="enum",enum="KeyCode",default=Enum.KeyCode.E},
         GamepadKeyCode={kind="enum",enum="KeyCode",default=Enum.KeyCode.ButtonA},
         Style={kind="enum",enum="ProximityPromptStyle",default=Enum.ProximityPromptStyle.Default}},
-    ImageLabel={Image={kind="string",default=""},ImageColor3={kind="Color3",default=Color3.new(1,1,1)},ImageTransparency={kind="number",default=0,min=0,max=1}},
-    ImageButton={Image={kind="string",default=""},ImageColor3={kind="Color3",default=Color3.new(1,1,1)},ImageTransparency={kind="number",default=0,min=0,max=1}},
+    ImageLabel={Image={kind="string",default=""},ImageColor3={kind="Color3",default=Color3.new(1,1,1)},ImageTransparency={kind="number",default=0,min=0,max=1},
+        ImageRectOffset={kind="Vector2",default=Vector2.zero},ImageRectSize={kind="Vector2",default=Vector2.zero}},
+    ImageButton={Image={kind="string",default=""},ImageColor3={kind="Color3",default=Color3.new(1,1,1)},ImageTransparency={kind="number",default=0,min=0,max=1},
+        ImageRectOffset={kind="Vector2",default=Vector2.zero},ImageRectSize={kind="Vector2",default=Vector2.zero}},
     LuaSourceContainer={Source={kind="string",default=""}},
     BaseScript={Disabled={kind="boolean",default=false},Enabled={kind="boolean",default=true},
         RunContext={kind="enum",enum="RunContext",default=Enum.RunContext.Legacy}},
@@ -1959,16 +1964,22 @@ local function smoothDampVector3(current,target,velocity,smoothTime,maxSpeed,dt)
     end
     return output,nextVelocity
 end
+local cframeAngularVelocityCache=setmetatable({}, {__mode="k"})
 local function encodeAngularVelocity(angularVelocity)
-    -- CFrame is the documented velocity carrier. Its position stores linear
-    -- velocity; the skew-symmetric part of its rotation matrix stores angular
-    -- velocity. CFrame.identity therefore encodes zero velocity.
-    local x,y,z=angularVelocity.X,angularVelocity.Y,angularVelocity.Z
-    return {1,-z,y,z,1,-x,-y,x,1}
+    -- Keep the public velocity as a valid CFrame. Its rotation encodes the
+    -- angular velocity vector as an axis-angle rotation; the weak cache retains
+    -- the exact vector between calls, avoiding matrix drift from repeated steps.
+    local magnitude=angularVelocity.Magnitude
+    local rotation=magnitude>1e-12 and CFrame.fromAxisAngle(angularVelocity.Unit,magnitude) or CFrame.identity
+    local encoded=newCFrame(Vector3.zero,rotation._r)
+    cframeAngularVelocityCache[encoded]=angularVelocity
+    return encoded
 end
-local function decodeAngularVelocity(rotation)
-    return Vector3.new((rotation[8]-rotation[6])*0.5,
-        (rotation[3]-rotation[7])*0.5,(rotation[4]-rotation[2])*0.5)
+local function decodeAngularVelocity(velocityFrame)
+    local cached=cframeAngularVelocityCache[velocityFrame]
+    if cached then return cached end
+    local axis,angle=velocityFrame.Rotation:ToAxisAngle()
+    return axis*angle
 end
 rawset(tweenService,"SmoothDamp",function(_,current,target,velocity,smoothTime,maxSpeed,dt)
     assert(finiteNumber(smoothTime) and smoothTime>=0,
@@ -2010,7 +2021,7 @@ rawset(tweenService,"SmoothDamp",function(_,current,target,velocity,smoothTime,m
         local relativeRotation=current.Rotation:ToObjectSpace(target.Rotation)
         local errorAxis,errorAngle=relativeRotation:ToAxisAngle()
         local rotationError=errorAxis*errorAngle
-        local angularVelocity=decodeAngularVelocity(velocity._r)
+        local angularVelocity=decodeAngularVelocity(velocity)
         local remainingError,nextAngularVelocity=smoothDampVector3(
             rotationError,Vector3.zero,angularVelocity,smoothTime,maxSpeed,dt)
         local remainingAngle=remainingError.Magnitude
@@ -2018,7 +2029,7 @@ rawset(tweenService,"SmoothDamp",function(_,current,target,velocity,smoothTime,m
         if remainingAngle>1e-8 then
             rotation=target.Rotation*CFrame.fromAxisAngle(remainingError.Unit,-remainingAngle)
         end
-        return CFrame.new(position)*rotation,newCFrame(nextLinearVelocity,encodeAngularVelocity(nextAngularVelocity))
+        return CFrame.new(position)*rotation,newCFrame(nextLinearVelocity,encodeAngularVelocity(nextAngularVelocity)._r)
     end
     error("[DARKZ] TweenService:SmoothDamp supports number, Vector2, Vector3 and CFrame",2)
 end)
