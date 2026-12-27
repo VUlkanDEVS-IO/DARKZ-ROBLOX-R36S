@@ -5,6 +5,7 @@ local function safeWarn(message)
 end
 
 -- Signals -------------------------------------------------------------------
+local enqueueSignalWaiter
 local Signal = {}
 Signal.__index = Signal
 function Signal.new()
@@ -53,12 +54,7 @@ function Signal:Wait()
     connection = self:Connect(function(...)
         connection:Disconnect()
         local args = table.pack(...)
-        task.defer(function()
-            if coroutine.status(thread) == "suspended" then
-                local ok, err = coroutine.resume(thread, table.unpack(args, 1, args.n))
-                if not ok then safeWarn("signal waiter failed: " .. tostring(err)) end
-            end
-        end)
+        if enqueueSignalWaiter then enqueueSignalWaiter(thread,args) end
     end)
     return coroutine.yield()
 end
@@ -700,6 +696,9 @@ local function enqueue(thread,wakeAt,args)
     scheduler._nextId+=1
     table.insert(scheduler._queue,{thread=thread,wakeAt=wakeAt,args=args or table.pack(),id=scheduler._nextId})
 end
+enqueueSignalWaiter=function(thread,args)
+    if coroutine.status(thread)=="suspended" then enqueue(thread,scheduler.now,args) end
+end
 task={}
 function task.spawn(callback,...)
     assert(type(callback)=="function","task.spawn expects function")
@@ -712,7 +711,9 @@ function task.delay(seconds,callback,...)
 end
 function task.wait(seconds)
     assert(coroutine.running(),"task.wait must run in a coroutine")
-    return coroutine.yield({__darkz_wait=true,seconds=seconds or 0})
+    seconds=seconds or 0
+    assert(type(seconds)=="number" and seconds>=0 and seconds==seconds and seconds<math.huge,"task.wait expects a finite non-negative number")
+    return coroutine.yield({__darkz_wait=true,seconds=seconds})
 end
 function task.cancel(thread)
     for i=#scheduler._queue,1,-1 do if scheduler._queue[i].thread==thread then table.remove(scheduler._queue,i) end end
@@ -732,8 +733,10 @@ function DARKZ_STEP(dt,budget)
             if not result[1] then safeWarn("task failed: "..tostring(result[2]))
             elseif coroutine.status(item.thread)~="dead" then
                 local yielded=result[2]
-                local delay=type(yielded)=="table" and yielded.__darkz_wait and yielded.seconds or 0
-                enqueue(item.thread,scheduler.now+delay,table.pack())
+                if type(yielded)=="table" and yielded.__darkz_wait then
+                    local delay=yielded.seconds or 0
+                    enqueue(item.thread,scheduler.now+delay,table.pack(delay))
+                end
             end
             resumed+=1
         end
