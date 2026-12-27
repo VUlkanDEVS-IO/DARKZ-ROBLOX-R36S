@@ -65,12 +65,12 @@ async function api(path,options={}) {
   if(!response.ok)throw new Error(data.message||data.error||"Erro da API ("+response.status+")");
   return data;
 }
-function openAuth(mode) { state.mode=mode||"signup";renderAuth();showDialog($("#auth-dialog")); }
+function openAuth(mode) { state.mode=mode||"signup";renderAuth();const gate=$("#login-worlds");$("#auth-dialog").classList.toggle("login-required",!!gate&&!gate.hidden);showDialog($("#auth-dialog")); }
 function renderAuth() {
   const signup=state.mode==="signup";
-  $("#auth-title").textContent=signup?"Entre para a comunidade.":"Que bom ter você de volta.";
-  $("#auth-intro").textContent=ONLINE?(signup?"Crie sua conta DARKZ para acessar seu perfil em todos os dispositivos.":"Entre na sua conta DARKZBLOX."):"Crie ou abra um perfil local para experimentar a interface.";
-  $("#auth-mode-switch").hidden=!ONLINE; $$(".mode-option").forEach(b=>b.classList.toggle("active",b.dataset.authMode===state.mode));
+  $("#auth-title").textContent=signup?"Crie sua conta DARKZBLOX.":"Entrar no DARKZBLOX";
+  $("#auth-intro").textContent=ONLINE?(signup?"Crie sua conta DARKZ para acessar seu perfil em todos os dispositivos.":"Entre na sua conta DARKZBLOX."):(signup?"Crie um perfil para começar a explorar.":"Acesse o perfil de prévia salvo neste navegador.");
+  $("#auth-mode-switch").hidden=false; $$(".mode-option").forEach(b=>b.classList.toggle("active",b.dataset.authMode===state.mode));
   $("#demo-auth-note").hidden=ONLINE; $("#auth-username-field").hidden=ONLINE&&!signup;
   $("#auth-display-field").hidden=!signup; $("#auth-email-field").hidden=!ONLINE; $("#auth-password-field").hidden=!ONLINE;
   $("#auth-email").required=ONLINE;$("#auth-password").required=ONLINE;$("#auth-username").required=!ONLINE||signup;$("#auth-display-name").required=signup;
@@ -97,7 +97,7 @@ async function submitAuth(e) {
       if(!saved||saved.username.toLowerCase()!==username.toLowerCase())throw new Error("Perfil local não encontrado. Crie um perfil de prévia primeiro.");
       state.profile={...saved,demo:true};sessionStorage.setItem(DEMO_SESSION,"1");
     }
-    closeDialog("auth-dialog");renderAccount();notify(ONLINE?"Conta DARKZ conectada.":"Perfil de prévia criado neste navegador.");
+    closeDialog("auth-dialog");$("#login-worlds").hidden=true;$("#auth-dialog").classList.remove("login-required");renderAccount();notify(ONLINE?"Conta DARKZ conectada.":"Perfil de prévia criado neste navegador.");
   } catch(err){notify(err.message||"Não foi possível continuar.",true);}
   finally{button.disabled=false;renderAuth();}
 }
@@ -110,7 +110,7 @@ async function restoreSession() {
 }
 async function logout() {
   try{if(ONLINE&&sessionStorage.getItem(TOKEN_KEY))await api("/v1/auth/logout",{method:"POST",body:"{}"});}catch(_){}
-  sessionStorage.removeItem(TOKEN_KEY);sessionStorage.removeItem(DEMO_SESSION);state.profile=null;renderAccount();setView("home");notify("Sessão encerrada neste dispositivo.");
+  sessionStorage.removeItem(TOKEN_KEY);sessionStorage.removeItem(DEMO_SESSION);state.profile=null;renderAccount();$("#login-worlds").hidden=false;setView("home");openAuth("login");notify("Sessão encerrada neste dispositivo.");
 }
 function editProfile() {
   if(!state.profile){openAuth("signup");return;}
@@ -146,7 +146,8 @@ function init() {
   $("#creator-start").addEventListener("click",()=>{if(!state.profile)openAuth("signup");else notify("O portal de upload será ativado após a implantação da API e do storage.");});
   $$("[data-auth-mode]").forEach(b=>b.addEventListener("click",()=>{state.mode=b.dataset.authMode;renderAuth();}));
   $$("[data-close-dialog]").forEach(b=>b.addEventListener("click",()=>closeDialog(b.dataset.closeDialog)));
-  [$("#auth-dialog"),$("#profile-dialog")].forEach(d=>d.addEventListener("click",e=>{if(e.target===d)d.close();}));
+  [$("#auth-dialog"),$("#profile-dialog")].forEach(d=>d.addEventListener("click",e=>{if(e.target===d&&d.id!=="auth-dialog")d.close();}));
+  $("#auth-dialog").addEventListener("cancel",e=>{if(!$("#login-worlds").hidden)e.preventDefault();});
   $("#avatar-file").addEventListener("change",e=>{
     const file=e.target.files?.[0];if(!file)return;
     if(!["image/png","image/jpeg","image/webp"].includes(file.type)){notify("Escolha PNG, JPG ou WebP.",true);e.target.value="";return;}
@@ -159,7 +160,7 @@ function init() {
   $("#status-details").addEventListener("click",()=>notify(ONLINE?"API configurada. Consulte o contrato da API no README do site.":"GitHub Pages hospeda o frontend. Contas online, perfis na nuvem e uploads exigem a API DARKZ."));
   document.addEventListener("keydown",e=>{if(e.key==="/"&&!["INPUT","TEXTAREA"].includes(document.activeElement.tagName)){e.preventDefault();setView("discover");$("#catalog-search").focus();}});
   if(ONLINE){$("#connection-status").classList.add("connected");$("#connection-message").textContent="API DARKZ configurada · contas e perfis online habilitados.";}
-  renderAuth();restoreSession();if(location.hash)setView(location.hash.slice(1));
+  renderAuth();restoreSession().then(()=>{if(state.profile){$("#login-worlds").hidden=true;}else{setView("home");$("#login-worlds").hidden=false;openAuth("login");}});if(location.hash)setView(location.hash.slice(1));
 }
 document.addEventListener("DOMContentLoaded",init);
 })();
