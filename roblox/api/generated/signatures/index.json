@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "shards": [
+    {
+      "file": "part-00.json",
+      "signature_count": 711
+    },
+    {
+      "file": "part-01.json",
+      "signature_count": 755
+    },
+    {
+      "file": "part-02.json",
+      "signature_count": 692
+    },
+    {
+      "file": "part-03.json",
+      "signature_count": 731
+    },
+    {
+      "file": "part-04.json",
+      "signature_count": 688
+    },
+    {
+      "file": "part-05.json",
+      "signature_count": 576
+    },
+    {
+      "file": "part-06.json",
+      "signature_count": 391
+    }
+  ],
+  "source": {
+    "path": "API-Dump.json",
+    "repository": "MaximumADHD/Roblox-Client-Tracker",
+    "revision": "5537d49416ca9ad4093ad21ab29392dd435c92c6"
+  }
+}
