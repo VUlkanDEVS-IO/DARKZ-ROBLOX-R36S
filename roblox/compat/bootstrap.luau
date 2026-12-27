@@ -514,6 +514,13 @@ local classParents = {
     AlignOrientation="Constraint", VectorForce="Constraint", LinearVelocity="Constraint",
     AngularVelocity="Constraint", Torque="Constraint", PlaneConstraint="Constraint",
     NoCollisionConstraint="Instance",
+    BrickColorValue="ValueBase", RayValue="ValueBase", IntConstrainedValue="ValueBase",
+    DoubleConstrainedValue="ValueBase", BinaryStringValue="ValueBase",
+    BlockMesh="Instance", CylinderMesh="Instance", FileMesh="Instance", SpecialMesh="Instance",
+    TrussPart="BasePart", UnionOperation="BasePart", NegateOperation="UnionOperation", IntersectOperation="UnionOperation",
+    Shirt="Instance", Pants="Instance", ShirtGraphic="Instance", BodyColors="Instance",
+    Hint="Instance", NumberPose="Instance", Plane="PlaneConstraint",
+    FloatCurve="Instance", TeleportOptions="Instance", DataStoreOptions="Instance", GetTextBoundsParams="Instance",
     Humanoid="Instance", AnimationController="Instance", Animator="Instance", Animation="Instance",
     Player="Instance", Players="Instance", Teams="Instance", Team="Instance", Debris="Instance",
     ContextActionService="Instance",
@@ -818,7 +825,14 @@ local function makeObject(className,name)
         local rawValue=rawget(self,key)
         if rawValue~=nil then return rawValue end
         local method=objectMethods[key]
-        if method then return method end
+        if method then
+            return function(...)
+                if select(1,...)~=self then
+                    error("Expected ':' not '.' calling member function "..tostring(key),2)
+                end
+                return method(...)
+            end
+        end
         -- Exact child names are resolved before Roblox's lowercase-first-letter
         -- compatibility lookup, so a child named "anchored" shadows that alias.
         for _,child in ipairs(self._children) do
@@ -842,7 +856,7 @@ local function makeObject(className,name)
                 end
             end
         end
-        return nil
+        error(tostring(key).." is not a valid member of "..self._className.." \""..tostring(self.Name).."\"",2)
     end
     mt.__newindex=function(self,key,value)
         if key=="ClassName" then error("[DARKZ] ClassName is read-only",2) end
@@ -851,7 +865,10 @@ local function makeObject(className,name)
             error("[DARKZ] Tween."..key.." is read-only",2)
         end
         if key=="Parent" then
-            if self._parentLocked then error("[DARKZ] Parent is locked after Destroy()",2) end
+            if self._parentLocked then
+                error("The Parent property of "..self.ClassName.." is locked, current parent: "
+                    ..(self.Parent and self.Parent.Name or "NULL")..", new parent "..(value and value.Name or "NULL"),2)
+            end
             local old=self._parent
             if old==value then return end
             if value~=nil then
@@ -2498,7 +2515,7 @@ rawset(debrisService,"AddItem",function(_,item,lifetime)
         if entry.thread and coroutine.status(entry.thread)~="dead" then task.cancel(entry.thread) end
     end)
 end)
-for _,service in pairs(services) do service.Parent=game end
+for _,service in pairs(services) do service.Parent=game; service._parentLocked=true end
 workspace=workspaceRoot
 local globalEnvironment=getfenv(0)
 globalEnvironment.Instance=Instance
