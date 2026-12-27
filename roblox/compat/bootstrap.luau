@@ -521,6 +521,7 @@ local classParents = {
     ServerScriptService="Instance", ServerStorage="Instance", StarterGui="Instance", StarterPack="Instance",
     StarterPlayer="Instance", Lighting="Instance", SoundService="Instance", RunService="Instance",
     TweenService="Instance", CollectionService="Instance", UserInputService="Instance", GuiService="Instance",
+    TweenBase="Instance", Tween="TweenBase",
     RemoteEvent="Instance", UnreliableRemoteEvent="RemoteEvent", RemoteFunction="Instance",
     BindableEvent="Instance", BindableFunction="Instance",
     LuaSourceContainer="Instance", BaseScript="LuaSourceContainer",
@@ -551,6 +552,9 @@ local properties = {
         TimeOfDay={kind="string",default="14:00:00"},Ambient={kind="Color3",default=Color3.new()},
         OutdoorAmbient={kind="Color3",default=Color3.new()},FogStart={kind="number",default=0,min=0},
         FogEnd={kind="number",default=100000,min=0},GlobalShadows={kind="boolean",default=true}},
+    TweenBase={PlaybackState={kind="enum",enum="PlaybackState",default=Enum.PlaybackState.Begin}},
+    Tween={Instance={kind="optionalInstance",default=nil,optional=true},
+        TweenInfo={kind="TweenInfo",default=nil,optional=true}},
     Team={AutoAssignable={kind="boolean",default=true}},
     SpawnLocation={Neutral={kind="boolean",default=true},AllowTeamChangeOnTouch={kind="boolean",default=true},
         Duration={kind="number",default=10,min=0}},
@@ -756,6 +760,7 @@ local playersService,teamsService,debrisService,runService
 local notifyTagAdded,notifyTagRemoved,reconcileTagMembership
 local getAttachmentWorldCFrame,setAttachmentWorldCFrame
 local stepTweens,cancelTweensForInstance
+local destroyTween
 local tagAddedSignals,tagRemovedSignals={}, {}
 local activeTagCounts={}
 local function makeObject(className,name)
@@ -775,6 +780,7 @@ local function makeObject(className,name)
     object.AncestryChanged=SignalClass.new(); object.Changed=SignalClass.new(); object.AttributeChanged=SignalClass.new()
     object.Destroying=SignalClass.new()
     if className=="BindableEvent" then object.Event=SignalClass.new() end
+    if className=="Tween" then object.Completed=SignalClass.new() end
     if className=="Player" then
         object.CharacterAdded=SignalClass.new()
         object.CharacterRemoving=SignalClass.new()
@@ -820,6 +826,10 @@ local function makeObject(className,name)
     end
     mt.__newindex=function(self,key,value)
         if key=="ClassName" then error("[DARKZ] ClassName is read-only",2) end
+        if classIsA(self._className,"Tween") and
+            (key=="Instance" or key=="TweenInfo" or key=="PlaybackState") then
+            error("[DARKZ] Tween."..key.." is read-only",2)
+        end
         if key=="Parent" then
             if self._parentLocked then error("[DARKZ] Parent is locked after Destroy()",2) end
             local old=self._parent
@@ -1366,6 +1376,7 @@ function objectMethods:Destroy()
     if self._destroyed or self._destroying then return end
     self._destroying=true
     self.Destroying:Fire()
+    if destroyTween and self:IsA("Tween") then destroyTween(self) end
     if cancelTweensForInstance then cancelTweensForInstance(self) end
     if stopScript then stopScript(self) end
     self:ClearAllChildren()
@@ -1381,7 +1392,7 @@ function objectMethods:Destroy()
 end
 function objectMethods:Clone()
     assert(not self._destroyed and not self._destroying,"[DARKZ] cannot clone a destroyed Instance")
-    if not self.Archivable then return nil end
+    if self:IsA("Tween") or not self.Archivable then return nil end
     local clone=makeObject(self._className,self.Name)
     if self._modelScale~=nil then clone._modelScale=self._modelScale end
     for key,value in pairs(self._properties) do clone._properties[key]=value end
@@ -1585,6 +1596,8 @@ end
 Instance={}
 function Instance.new(className,parent)
     assert(type(className)=="string","Instance.new expects a class name")
+    assert(className~="Tween" and className~="TweenBase",
+        "[DARKZ] Tween and TweenBase are not creatable; use TweenService:Create()")
     local instance=makeObject(className)
     if parent~=nil then instance.Parent=parent end
     return instance
@@ -1732,28 +1745,16 @@ local guiService=makeObject("GuiService","GuiService")
 local activeTweens={}
 local activeTweenSet={}
 local tweenState=setmetatable({}, {__mode="k"})
-local tweenRegistry=setmetatable({}, {__mode="k"})
 local TweenMethods={}
-local TweenMeta={}
-TweenMeta.__index=function(self,key)
-    local state=tweenState[self]
-    if not state then return TweenMethods[key] end
-    if key=="PlaybackState" then return state.playbackState end
-    if key=="Instance" then return state.instance end
-    if key=="TweenInfo" then return state.tweenInfo end
-    if key=="Completed" then return state.completed end
-    return TweenMethods[key]
-end
-TweenMeta.__newindex=function(_,key)
-    error("[DARKZ] Tween."..tostring(key).." is read-only",2)
-end
-TweenMeta.__tostring=function() return "Tween" end
 
 local function tweenSetState(tween,state)
     local data=tweenState[tween]
     if not data or data.playbackState==state then return false end
     data.playbackState=state
-    data.playbackStateChanged:Fire()
+    tween._properties.PlaybackState=state
+    local propertySignal=tween._propertySignals.PlaybackState
+    if propertySignal then propertySignal:Fire() end
+    tween.Changed:Fire("PlaybackState")
     return true
 end
 local function tweenRemoveActive(tween)
@@ -1768,7 +1769,7 @@ local function tweenFinish(tween,state)
     if not data then return end
     tweenRemoveActive(tween)
     if tweenSetState(tween,state) and (state==Enum.PlaybackState.Completed or state==Enum.PlaybackState.Cancelled) then
-        data.completed:Fire(state)
+        tween.Completed:Fire(state)
     end
 end
 local function easingBounceOut(t)
@@ -1868,10 +1869,6 @@ local function tweenStateIsReserved(state)
         or state.playbackState==Enum.PlaybackState.Delayed
         or state.playbackState==Enum.PlaybackState.Paused
 end
-function TweenMethods:GetPropertyChangedSignal(property)
-    assert(property=="PlaybackState","[DARKZ] Tween only exposes PlaybackState as a modeled property signal")
-    return tweenState[self].playbackStateChanged
-end
 function TweenMethods:Play()
     local data=tweenState[self]
     assert(data and not data.destroyed,"[DARKZ] cannot play a destroyed Tween")
@@ -1913,17 +1910,18 @@ function TweenMethods:Cancel()
     data.elapsed=0
     data.startValues=nil
 end
-function TweenMethods:Destroy()
-    local data=tweenState[self]
+destroyTween=function(tween)
+    local data=tweenState[tween]
     if not data or data.destroyed then return end
     if data.playbackState~=Enum.PlaybackState.Completed and data.playbackState~=Enum.PlaybackState.Cancelled then
-        self:Cancel()
+        tweenFinish(tween,Enum.PlaybackState.Cancelled)
     end
     data.destroyed=true
-    tweenRemoveActive(self)
-    data.completed:Destroy()
-    data.playbackStateChanged:Destroy()
+    tweenRemoveActive(tween)
 end
+objectMethods.Play=TweenMethods.Play
+objectMethods.Pause=TweenMethods.Pause
+objectMethods.Cancel=TweenMethods.Cancel
 
 rawset(tweenService,"GetValue",function(_,alpha,style,direction)
     return easingValue(alpha,style,direction)
@@ -2080,13 +2078,14 @@ rawset(tweenService,"Create",function(_,instance,tweenInfo,propertyTable)
             "[DARKZ] unsupported or incompatible tween value for "..property)
         goals[property]=goal
     end
-    local tween=setmetatable({},TweenMeta)
+    local tween=makeObject("Tween","Tween")
+    tween._properties.Instance=instance
+    tween._properties.TweenInfo=tweenInfo
+    tween.Archivable=false
     tweenState[tween]={
         instance=instance,tweenInfo=tweenInfo,goals=goals,
-        playbackState=Enum.PlaybackState.Begin,elapsed=0,startValues=nil,destroyed=false,
-        completed=Signal.new(),playbackStateChanged=Signal.new()
+        playbackState=Enum.PlaybackState.Begin,elapsed=0,startValues=nil,destroyed=false
     }
-    tweenRegistry[tween]=true
     return tween
 end)
 
