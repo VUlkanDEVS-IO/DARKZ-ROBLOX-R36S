@@ -1,0 +1,15 @@
+{
+  "name": "darkz-game-runtime",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "build": "wrangler deploy --dry-run --outdir=dist"
+  },
+  "dependencies": {
+    "luau-web": "1.5.1"
+  },
+  "devDependencies": {
+    "wrangler": "4.54.0"
+  }
+}
