@@ -1,5 +1,11 @@
 print("DARKZ Build 004 Instance family behavior tests")
 
+for _, capability in ipairs({
+    "PVInstancePivotAPI", "ModelBoundingBoxAPI", "BasePartPivotOffset", "AttachmentWorldSpaceAPI"
+}) do
+    assert(DARKZ_CAPABILITIES[capability] == true, "missing Instance-family capability: " .. capability)
+end
+
 local Workspace = game:GetService("Workspace")
 
 -- BasePart contract: Position/CFrame coherence, pivot offsets, size validation,
