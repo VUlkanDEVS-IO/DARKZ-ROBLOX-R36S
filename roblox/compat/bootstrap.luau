@@ -1006,12 +1006,16 @@ local function makeObject(className,name)
             error("[DARKZ] Tween."..key.." is read-only",2)
         end
         if key=="Parent" then
-            if self._parentLocked and not rawget(self,"_destroyInternal") then
+            local internalDestroyDetach=rawget(self,"_destroyInternal")==true and value==nil
+            if self._parentLocked and not internalDestroyDetach then
                 local lockedName=self:GetFullName()
                 if self.Parent==game then lockedName=self.Name end
                 error("The Parent property of "..lockedName.." is locked, current parent: "
                     ..(self.Parent and self.Parent.Name or "NULL")..", new parent "..(value and value.Name or "NULL"),0)
             end
+            -- Consume the one-shot bypass before firing any ancestry callbacks;
+            -- callbacks during Destroy must still observe the Parent lock.
+            if internalDestroyDetach then rawset(self,"_destroyInternal",nil) end
             local old=self._parent
             if old==value then return end
             if value~=nil then
