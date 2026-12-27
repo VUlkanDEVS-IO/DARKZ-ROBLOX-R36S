@@ -1,0 +1,33 @@
+import importlib.util
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parents[1] / "tools/rook_conformance/run.py"
+SPEC = importlib.util.spec_from_file_location("darkz_rook_conformance", SCRIPT)
+RUNNER = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(RUNNER)
+
+class RookConformanceAdapterTests(unittest.TestCase):
+    def test_strips_studio_headers_and_keeps_signal_mode(self):
+        body, meta = RUNNER.strip_headers(
+            "-- studio 0.741\n-- signals: deferred\nalpha 1\nbeta 2\n"
+        )
+        self.assertEqual(body, ["alpha 1", "beta 2"])
+        self.assertEqual(meta, {"studio": "0.741", "signals": "deferred"})
+
+    def test_wrapper_schedules_case_and_steps_existing_scheduler(self):
+        source = RUNNER.make_wrapper("log('hello')")
+        self.assertIn("task.spawn(function()", source)
+        self.assertIn("DARKZ_STEP(1 / 60)", source)
+        self.assertIn("__DARKZ_ROOK_LOG__", source)
+        self.assertIn("log('hello')", source)
+
+    def test_lock_is_pinned_and_case_ids_are_unique(self):
+        import json
+        lock = json.loads((SCRIPT.parent / "source-lock.json").read_text())
+        self.assertEqual(len(lock["source"]["revision"]), 40)
+        self.assertEqual(len(lock["cases"]), len(set(lock["cases"])))
+        self.assertTrue(all("/" in case for case in lock["cases"]))
+
+if __name__ == "__main__":
+    unittest.main()
