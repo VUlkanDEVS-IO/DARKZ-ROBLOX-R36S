@@ -31,23 +31,24 @@ The current bootstrap does not provide a Roblox renderer, physics engine, audio 
 
 ## Implemented checkpoint — core runtime (2026-12-27)
 
-The following behavior has been implemented in `roblox/compat/bootstrap.luau` and exercised by `tests/roblox_core_build004.luau`:
+The current Build 004 compatibility subset lives in `roblox/compat/bootstrap.luau`. Its behavior-level regression coverage is in `tests/roblox_core_build004.luau`, with the older Build 003 smoke suite retained in `tests/roblox_compat_smoke.luau`.
 
-- Instance tree and metadata: an expanded class-parent graph, typed descriptors for Workspace, BasePart/Part/MeshPart, Model, Humanoid, Camera, GuiBase/GuiObject and common UI classes, plus Sound, Tool, Player and ValueBase families. Direct child lookup by member name is supported.
-- Parenting/ancestry: subtree-aware `AncestryChanged` propagation with the moved root and new Parent as callback arguments; `DescendantRemoving` is emitted before hierarchy mutation (root first); `ChildRemoved` occurs after the Parent update; `ChildAdded` and `DescendantAdded` occur after insertion. Shared ancestors that still contain the moved subtree are filtered from descendant enter/leave notifications. Reentrant Parent mutation is blocked during pre-removal notifications.
-- Signals: `Connect`, `Disconnect`, `Once`, `Wait`, snapshot-safe disconnect during firing, callback error isolation and scheduler-based waiter resumption.
-- Script/module execution: isolated per-container global environments, ModuleScript caching and explicit cache clearing, cycle/error cleanup, Script auto-start for the supported server contexts, stop/restart on Enabled/Disabled changes, RunContext.Server, cancellation on Destroy, and continuation when a running Script is unparented. LocalScript client execution remains unavailable in this server-only host.
-- DataModel/local services: an expanded offline service set and deterministic `BindToClose` shutdown callbacks.
-- Typed instances: validated IntValue/BoolValue/NumberValue/StringValue/ObjectValue and Vector/Color/CFrame value objects. BasePart Position and CFrame are kept coherent. Attribute signals support the modeled value types.
+- **Instance tree and parenting:** expanded inheritance metadata and constructors, optional parent argument for `Instance.new`, direct child lookup, recursive/non-recursive find methods, ancestor/descendant queries and `FindFirstDescendant`. `WaitForChild` supports an existing-child lookup, scheduler-backed waiting and deterministic timeout.
+- **Ancestry/event order:** every instance in the moved subtree receives `AncestryChanged`, with arguments identifying the moved root and its new Parent. `DescendantRemoving` is fired before hierarchy mutation in parent-first order. `ChildRemoved` runs after the Parent update; `ChildAdded` and `DescendantAdded` follow insertion. Shared ancestors that continue to contain the subtree are excluded from false descendant enter/leave events. Reentrant Parent mutation is blocked while pre-removal events run.
+- **Signals and tasks:** `Connect`, `Disconnect`, `Once`, `Wait`, callback error isolation, safe listener disconnection during firing, and scheduler resumption for waiters. Task APIs accept callbacks or existing coroutines for `spawn/defer/delay`; `wait` returns elapsed time; cancelling a Signal waiter disconnects its listener.
+- **Script/module lifecycle:** isolated globals for each Script/ModuleScript, ModuleScript cache and explicit clearing, cycle detection and error cleanup. Server Scripts auto-start in supported contexts; changing Enabled/Disabled or RunContext stops/restarts the execution, destroying an ancestor cancels descendant scripts, and an already-running Script continues after it is unparented. LocalScript client execution remains unsupported in this server-only host.
+- **Destroy/Clone/attributes/tags:** Destroy fires Destroying, destroys children, unparents the instance, locks Parent and disconnects signals. Clone returns nil for a non-Archivable root and skips non-Archivable descendants. Attribute signals support the modeled value types. Instance tags and the offline CollectionService subset provide Add/Remove/Has/GetTagged plus tag-added/tag-removed signals.
+- **Expanded classes and properties:** metadata now includes common parts, attachments, joints/constraints, Humanoid/Animation classes, prompts and click detectors, GUI containers/elements/layout constraints, scrolling frames, decals/textures, sounds, tools, teams, typed ValueBase families and more Workspace/Lighting/Camera/Player properties. These are property/data models, not implementations of physics, rendering, sound playback or input dispatch.
+- **DataModel/services:** an expanded offline service set and deterministic reverse-registration-order `BindToClose` callbacks.
+- **Machine-readable support list:** `docs/roblox-api-manifest.json` records the current partial/tested subset and unsupported engine areas. CI packages it as `roblox/api/manifest.json`.
 
 ### Verification evidence
 
-- Native Luau host and static AArch64/QEMU both passed the Build 003 smoke suite and Build 004 core regression suite in GitHub Actions run [#52128293489](https://github.com/VUlkanDEVS-IO/DARKZ-ROBLOX-R36S/actions/runs/52128293489), head `10b0bfbd179d2cb5519c735bee60cb3a873b45d4`.
-- Run #52128293489 also passed the VM execution-time and memory-limit checks, ARM64 binary checks, assembled ArkOS bundle test and QEMU execution of the packaged bundle.
-- A later change to the capability manifest is being verified separately; this checkpoint does not mark the overall API program complete.
-- No physical R36S test has been performed yet. QEMU evidence is not hardware validation.
+- GitHub Actions run [#52129932775](https://github.com/VUlkanDEVS-IO/DARKZ-ROBLOX-R36S/actions/runs/52129932775), head `87f580ce78a3563c89a76217d57a3f3e6e954f7e`, completed successfully on both the native host and static AArch64/QEMU jobs.
+- That run passed the Build 003 smoke suite, the Build 004 core suite including CollectionService tag queries/signals, VM time/memory guard checks, ARM64 ELF checks, the packaged ArkOS runtime tests, and JSON validation of the API manifest before and after packaging.
+- The physical R36S has not been tested. QEMU success is not hardware validation.
 
-This checkpoint is a tested compatibility subset, not a claim of full Roblox API parity. Event order is deterministic and regression-tested; platform-specific engine behaviors, deferred signal modes, renderer/physics/input/audio, networking/replication and client contexts remain outside the implemented contract.
+This is a tested compatibility subset, not full Roblox API parity. Deferred signal modes, actual Roblox renderer/compositor, physics and constraint solving, audio playback, real hardware input, client contexts, network transport/replication, authentication and the proprietary Roblox engine remain outside the implementation.
 
 ## Build 004 workstreams and release gates
 
