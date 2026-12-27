@@ -172,7 +172,7 @@ local function makeEnum(name, names)
 end
 Enum.Material=makeEnum("Material",{"Plastic","SmoothPlastic","Neon","Wood","WoodPlanks","Metal","Grass","Concrete","Fabric","Glass","Brick","Sand","Ice"})
 Enum.PartType=makeEnum("PartType",{"Ball","Block","Cylinder"})
-Enum.KeyCode=makeEnum("KeyCode",{"Unknown","W","A","S","D","Space","Escape","Return","LeftShift","RightShift","Up","Down","Left","Right","ButtonA","ButtonB"})
+Enum.KeyCode=makeEnum("KeyCode",{"Unknown","W","A","S","D","E","Space","Escape","Return","LeftShift","RightShift","Up","Down","Left","Right","ButtonA","ButtonB"})
 Enum.Font=makeEnum("Font",{"Legacy","Arial","ArialBold","SourceSans","SourceSansBold","Gotham","GothamBold"})
 Enum.CameraType=makeEnum("CameraType",{"Fixed","Attach","Watch","Track","Follow","Custom","Scriptable"})
 Enum.RunContext=makeEnum("RunContext",{"Legacy","Server","Client","Plugin"})
@@ -197,6 +197,7 @@ Enum.ScaleType=makeEnum("ScaleType",{"Stretch","Slice","Tile","Fit","Crop"})
 Enum.AutomaticSize=makeEnum("AutomaticSize",{"None","X","Y","XY"})
 Enum.AutomaticCanvasSize=makeEnum("AutomaticCanvasSize",{"None","X","Y","XY"})
 Enum.ScrollingDirection=makeEnum("ScrollingDirection",{"X","Y","XY"})
+Enum.ScrollBarInset=makeEnum("ScrollBarInset",{"None","ScrollBar","Always"})
 Enum.AspectType=makeEnum("AspectType",{"FitWithinMaxSize","ScaleWithParentSize"})
 Enum.DominantAxis=makeEnum("DominantAxis",{"Width","Height"})
 Enum.ApplyStrokeMode=makeEnum("ApplyStrokeMode",{"Contextual","Border"})
@@ -450,7 +451,7 @@ local properties = {
         Velocity={kind="number",default=0},MotorMaxForce={kind="number",default=0,min=0},
         ServoMaxForce={kind="number",default=0,min=0},TargetPosition={kind="number",default=0}},
     SpringConstraint={FreeLength={kind="number",default=0,min=0},Stiffness={kind="number",default=100,min=0},
-        Damping={kind="number",default=1,min=0},MaxForce={kind="number",default=math.huge,min=0},
+        Damping={kind="number",default=1,min=0},MaxForce={kind="number",default=10000,min=0},
         LimitsEnabled={kind="boolean",default=false},MinLength={kind="number",default=0,min=0},MaxLength={kind="number",default=0,min=0}},
     AlignPosition={Attachment0={kind="optionalInstance",instanceClass="Attachment",default=nil},
         Attachment1={kind="optionalInstance",instanceClass="Attachment",default=nil},Position={kind="Vector3",default=Vector3.new()},
