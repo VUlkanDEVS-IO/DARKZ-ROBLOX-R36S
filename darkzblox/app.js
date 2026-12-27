@@ -36,7 +36,8 @@ function setView(name) {
   const allowed=["home","discover","friends","creators","profile","library"];
   const target=allowed.includes(name)?name:"home";
   $$(".view").forEach(el=>{const active=el.id==="view-"+target;el.hidden=!active;el.classList.toggle("active",active);});
-  $$(".nav-link").forEach(el=>el.classList.toggle("active",el.dataset.viewTarget===target));
+  $(".nav-link").forEach(el=>el.classList.toggle("active",el.dataset.viewTarget===target));
+  $(".side-link").forEach(el=>el.classList.toggle("active",el.dataset.viewTarget===target));
   $("#account-dropdown").hidden=true; $("#account-trigger").setAttribute("aria-expanded","false");
   if(location.hash!=="#"+target)history.replaceState(null,"","#"+target);
   window.scrollTo({top:0,behavior:"smooth"}); if(target==="profile")renderProfile();
@@ -54,6 +55,7 @@ function renderProfile() {
 function renderAccount() {
   const signed=!!state.profile; $("#guest-actions").hidden=signed; $("#account-menu").hidden=!signed;
   if(signed){avatar($("#header-avatar"),state.profile,"avatar-small");$("#header-display-name").textContent=state.profile.displayName||state.profile.username;}
+  const welcome=$("#welcome-name"); if(welcome)welcome.textContent=signed?(state.profile.displayName||state.profile.username):"jogador";
   renderProfile();
 }
 async function api(path,options={}) {
@@ -143,6 +145,8 @@ function init() {
   $("#account-trigger").addEventListener("click",()=>{const menu=$("#account-dropdown");menu.hidden=!menu.hidden;$("#account-trigger").setAttribute("aria-expanded",String(!menu.hidden));});
   document.addEventListener("click",e=>{if(!e.target.closest(".account-menu"))$("#account-dropdown").hidden=true;});
   $("#search-shortcut").addEventListener("click",()=>{setView("discover");setTimeout(()=>$("#catalog-search").focus(),60);});
+  const topSearch=$("#top-search"); if(topSearch)topSearch.addEventListener("keydown",e=>{if(e.key==="Enter"){setView("discover");$("#catalog-search").value=topSearch.value;$("#catalog-search").dispatchEvent(new Event("input",{bubbles:true}));$("#catalog-search").focus();}});
+  const aiGenerate=$("#ai-generate"); if(aiGenerate)aiGenerate.addEventListener("click",()=>{const prompt=$("#ai-prompt").value.trim();if(!prompt){notify("Descreva sua ideia antes de continuar.",true);return;}if(!state.profile){openAuth("signup");return;}notify("O gerador de experiências será ativado quando a API e o serviço de IA DARKZ forem conectados.");});
   $("#creator-start").addEventListener("click",()=>{if(!state.profile)openAuth("signup");else notify("O portal de upload será ativado após a implantação da API e do storage.");});
   $$("[data-auth-mode]").forEach(b=>b.addEventListener("click",()=>{state.mode=b.dataset.authMode;renderAuth();}));
   $$("[data-close-dialog]").forEach(b=>b.addEventListener("click",()=>closeDialog(b.dataset.closeDialog)));
