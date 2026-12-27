@@ -178,6 +178,8 @@ Enum.CameraType=makeEnum("CameraType",{"Fixed","Attach","Watch","Track","Follow"
 Enum.RunContext=makeEnum("RunContext",{"Legacy","Server","Client","Plugin"})
 Enum.HumanoidStateType=makeEnum("HumanoidStateType",{"FallingDown","Running","RunningNoPhysics","Jumping","Freefall","Landed","Dead","Physics","Seated"})
 Enum.EasingStyle=makeEnum("EasingStyle",{"Linear","Sine","Back","Quad","Quart","Quint","Bounce","Elastic","Exponential","Circular","Cubic"})
+Enum.EasingDirection=makeEnum("EasingDirection",{"In","Out","InOut"})
+Enum.PlaybackState=makeEnum("PlaybackState",{"Begin","Delayed","Playing","Paused","Completed","Cancelled"})
 Enum.UserInputType=makeEnum("UserInputType",{"None","MouseButton1","MouseButton2","MouseButton3","MouseWheel","MouseMovement","Keyboard","Touch","Gamepad1"})
 Enum.UserInputState=makeEnum("UserInputState",{"Begin","Change","End","Cancel"})
 Enum.ContextActionResult=makeEnum("ContextActionResult",{"Sink","Pass"})
@@ -205,6 +207,35 @@ Enum.DominantAxis=makeEnum("DominantAxis",{"Width","Height"})
 Enum.ApplyStrokeMode=makeEnum("ApplyStrokeMode",{"Contextual","Border"})
 Enum.HumanoidRigType=makeEnum("HumanoidRigType",{"R6","R15"})
 Enum.ActuatorRelativeTo=makeEnum("ActuatorRelativeTo",{"Attachment0","World"})
+
+-- TweenInfo is immutable; values are kept outside the exposed object table.
+TweenInfo={}
+local tweenInfoValues=setmetatable({}, {__mode="k"})
+function TweenInfo.new(time,easingStyle,easingDirection,repeatCount,reverses,delayTime)
+    if time==nil then time=1 end
+    if easingStyle==nil then easingStyle=Enum.EasingStyle.Quad end
+    if easingDirection==nil then easingDirection=Enum.EasingDirection.Out end
+    if repeatCount==nil then repeatCount=0 end
+    if reverses==nil then reverses=false end
+    if delayTime==nil then delayTime=0 end
+    assert(type(time)=="number" and time==time and time>=0 and time<math.huge,"TweenInfo.Time must be finite and non-negative")
+    assert(isType(easingStyle,"EnumItem") and easingStyle._enumType=="EasingStyle","TweenInfo.EasingStyle must be EasingStyle")
+    assert(isType(easingDirection,"EnumItem") and easingDirection._enumType=="EasingDirection","TweenInfo.EasingDirection must be EasingDirection")
+    assert(type(repeatCount)=="number" and repeatCount%1==0 and repeatCount>=-1 and repeatCount<math.huge,
+        "TweenInfo.RepeatCount must be an integer greater than or equal to -1")
+    assert(type(reverses)=="boolean","TweenInfo.Reverses must be boolean")
+    assert(type(delayTime)=="number" and delayTime==delayTime and delayTime>=0 and delayTime<math.huge,
+        "TweenInfo.DelayTime must be finite and non-negative")
+    assert(not (time==0 and repeatCount==-1),"zero-duration TweenInfo cannot repeat forever")
+    local result=setmetatable({_darkzType="TweenInfo"},{
+        __index=function(self,key) local values=tweenInfoValues[self]; return values and values[key] end,
+        __newindex=function() error("[DARKZ] TweenInfo is immutable",2) end,
+        __metatable="TweenInfo"
+    })
+    tweenInfoValues[result]={Time=time,EasingStyle=easingStyle,EasingDirection=easingDirection,
+        RepeatCount=repeatCount,Reverses=reverses,DelayTime=delayTime}
+    return result
+end
 
 -- CFrame --------------------------------------------------------------------
 local CFrame = {}
@@ -624,6 +655,7 @@ local collectionService
 local playersService,teamsService,debrisService,runService
 local notifyTagAdded,notifyTagRemoved,reconcileTagMembership
 local getAttachmentWorldCFrame,setAttachmentWorldCFrame
+local stepTweens,cancelTweensForInstance
 local tagAddedSignals,tagRemovedSignals={}, {}
 local activeTagCounts={}
 local function makeObject(className,name)
@@ -1234,6 +1266,7 @@ function objectMethods:Destroy()
     if self._destroyed or self._destroying then return end
     self._destroying=true
     self.Destroying:Fire()
+    if cancelTweensForInstance then cancelTweensForInstance(self) end
     if stopScript then stopScript(self) end
     self:ClearAllChildren()
     self.Parent=nil
@@ -1399,6 +1432,7 @@ function DARKZ_STEP(dt,budget)
             resumed+=1
         end
     end
+    if stepTweens then stepTweens(dt) end
     if runService then runService.Heartbeat:Fire(dt) end
     return resumed
 end
