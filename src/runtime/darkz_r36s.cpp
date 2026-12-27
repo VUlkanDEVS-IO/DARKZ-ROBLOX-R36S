@@ -360,12 +360,6 @@ void setInputGlobals(lua_State* state, const InputState& input) {
         lua_pop(state, 1);
         lua_newtable(state);
         lua_setglobal(state, "DARKZ_INPUT");
-    lua_pushcfunction(state, bindWorkspaceForRenderer, "DARKZ_BIND_WORKSPACE");
-    lua_setglobal(state, "DARKZ_BIND_WORKSPACE");
-    lua_getglobal(state, "DARKZ_BIND_WORKSPACE");
-    std::cerr << "[DARKZ] native Workspace binder registered as Lua type "
-              << lua_type(state, -1) << "\n";
-    lua_pop(state, 1);
         lua_getglobal(state, "DARKZ_INPUT");
     }
     const int index = lua_gettop(state);
@@ -872,6 +866,14 @@ int main(int argc,char** argv) {
     luaL_openlibs(state);
     lua_callbacks(state)->userdata=&limits;
     lua_callbacks(state)->interrupt=executionInterrupt;
+    // Register before running the bootstrap; this callback stores the exact
+    // Workspace Instance reference in the Lua registry for native traversal.
+    lua_pushcfunction(state, bindWorkspaceForRenderer, "DARKZ_BIND_WORKSPACE");
+    lua_setglobal(state, "DARKZ_BIND_WORKSPACE");
+    lua_getglobal(state, "DARKZ_BIND_WORKSPACE");
+    std::cerr << "[DARKZ] native Workspace binder registered as Lua type "
+              << lua_type(state, -1) << "\n";
+    lua_pop(state, 1);
     lua_pushcfunction(state,nativeLoadstring,"loadstring");
     lua_setglobal(state,"loadstring");
     lua_newtable(state);
