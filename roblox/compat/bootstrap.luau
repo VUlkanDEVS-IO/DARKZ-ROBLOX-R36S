@@ -805,7 +805,6 @@ function DARKZ_CLEAR_MODULE_CACHE(module)
         table.clear(moduleCache)
     end
 end
-end
 local function isScriptObject(value)
     return type(value)=="table" and value._properties~=nil and value:IsA("BaseScript")
 end
