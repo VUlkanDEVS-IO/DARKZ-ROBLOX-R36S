@@ -55,7 +55,7 @@ function Signal:Fire(...)
         local connection=snapshot[index]
         if connection.Connected then
             local callbackArgs=(self._bindable and cloneBindableArgs) and cloneBindableArgs(args) or args
-            if immediateSignalDepth>0 then
+            if immediateSignalDepth>0 or DARKZ_SIGNAL_BEHAVIOR=="immediate" then
                 local ok,err=pcall(connection._callback,table.unpack(callbackArgs,1,callbackArgs.n))
                 if not ok then safeWarn("signal callback failed: "..tostring(err)) end
             else
@@ -63,7 +63,7 @@ function Signal:Fire(...)
             end
         end
     end
-    if immediateSignalDepth==0 and #dispatch>0 then
+    if immediateSignalDepth==0 and DARKZ_SIGNAL_BEHAVIOR~="immediate" and #dispatch>0 then
         if enqueueSignalCallback then
             enqueueSignalCallback(dispatch)
         else
