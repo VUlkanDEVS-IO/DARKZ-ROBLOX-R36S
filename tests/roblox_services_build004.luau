@@ -695,6 +695,8 @@ ContextActionService:BindAction("DARKZ_TEST_ACTION", function(name, state, input
     lastActionName, lastActionState, lastActionInput = name, state, input
     return Enum.ContextActionResult.Sink
 end, false, Enum.KeyCode.E, Enum.UserInputType.Keyboard)
+assert(boundAdded == 0)
+DARKZ_STEP(0)
 assert(boundAdded == 1)
 assert(DARKZ_FIRE_CONTEXT_ACTION("DARKZ_TEST_ACTION", Enum.UserInputState.Begin, "synthetic-input")
     == Enum.ContextActionResult.Sink)
@@ -715,13 +717,17 @@ local allActions = ContextActionService:GetAllBoundActionInfo()
 assert(allActions.DARKZ_TEST_ACTION ~= nil)
 ContextActionService:BindActionAtPriority("DARKZ_TEST_ACTION", function() return Enum.ContextActionResult.Pass end,
     false, 50, Enum.KeyCode.E)
-assert(boundChanged == 1 and ContextActionService:GetBoundActionInfo("DARKZ_TEST_ACTION").priorityLevel == 50)
+assert(boundChanged == 0 and ContextActionService:GetBoundActionInfo("DARKZ_TEST_ACTION").priorityLevel == 50)
+DARKZ_STEP(0)
+assert(boundChanged == 1)
 assert(DARKZ_FIRE_CONTEXT_ACTION("DARKZ_TEST_ACTION", Enum.UserInputState.Begin, "synthetic-input")
     == Enum.ContextActionResult.Pass)
 assert(actionCalls == 1, "re-binding replaces the original callback")
 ContextActionService:UnbindAction("DARKZ_TEST_ACTION")
 ContextActionService:UnbindAction("DARKZ_TEST_ACTION")
-assert(boundRemoved == 1 and ContextActionService:GetBoundActionInfo("DARKZ_TEST_ACTION") == nil)
+assert(boundRemoved == 0 and ContextActionService:GetBoundActionInfo("DARKZ_TEST_ACTION") == nil)
+DARKZ_STEP(0)
+assert(boundRemoved == 1)
 assert(DARKZ_FIRE_CONTEXT_ACTION("DARKZ_TEST_ACTION", Enum.UserInputState.Begin, "synthetic-input") == nil)
 
 -- The embedded host is a server context. Heartbeat is driven deterministically
