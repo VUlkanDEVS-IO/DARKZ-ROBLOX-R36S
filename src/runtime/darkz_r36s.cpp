@@ -284,6 +284,7 @@ int bindWorkspaceForRenderer(lua_State* state) {
         luaL_error(state, "[DARKZ] renderer Workspace binding expects an Instance table");
         return 0;
     }
+    std::cerr << "[DARKZ] Workspace binding callback invoked.\n";
     lua_pushlightuserdata(state, &gWorkspaceRegistryKey);
     lua_pushvalue(state, 1);
     lua_rawset(state, LUA_REGISTRYINDEX);
@@ -296,7 +297,26 @@ std::vector<RenderPart> collectScene(lua_State* state) {
     lua_pushlightuserdata(state, &gWorkspaceRegistryKey);
     lua_rawget(state, LUA_REGISTRYINDEX);
     if (lua_type(state, -1) == kLuaTable) {
-        walkInstances(state, -1, parts);
+        const int workspaceIndex = lua_gettop(state);
+        lua_getfield(state, workspaceIndex, "_children");
+        size_t directChildren = 0;
+        if (lua_type(state, -1) == kLuaTable) {
+            lua_pushnil(state);
+            while (lua_next(state, -2) != 0) {
+                ++directChildren;
+                if (directChildren == 1 && lua_type(state, -1) == kLuaTable) {
+                    lua_getfield(state, -1, "_className");
+                    const char* cls = lua_tostring(state, -1);
+                    std::cerr << "[DARKZ] first Workspace child class="
+                              << (cls ? cls : "nil") << "\n";
+                    lua_pop(state, 1);
+                }
+                lua_pop(state, 1);
+            }
+        }
+        lua_pop(state, 1);
+        std::cerr << "[DARKZ] Workspace registry has " << directChildren << " direct children.\n";
+        walkInstances(state, workspaceIndex, parts);
     } else {
         std::cerr << "[DARKZ] bootstrap did not register Workspace for the renderer.\n";
     }
@@ -342,6 +362,10 @@ void setInputGlobals(lua_State* state, const InputState& input) {
         lua_setglobal(state, "DARKZ_INPUT");
     lua_pushcfunction(state, bindWorkspaceForRenderer, "DARKZ_BIND_WORKSPACE");
     lua_setglobal(state, "DARKZ_BIND_WORKSPACE");
+    lua_getglobal(state, "DARKZ_BIND_WORKSPACE");
+    std::cerr << "[DARKZ] native Workspace binder registered as Lua type "
+              << lua_type(state, -1) << "\n";
+    lua_pop(state, 1);
         lua_getglobal(state, "DARKZ_INPUT");
     }
     const int index = lua_gettop(state);

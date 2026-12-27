@@ -3268,8 +3268,10 @@ rawset(debrisService,"AddItem",function(_,item,lifetime)
 end)
 for _,service in pairs(services) do service.Parent=game; service._parentLocked=true end
 workspace=workspaceRoot
-if type(DARKZ_BIND_WORKSPACE) == "function" then
+if DARKZ_BIND_WORKSPACE ~= nil then
     DARKZ_BIND_WORKSPACE(workspaceRoot)
+else
+    print("[DARKZ] native Workspace binder not found in bootstrap environment")
 end
 local globalEnvironment=getfenv(0)
 local nativeType=type
