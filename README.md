@@ -6,13 +6,19 @@
 
 ## Download — ArkOS ZIP ready for extraction
 
-**[Download the v1.0 Beta 1 ARM64 ArkOS package from GitHub Actions](https://github.com/VUlkanDEVS-IO/DARKZ-ROBLOX-R36S/actions/runs/52151172186)**
+**[Open the successful GitHub Actions run](https://github.com/VUlkanDEVS-IO/DARKZ-ROBLOX-R36S/actions/runs/52151172186)** and download the artifact named `darkz-roblox-v1.0-beta1-arkos-arm64`.
 
-On the workflow page, open the successful run and download the artifact named `darkz-roblox-v1.0-beta1-arkos-arm64`. Extract the ZIP at the root of the R36S SD card, preserving the `roms/` folder structure. The package installs the port launcher under `/roms/ports/`.
+The Actions artifact is a container ZIP that includes the actual installation package. To install:
+
+1. Download the Actions artifact ZIP on your PC and extract it.
+2. Inside the extracted files, locate `DARKZ-ROBLOX-v1.0-beta1-arkos-arm64.zip`.
+3. Copy that inner ZIP to your R36S SD card (or extract it directly on the PC).
+4. Extract the inner installation ZIP at the **root of the SD card**, preserving its `roms/` folder.
+5. Safely eject the card, boot ArkOS and launch **DARKZ ROBLOX** from Ports.
 
 - Target: R36S / ArkOS / ARM64
 - Display target: 640×480
-- Package: approximately 12.2 MB artifact
+- Actions artifact: approximately 12.2 MB
 - Workflow: all 3 CI jobs passed (native tests, ARM64/QEMU, API metadata)
 - Hardware status: **not yet certified on a physical R36S**. QEMU does not validate the Mali GPU, display, physical controls, FPS or real memory use.
 
@@ -56,6 +62,6 @@ This is a local offline sandbox, not a Roblox client. It does not log in to Robl
 ## Repository and development
 
 - [Build 005 pull request](https://github.com/VUlkanDEVS-IO/DARKZ-ROBLOX-R36S/pull/3)
-- [Beta 1 CI run and ZIP artifact](https://github.com/VUlkanDEVS-IO/DARKZ-ROBLOX-R36S/actions/runs/52151172186)
+- [Beta 1 CI run and package artifact](https://github.com/VUlkanDEVS-IO/DARKZ-ROBLOX-R36S/actions/runs/52151172186)
 - [Build 005 technical notes](docs/BUILD-005-R36S-PLAYABLE-RUNTIME.md)
 - [R36S installation guide](ports/README_R36S.txt)
