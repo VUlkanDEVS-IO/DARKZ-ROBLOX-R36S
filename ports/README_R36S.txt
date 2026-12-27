@@ -1,9 +1,9 @@
-DARKZ ROBLOX — R36S / ArkOS — v1.0-rc
+DARKZ ROBLOX — R36S / ArkOS — v1.0-BETA1
 
 WHAT THIS IS
 A local, offline Luau runtime with a small OpenGL ES 2.0 3D scene renderer.
-It is a playable technical demo, not the proprietary Roblox Player and does
-not connect to Roblox servers. It does not install Android or replace ArkOS.
+This is a hardware-test beta, not the proprietary Roblox Player. It does not
+connect to Roblox servers, install Android, or replace ArkOS.
 
 INSTALL
 1. Extract the ZIP at the root of the R36S microSD card.
@@ -20,6 +20,7 @@ CONTROLS
 - A: jump.
 - START + SELECT/BACK: exit.
 SDL2 controller mapping depends on the ArkOS image and device configuration.
+If a control does not respond, include the diagnostic log in the report.
 
 DIAGNOSTICS
 The launcher records stdout/stderr, kernel details, RAM and graphics-node
@@ -30,10 +31,12 @@ working EGL/GLES driver must be available in the ArkOS image. Errors are
 written to the log. No system libraries or drivers are overwritten.
 
 VALIDATION STATUS
-The release workflow builds a static AArch64 ELF and runs the local scene and
-frame-loop smoke tests under QEMU user mode. That does not prove a physical
-R36S display, controller, EGL driver, frame rate or memory profile. Those
-require a real-device test. The launcher records diagnostics for that test.
+The source builds as a static AArch64 ELF. CI passes native Luau tests,
+ARM64/QEMU frame-loop smoke tests and ZIP assembly checks. QEMU does not
+initialize SDL2/EGL/GLES or validate the real Mali driver, R36S display,
+physical controls, frame rate or memory profile. This beta is intended to
+perform that first on-device validation; hardware compatibility is not yet
+certified.
 
 LIMITS
 - Workspace Parts rendered as colored cuboids with simple directional light.
