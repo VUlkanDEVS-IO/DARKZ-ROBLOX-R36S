@@ -12,7 +12,7 @@ mkdir -p "$ROOT/logs" "$ROOT/cache" 2>/dev/null || true
 exec >>"$LOG" 2>&1
 
 echo "============================================================"
-echo "DARKZ ROBLOX R36S v1.0-rc"
+echo "DARKZ ROBLOX R36S v1.0-BETA1"
 date 2>/dev/null || true
 echo "Kernel: $(uname -a 2>/dev/null || echo unknown)"
 echo "Architecture: $(uname -m 2>/dev/null || echo unknown)"
