@@ -6,6 +6,7 @@ end
 
 -- Signals -------------------------------------------------------------------
 local enqueueSignalWaiter
+local signalWaitConnections=setmetatable({}, {__mode="k"})
 local Signal = {}
 Signal.__index = Signal
 function Signal.new()
@@ -53,9 +54,11 @@ function Signal:Wait()
     local connection
     connection = self:Connect(function(...)
         connection:Disconnect()
+        signalWaitConnections[thread]=nil
         local args = table.pack(...)
         if enqueueSignalWaiter then enqueueSignalWaiter(thread,args) end
     end)
+    signalWaitConnections[thread]=connection
     return coroutine.yield()
 end
 function Signal:DisconnectAll()
@@ -381,7 +384,7 @@ local properties = {
     DataModel={PlaceId={kind="number",default=0,min=0},GameId={kind="number",default=0,min=0},JobId={kind="string",default=""},
         PrivateServerId={kind="string",default=""},PrivateServerOwnerId={kind="number",default=0,min=0}},
     Workspace={Gravity={kind="number",default=196.2,min=0},FallenPartsDestroyHeight={kind="number",default=-50000},
-        CurrentCamera={kind="optionalInstance",default=nil}},
+        CurrentCamera={kind="optionalInstance",instanceClass="Camera",default=nil}},
     BasePart={Anchored={kind="boolean",default=false},CanCollide={kind="boolean",default=true},
         CanTouch={kind="boolean",default=true},CanQuery={kind="boolean",default=true},CastShadow={kind="boolean",default=true},
         Massless={kind="boolean",default=false},Transparency={kind="number",default=0,min=0,max=1},
@@ -394,7 +397,7 @@ local properties = {
     Attachment={CFrame={kind="CFrame",default=CFrame.identity},Position={kind="Vector3",default=Vector3.new()},
         Orientation={kind="Vector3",default=Vector3.new()},Visible={kind="boolean",default=false}},
     Animation={AnimationId={kind="string",default=""}},
-    Model={PrimaryPart={kind="optionalInstance",default=nil},WorldPivot={kind="CFrame",default=CFrame.identity}},
+    Model={PrimaryPart={kind="optionalInstance",instanceClass="BasePart",default=nil},WorldPivot={kind="CFrame",default=CFrame.identity}},
     Humanoid={WalkSpeed={kind="number",default=16,min=0},JumpPower={kind="number",default=50,min=0},
         JumpHeight={kind="number",default=7.2,min=0},HipHeight={kind="number",default=0},
         Health={kind="number",default=100,min=0},MaxHealth={kind="number",default=100,min=0},
@@ -468,7 +471,9 @@ local function validateProperty(className,key,value)
             or isType(value,"Vector2") or isType(value,"Vector3") or isType(value,"Color3")
             or isType(value,"CFrame") or isType(value,"UDim") or isType(value,"UDim2")
     elseif kind=="integer" then valid=type(value)=="number" and value==value and value~=math.huge and value~=-math.huge and value%1==0
-    elseif kind=="optionalInstance" then valid=value==nil or (type(value)=="table" and value._properties~=nil)
+    elseif kind=="optionalInstance" then
+        valid=value==nil or (type(value)=="table" and value._properties~=nil)
+        if valid and value~=nil and descriptor.instanceClass then valid=value:IsA(descriptor.instanceClass) end
     elseif kind=="enum" then valid=isType(value,"EnumItem") and value._enumType==descriptor.enum
     else valid=isType(value,kind) end
     assert(valid,"[DARKZ] property "..className.."."..key.." expects "..(descriptor.enum or kind))
@@ -758,6 +763,11 @@ function task.wait(seconds)
 end
 function task.cancel(thread)
     for i=#scheduler._queue,1,-1 do if scheduler._queue[i].thread==thread then table.remove(scheduler._queue,i) end end
+    local waitingConnection=signalWaitConnections[thread]
+    if waitingConnection then
+        waitingConnection:Disconnect()
+        signalWaitConnections[thread]=nil
+    end
     if coroutine.status(thread)~="dead" then coroutine.close(thread) end
 end
 function DARKZ_STEP(dt,budget)
