@@ -1,4 +1,4 @@
-name: Validate DARKZBLOX Web
+name: Validate DARKZBLOX Web and Backend
 
 on:
   push:
@@ -26,15 +26,22 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Check JavaScript syntax
-        run: node --check darkzblox/app.js
-      - name: Check required frontend files
+      - name: Check frontend and Worker JavaScript syntax
+        run: |
+          node --check darkzblox/app.js
+          node --check darkzblox/backend/worker.js
+      - name: Check required frontend and backend files
         run: |
           test -s darkzblox/index.html
           test -s darkzblox/styles.css
           test -s darkzblox/config.js
           test -s darkzblox/app.js
+          test -s darkzblox/backend/worker.js
+          test -s darkzblox/backend/README.md
+          test -s darkzblox/backend/migrations/0001_catalog_projects.sql
           grep -q 'DARKZBLOX' darkzblox/index.html
+          grep -q '/api/catalog' darkzblox/backend/worker.js
+          grep -q '/api/studio/projects' darkzblox/backend/worker.js
       - name: Parse HTML
         run: |
           python - <<'PY'
@@ -45,3 +52,6 @@ jobs:
           parser.close()
           print("HTML parsed successfully")
           PY
+      - name: Verify catalog status policy
+        run: |
+          ! grep -Eiq 'players[[:space:]]*:[[:space:]]*[0-9]|likes[[:space:]]*:[[:space:]]*[0-9]|rating[[:space:]]*:[[:space:]]*[0-9]' darkzblox/app.js
