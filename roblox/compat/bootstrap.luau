@@ -2030,10 +2030,13 @@ rawset(tweenService,"SmoothDamp",function(_,current,target,velocity,smoothTime,m
         if dt==0 then return current,velocity end
         return smoothDampVector3(current,target,velocity,smoothTime,maxSpeed,dt)
     elseif isType(current,"CFrame") then
-        assert(isType(target,"CFrame") and isType(velocity,"CFrame"),
-            "SmoothDamp CFrame current, target and velocity must all be CFrame")
-        assert(finiteVector3(current.Position) and finiteVector3(target.Position)
-            and finiteVector3(velocity.Position),"SmoothDamp CFrame positions must be finite")
+        local function finiteCFrame(value)
+            if not isType(value,"CFrame") or not finiteVector3(value.Position) then return false end
+            for index=1,9 do if not finiteNumber(value._r[index]) then return false end end
+            return true
+        end
+        assert(finiteCFrame(current) and finiteCFrame(target) and finiteCFrame(velocity),
+            "SmoothDamp CFrame current, target and velocity must be finite CFrames")
         if dt==0 then return current,velocity end
         local position,nextLinearVelocity=smoothDampVector3(
             current.Position,target.Position,velocity.Position,smoothTime,maxSpeed,dt)
@@ -2064,6 +2067,9 @@ rawset(tweenService,"Create",function(_,instance,tweenInfo,propertyTable)
         assert(type(property)=="string","Tween goal property keys must be strings")
         assert(findDescriptor(instance.ClassName,property),"[DARKZ] cannot tween unknown property "..property)
         validateProperty(instance.ClassName,property,goal)
+        if instance:IsA("BasePart") and property=="Size" then
+            assert(goal.X>=0 and goal.Y>=0 and goal.Z>=0,"TweenService:Create BasePart.Size goals must be non-negative")
+        end
         local startValue=instance[property]
         assert(startValue~=nil and tweenValuesCompatible(startValue,goal),
             "[DARKZ] unsupported or incompatible tween value for "..property)
@@ -2125,6 +2131,9 @@ stepTweens=function(dt)
                             if type(interpolated)=="number" and descriptor then
                                 if descriptor.min then interpolated=math.max(descriptor.min,interpolated) end
                                 if descriptor.max then interpolated=math.min(descriptor.max,interpolated) end
+                            elseif property=="Size" and data.instance:IsA("BasePart") and isType(interpolated,"Vector3") then
+                                interpolated=Vector3.new(math.max(0,interpolated.X),
+                                    math.max(0,interpolated.Y),math.max(0,interpolated.Z))
                             end
                             data.instance[property]=interpolated
                         end
