@@ -957,13 +957,13 @@ local function makeObject(className,name)
             rawset(self,"_parent",value)
             if value then table.insert(value._children,self) end
             if old then old.ChildRemoved:Fire(self) end
+            if value then value.ChildAdded:Fire(self) end
             -- AncestryChanged is delivered leaf-first, with the changed root last.
             for index=#descendants,1,-1 do descendants[index].AncestryChanged:Fire(self,value) end
             self.Changed:Fire("Parent")
             local signal=self._propertySignals.Parent
             if signal then signal:Fire() end
             if value then
-                value.ChildAdded:Fire(self)
                 for _,ancestor in ipairs(addedAncestors) do
                     for _,descendant in ipairs(descendants) do ancestor.DescendantAdded:Fire(descendant) end
                 end
