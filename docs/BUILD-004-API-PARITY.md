@@ -82,13 +82,15 @@ Examples: `Model:GetScale`, `TweenInfo.new`, `TweenService:Create`, `TweenServic
 
 ### Verification evidence
 
-- Run [#52134106784](https://github.com/VUlkanDEVS-IO/DARKZ-ROBLOX-R36S/actions/runs/52134106784), head `82785ce01230bd3dccbcff8e68212c3c0a76d400`, passed all four compatibility suites on both the native host and static AArch64/QEMU. This includes BasePart joint graph behavior, nested Model scaling, TweenInfo/easing, typed Tween interpolation, SmoothDamp scalar/vector boundaries and scheduler-start timing.
-- The run also passed VM time/memory budget guards, static ARM64 ELF checks, ArkOS bundle assembly and packaged execution of all four suites.
-- Run [#52134302522](https://github.com/VUlkanDEVS-IO/DARKZ-ROBLOX-R36S/actions/runs/52134302522) passed both jobs again and specifically validated the expanded 19-entry per-API status catalog JSON before and after packaging into the ArkOS bundle.
-- Run [#52134486487](https://github.com/VUlkanDEVS-IO/DARKZ-ROBLOX-R36S/actions/runs/52134486487), head `def743d3863ee285d4f936d6381f90e24ab73cbc`, revalidated that manifest checkpoint: native and ARM64/QEMU jobs both succeeded, including packaged bundle tests and manifest JSON checks.
+- Run [#52137635206](https://github.com/VUlkanDEVS-IO/DARKZ-ROBLOX-R36S/actions/runs/52137635206) passed the native and ARM64/QEMU jobs after `Create()` began returning a real Tween Instance and playback methods gained class guards.
+- Run [#52137504290](https://github.com/VUlkanDEVS-IO/DARKZ-ROBLOX-R36S/actions/runs/52137504290) passed both jobs with Tween Instance inheritance, read-only fields, `PlaybackState`/Completed signals, and Pause/Play during DelayTime preserving the remaining delay.
+- Run [#52137838914](https://github.com/VUlkanDEVS-IO/DARKZ-ROBLOX-R36S/actions/runs/52137838914) passed all compatibility suites, including the final Tween delay and class-guard capability assertions.
+- Run [#52137875162](https://github.com/VUlkanDEVS-IO/DARKZ-ROBLOX-R36S/actions/runs/52137875162) passed both jobs and validated the expanded manifest JSON before/after packaging it into the ArkOS bundle.
+- Run [#52138056434](https://github.com/VUlkanDEVS-IO/DARKZ-ROBLOX-R36S/actions/runs/52138056434), head `108e54e06f653a494e7af97aa1969e70b1fafd83`, passed the numeric reference-point tests for all remaining easing curves on both native and ARM64/QEMU, including the packaged ArkOS runtime.
+- The runs also pass VM time/memory budget guards, static ARM64 ELF checks, bundle assembly and packaged execution of all four compatibility suites.
 - No physical R36S test has been performed. QEMU is not hardware validation.
 
-This is a tested partial offline compatibility profile, not full Roblox API parity. Physical input, renderer/compositor, physics/constraint solving, audio, client execution, network transport/replication, authentication and the proprietary Roblox engine remain unsupported.
+The three TweenService methods are classified `tested` for the documented supported types and playback states in this offline profile. This is not full Roblox Engine parity: `DARKZ_STEP(dt)` is the deterministic scheduler clock, not a live renderer/heartbeat; rendering, GUI composition, physics/constraint solving, audio, client execution, networking/replication, authentication and proprietary Engine integration remain outside this profile.
 
 ## Build 004 workstreams and release gates
 
