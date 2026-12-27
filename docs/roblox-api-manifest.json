@@ -9,9 +9,10 @@
     "physical_device_validation": "pending"
   },
   "status_definitions": {
-    "partial": "A modeled API subset exists; not all documented members or engine behaviors are implemented.",
+    "partial": "A useful subset is implemented and tested, but at least one documented type, engine context, edge case or side effect remains unsupported.",
     "tested_subset": "The listed behavior is covered by the local Build 004 regression suite.",
-    "unsupported": "The runtime intentionally does not emulate this engine subsystem."
+    "unsupported": "The runtime intentionally does not emulate this engine subsystem.",
+    "tested": "The documented behavior described for this specific API entry is directly covered by regression assertions."
   },
   "tests": [
     "tests/roblox_compat_smoke.luau",
@@ -453,10 +454,22 @@
         "PivotOffset",
         "GetPivot",
         "PivotTo",
-        "GetClosestPointOnSurface (Part/Block only)"
+        "GetClosestPointOnSurface (Part/Block only)",
+        "GetJoints",
+        "GetConnectedParts",
+        "BreakJoints"
       ],
-      "notes": "GetClosestPointOnSurface currently supports oriented Part blocks only; meshes and other shapes explicitly reject the query.",
-      "tests": "tests/roblox_instance_families_build004.luau"
+      "notes": "GetClosestPointOnSurface currently supports oriented Part blocks only; meshes and other shapes explicitly reject the query. Joint queries use a tested Workspace data graph, not physics assembly state.",
+      "tests": "tests/roblox_instance_families_build004.luau",
+      "unsupported_members": [
+        "GetMass",
+        "GetRootPart",
+        "GetTouchingParts",
+        "GetVelocityAtPosition",
+        "GetNetworkOwner",
+        "SetNetworkOwner",
+        "CanSetNetworkOwnership"
+      ]
     },
     {
       "name": "Model",
@@ -471,9 +484,12 @@
         "GetExtentsSize",
         "GetPrimaryPartCFrame",
         "SetPrimaryPartCFrame",
-        "MoveTo"
+        "MoveTo",
+        "GetScale",
+        "ScaleTo"
       ],
-      "tests": "tests/roblox_instance_families_build004.luau"
+      "tests": "tests/roblox_instance_families_build004.luau",
+      "notes": "ScaleTo is partial: BasePart geometry, PivotOffset translations, Attachment offsets and nested Model pivot/scale metadata are scaled; not all Roblox geometric descendants or constraint properties are modeled."
     },
     {
       "name": "Attachment",
@@ -621,6 +637,22 @@
         "GlobalShadows"
       ],
       "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "TweenService",
+      "status": "partial",
+      "tested_members": [
+        "Create",
+        "GetValue",
+        "SmoothDamp (number/Vector2/Vector3 subset)",
+        "TweenInfo.new",
+        "TweenBase.Play",
+        "TweenBase.Pause",
+        "TweenBase.Cancel",
+        "TweenBase.Completed"
+      ],
+      "notes": "Property interpolation is deterministic and advances only through DARKZ_STEP(dt). Supported Create value types are number, boolean, CFrame, Color3, EnumItem, UDim, UDim2, Vector2 and Vector3. SmoothDamp excludes CFrame. This service does not render or drive real GUI/physics frames.",
+      "tests": "tests/roblox_services_build004.luau"
     }
   ],
   "signal_and_task": {
@@ -648,12 +680,13 @@
   },
   "unsupported_subsystems": [
     "Roblox renderer and real GUI composition",
-    "Physics simulation, collision detection and constraint solving",
+    "Physics simulation, collision detection, contact generation and constraint solving",
+    "Physical mass/density and assembly root selection",
     "Real audio playback and mixing",
     "Real keyboard/gamepad/touch input dispatch",
     "Client execution and LocalScript client context",
-    "Network transport, RemoteEvent/RemoteFunction transport and replication",
-    "Roblox authentication and Roblox Player/Studio integration"
+    "Network transport, RemoteEvent/RemoteFunction transport, ownership and replication",
+    "Roblox authentication, cloud services and Roblox Player/Studio integration"
   ],
   "verification": {
     "host_native": "GitHub Actions run #52132394626: native compatibility regression suites passed",
@@ -677,5 +710,132 @@
       "ServerScriptService"
     ],
     "tests": "tests/roblox_services_build004.luau"
-  }
+  },
+  "api_status_catalog": [
+    {
+      "api": "TweenInfo.new",
+      "status": "tested",
+      "implemented": "Defaults, Time, EasingStyle, EasingDirection, RepeatCount, Reverses and DelayTime validation; exposed fields are read-only.",
+      "tests": "tests/roblox_services_build004.luau"
+    },
+    {
+      "api": "TweenService:GetValue",
+      "status": "partial",
+      "implemented": "Linear, Sine, Back, Quad, Quart, Quint, Bounce, Elastic, Exponential, Circular and Cubic with In, Out and InOut. Alpha is finite-checked and clamped.",
+      "not_supported": "EasingStyle.Bezier and EasingStyle.Spring are not part of the current Enum profile.",
+      "tests": "tests/roblox_services_build004.luau"
+    },
+    {
+      "api": "TweenService:Create",
+      "status": "partial",
+      "implemented": "Deterministic property interpolation for number, boolean, CFrame, Color3, EnumItem, UDim, UDim2, Vector2 and Vector3. Validates property descriptors and compatible goal types.",
+      "not_supported": "Rect and Vector2int16 interpolation; renderer-driven visual update loop; external engine-owned properties.",
+      "tests": "tests/roblox_services_build004.luau"
+    },
+    {
+      "api": "TweenBase:Play/Pause/Cancel/Completed",
+      "status": "partial",
+      "implemented": "Begin, Delayed, Playing, Paused, Completed and Cancelled states; delay, finite repeat counts, reverse cycles, pause/resume, conflicting-property cancellation and target-destroy cancellation.",
+      "not_supported": "Full Roblox engine frame scheduling; progress advances only through DARKZ_STEP(dt).",
+      "tests": "tests/roblox_services_build004.luau"
+    },
+    {
+      "api": "TweenService:SmoothDamp",
+      "status": "partial",
+      "implemented": "Critically damped scalar, Vector2 and Vector3 smoothing with optional maxSpeed and dt.",
+      "not_supported": "CFrame smoothing and other Variant types; omitted dt uses deterministic 1/60 second instead of engine frame delta.",
+      "tests": "tests/roblox_services_build004.luau"
+    },
+    {
+      "api": "Model:GetScale",
+      "status": "tested",
+      "implemented": "Returns a persistent canonical scale initialized to 1; Clone preserves the canonical scale and nested Models track their outer scale changes.",
+      "tests": "tests/roblox_instance_families_build004.luau"
+    },
+    {
+      "api": "Model:ScaleTo",
+      "status": "partial",
+      "implemented": "Positive finite absolute scale around the current model pivot; scales descendant BasePart CFrame positions, Size and PivotOffset translations, Attachment local offsets and nested Model pivots/scale metadata.",
+      "not_supported": "Not every Roblox geometric descendant/property is scaled; joint lengths, constraint parameters, meshes with additional engine geometry metadata and late-added descendants are outside the current subset.",
+      "tests": "tests/roblox_instance_families_build004.luau"
+    },
+    {
+      "api": "BasePart:GetJoints",
+      "status": "partial",
+      "implemented": "Returns modeled JointInstance, WeldConstraint and Constraint objects when the joint and both connected BaseParts are descendants of Workspace and the joint is enabled.",
+      "not_supported": "No actual simulation activation state; joint activation is approximated by same-Workspace membership.",
+      "tests": "tests/roblox_instance_families_build004.luau"
+    },
+    {
+      "api": "BasePart:GetConnectedParts",
+      "status": "partial",
+      "implemented": "Direct or recursive graph traversal through Weld, Motor6D and WeldConstraint endpoints inside Workspace.",
+      "not_supported": "Other rigid joint types and engine assembly semantics are not modeled.",
+      "tests": "tests/roblox_instance_families_build004.luau"
+    },
+    {
+      "api": "BasePart:BreakJoints",
+      "status": "partial",
+      "implemented": "Destroys the active modeled joints and constraints directly connected to the receiving BasePart in Workspace.",
+      "not_supported": "Surface-joint creation/removal and physics-engine side effects.",
+      "tests": "tests/roblox_instance_families_build004.luau"
+    },
+    {
+      "api": "BasePart:GetClosestPointOnSurface",
+      "status": "partial",
+      "implemented": "Exact oriented box calculation for Part with Shape.Block; an interior query point is returned unchanged.",
+      "not_supported": "Wedge, sphere, cylinder, MeshPart and PartOperation collision-fidelity geometry.",
+      "tests": "tests/roblox_instance_families_build004.luau"
+    },
+    {
+      "api": "BasePart:GetMass",
+      "status": "unsupported",
+      "reason": "Requires Roblox physical density and material/custom physical property semantics, which are not modeled."
+    },
+    {
+      "api": "BasePart:GetRootPart",
+      "status": "unsupported",
+      "reason": "Depends on engine assembly-root selection and physical simulation state."
+    },
+    {
+      "api": "BasePart:GetTouchingParts",
+      "status": "unsupported",
+      "reason": "Requires live contact/overlap generation from the physics engine."
+    },
+    {
+      "api": "BasePart:GetVelocityAtPosition",
+      "status": "unsupported",
+      "reason": "Requires assembly linear/angular velocity from physics simulation."
+    },
+    {
+      "api": "BasePart:GetNetworkOwner/SetNetworkOwner/CanSetNetworkOwnership",
+      "status": "unsupported",
+      "reason": "Network ownership is part of Roblox networking and replication, not the offline host."
+    },
+    {
+      "api": "Model:MakeJoints/BreakJoints",
+      "status": "unsupported",
+      "reason": "Surface-joint creation and Model-level physics side effects are not implemented; BasePart:BreakJoints has a narrower modeled subset."
+    },
+    {
+      "api": "Model:GetPersistentPlayers/AddPersistentPlayer/RemovePersistentPlayer",
+      "status": "unsupported",
+      "reason": "Depends on Roblox streaming and player-session state."
+    },
+    {
+      "api": "TweenService:SmoothDamp(CFrame)",
+      "status": "unsupported",
+      "reason": "Only number, Vector2 and Vector3 are implemented by the current SmoothDamp subset."
+    }
+  ],
+  "unsupported_apis": [
+    "BasePart:GetMass",
+    "BasePart:GetRootPart",
+    "BasePart:GetTouchingParts",
+    "BasePart:GetVelocityAtPosition",
+    "BasePart:GetNetworkOwner/SetNetworkOwner/CanSetNetworkOwnership",
+    "Model:MakeJoints/BreakJoints",
+    "Model:GetPersistentPlayers/AddPersistentPlayer/RemovePersistentPlayer",
+    "TweenService:SmoothDamp(CFrame)"
+  ]
 }
