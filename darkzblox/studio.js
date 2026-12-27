@@ -42,9 +42,9 @@ async function publishProject(){if(!await saveProject())return;const b=await zip
 function bind(){$("#add-part").onclick=()=>addPart("Part");$("#add-sphere").onclick=()=>addPart("Sphere");$("#add-spawn").onclick=()=>addPart("Spawn");$$("[data-mode]").forEach(b=>b.onclick=()=>setMode(b.dataset.mode));$("#delete-object").onclick=deleteSelected;$("#duplicate-object").onclick=duplicateSelected;$("#add-server-script").onclick=()=>addScript("server");$("#add-client-script").onclick=()=>addScript("client");$("#new-script").onclick=()=>addScript("client");$("#run-script").onclick=runScript;$("#save-project").onclick=saveProject;$("#export-project").onclick=exportProject;$("#publish-project").onclick=publishProject;$("#script-editor").addEventListener("input",()=>{lineNumbers();captureScript();dirty()});$("#script-editor").addEventListener("scroll",()=>$("#line-numbers").scrollTop=$("#script-editor").scrollTop);$("#clear-output").onclick=()=>$("#script-output").textContent="";$("#project-title").oninput=dirty;$("#network-mode").onchange=dirty;$("#max-players").onchange=dirty;$("#target-device").onchange=()=>{$("#device-label").textContent=$("#target-device").value==="R36S"?"R36S · ARM64":$("#target-device").value;dirty()};$("#persistent-data").onchange=dirty;$("#toggle-requirements").onclick=()=>$("#requirements-panel").hidden=!$("#requirements-panel").hidden;$("#new-object-menu").onclick=()=>addPart("Part")}
 async function boot(){
  const imports=await Promise.all([
-  import("https://esm.sh/three@0.188.0"),
-  import("https://esm.sh/three@0.188.0/examples/jsm/controls/OrbitControls.js"),
-  import("https://esm.sh/three@0.188.0/examples/jsm/controls/TransformControls.js")
+  import("three"),
+  import("three/addons/controls/OrbitControls.js"),
+  import("three/addons/controls/TransformControls.js")
  ]);
  THREE=imports[0];OrbitControls=imports[1].OrbitControls;TransformControls=imports[2].TransformControls;
  if(!THREE?.WebGLRenderer||!OrbitControls||!TransformControls)throw Error("Os módulos Three.js não exportaram os componentes necessários.");
