@@ -1,5 +1,14 @@
 print("DARKZ Build 004 offline service contract tests")
 
+for _, capability in ipairs({
+    "CollectionServiceDataModelMembership", "CollectionServiceGetAllTags",
+    "CollectionServiceGlobalTagSignals", "PlayersServiceSubset", "TeamsServiceSubset",
+    "DebrisService", "RunServiceServerContext", "RunServiceHeartbeatDispatch",
+    "ContextActionServiceBindingRegistry"
+}) do
+    assert(DARKZ_CAPABILITIES[capability] == true, "missing service capability: " .. capability)
+end
+
 local Workspace = game:GetService("Workspace")
 local Players = game:GetService("Players")
 local Teams = game:GetService("Teams")
