@@ -1,7 +1,7 @@
 # DARKZ API metadata diff
 
 Source: MaximumADHD/Roblox-Client-Tracker at 5537d49416ca9ad4093ad21ab29392dd435c92c6
-API dump version: 1
+API dump schema version: 1
 
 ## Inventory
 
