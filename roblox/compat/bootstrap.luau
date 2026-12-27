@@ -1799,7 +1799,12 @@ function objectMethods:Destroy()
     local originalChildren=table.clone(self._children)
     self._destroying=true
     self._parentLocked=true
+    -- Destroying is delivered immediately so its listeners run before the
+    -- instance disconnects its signal connections during teardown.
+    local previousSignalBehavior=DARKZ_SIGNAL_BEHAVIOR
+    DARKZ_SIGNAL_BEHAVIOR="immediate"
     self.Destroying:Fire()
+    DARKZ_SIGNAL_BEHAVIOR=previousSignalBehavior
     if destroyTween and self:IsA("Tween") then destroyTween(self) end
     if cancelTweensForInstance then cancelTweensForInstance(self) end
     if stopScript then stopScript(self) end
