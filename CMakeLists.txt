@@ -14,6 +14,12 @@ add_executable(darkz-platform-probe src/runtime/platform_probe.cpp)
 add_executable(darkz-luau-host src/runtime/luau_host.cpp)
 target_link_libraries(darkz-luau-host PRIVATE Luau.Compiler Luau.VM)
 
+# Offline playable R36S app; SDL2 is loaded dynamically by the native host.
+add_executable(darkz-r36s src/runtime/darkz_r36s.cpp)
+target_link_libraries(darkz-r36s PRIVATE Luau.Compiler Luau.VM ${CMAKE_DL_LIBS})
+
 if(DARKZ_STATIC_ARM64 AND CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64")
-    target_link_options(darkz-luau-host PRIVATE -static -static-libstdc++ -static-libgcc)
+    foreach(target darkz-luau-host darkz-r36s)
+        target_link_options(${target} PRIVATE -static -static-libstdc++ -static-libgcc)
+    endforeach()
 endif()
