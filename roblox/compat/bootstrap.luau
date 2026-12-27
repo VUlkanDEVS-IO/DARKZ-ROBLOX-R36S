@@ -438,6 +438,9 @@ RayMt.__tostring=function(value) return "Ray("..tostring(value.Origin)..", "..to
 TweenInfo={}
 local tweenInfoValues=setmetatable({}, {__mode="k"})
 function TweenInfo.new(time,easingStyle,easingDirection,repeatCount,reverses,delayTime)
+    if time~=nil and type(time)~="number" then
+        error("TweenInfo.new first argument expects a number for time.",0)
+    end
     if time==nil then time=1 end
     if easingStyle==nil then easingStyle=Enum.EasingStyle.Quad end
     if easingDirection==nil then easingDirection=Enum.EasingDirection.Out end
@@ -3249,6 +3252,20 @@ end)
 for _,service in pairs(services) do service.Parent=game; service._parentLocked=true end
 workspace=workspaceRoot
 local globalEnvironment=getfenv(0)
+local nativeType=type
+local nativeError=error
+globalEnvironment.type=function(value)
+    if nativeType(value)=="table" and rawget(value,"_darkzType")=="ErrorValue" then return "userdata" end
+    return nativeType(value)
+end
+globalEnvironment.error=function(value,level)
+    if nativeType(value)=="string" or value==nil then return nativeError(value,level) end
+    local wrapped=setmetatable({_darkzType="ErrorValue",_errorValue=value},{
+        __tostring=function(self) return tostring(self._errorValue) end
+    })
+    return nativeError(wrapped,level)
+end
+globalEnvironment.ypcall=globalEnvironment.pcall
 globalEnvironment.Instance=Instance
 local nativeTypeof=typeof
 globalEnvironment.typeof=function(value)
