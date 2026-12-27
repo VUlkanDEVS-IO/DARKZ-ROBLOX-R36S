@@ -1475,8 +1475,10 @@ local function copyActionInfo(action)
         createTouchButton=action.createTouchButton,
         title=action.title,
         image=action.image,
+        description=action.description,
         position=action.position,
         priorityLevel=action.priorityLevel,
+        stackOrder=action.stackOrder,
         inputTypes=table.clone(action.inputTypes),
     }
 end
@@ -1496,13 +1498,15 @@ local function bindAction(name,callback,createTouchButton,priority,...)
     if existing then
         existing.callback=callback
         existing.createTouchButton=createTouchButton==true
-        existing.priorityLevel=priority or 0
+        existing.priorityLevel=priority or 2000
         existing.inputTypes=inputTypes
+        existing.stackOrder=nextActionOrder+1
+        nextActionOrder+=1
         contextActionService.BoundActionChanged:Fire(name)
     else
         nextActionOrder+=1
         boundActions[name]={callback=callback,createTouchButton=createTouchButton==true,
-            priorityLevel=priority or 0,inputTypes=inputTypes,order=nextActionOrder}
+            priorityLevel=priority or 2000,inputTypes=inputTypes,order=nextActionOrder,stackOrder=nextActionOrder}
         contextActionService.BoundActionAdded:Fire(name)
     end
 end
@@ -1539,6 +1543,10 @@ end)
 rawset(contextActionService,"SetTitle",function(_,name,title)
     assert(type(name)=="string" and type(title)=="string","SetTitle expects action name and title")
     local action=boundActions[name]; if action then action.title=title end
+end)
+rawset(contextActionService,"SetDescription",function(_,name,description)
+    assert(type(name)=="string" and type(description)=="string","SetDescription expects action name and description")
+    local action=boundActions[name]; if action then action.description=description end
 end)
 rawset(contextActionService,"SetImage",function(_,name,image)
     assert(type(name)=="string" and type(image)=="string","SetImage expects action name and image")
@@ -1614,7 +1622,9 @@ local function removeActiveTag(instance,tag)
     local count=activeTagCounts[tag] or 0
     if count<=1 then
         activeTagCounts[tag]=nil
-        if collectionService then collectionService.TagRemoved:Fire(tag) end
+        if collectionService then
+            task.defer(function() collectionService.TagRemoved:Fire(tag) end)
+        end
     else
         activeTagCounts[tag]=count-1
     end
@@ -1622,7 +1632,9 @@ end
 local function addActiveTag(instance,tag)
     local count=activeTagCounts[tag] or 0
     activeTagCounts[tag]=count+1
-    if count==0 and collectionService then collectionService.TagAdded:Fire(tag) end
+    if count==0 and collectionService then
+        task.defer(function() collectionService.TagAdded:Fire(tag) end)
+    end
     local signal=tagAddedSignals[tag]
     if signal then signal:Fire(instance) end
 end
