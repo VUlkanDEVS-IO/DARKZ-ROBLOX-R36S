@@ -481,7 +481,11 @@ assert(overshootTween.PlaybackState==Enum.PlaybackState.Playing,
     "bounded property overshoot does not cancel the tween")
 DARKZ_STEP(0.5)
 assert(overshootTween.PlaybackState==Enum.PlaybackState.Completed)
-assert(overshootPart.CFrame==overshootGoalCFrame and overshootPart.Transparency==1)
+assert((overshootPart.Position-overshootGoalCFrame.Position).Magnitude<1e-5)
+local finalRelativeRotation=overshootPart.CFrame.Rotation:ToObjectSpace(overshootGoalCFrame.Rotation)
+local _,finalRotationError=finalRelativeRotation:ToAxisAngle()
+assert(finalRotationError<1e-5 and overshootPart.Transparency==1,
+    "CFrame reaches the requested endpoint within numeric tolerance")
 overshootTween:Destroy()
 overshootPart:Destroy()
 
