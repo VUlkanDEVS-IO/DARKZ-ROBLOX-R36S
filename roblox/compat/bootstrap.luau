@@ -8,22 +8,25 @@ end
 local Signal = {}
 Signal.__index = Signal
 function Signal.new()
-    return setmetatable({_connections = {}}, Signal)
+    return setmetatable({_connections = {}, _destroyed = false, _firing = 0}, Signal)
 end
 function Signal:Connect(callback)
     assert(type(callback) == "function", "Connect expects a function")
+    assert(not self._destroyed, "cannot connect to a destroyed signal")
     local connection = {Connected = true, _signal = self, _callback = callback}
     function connection:Disconnect()
         if not self.Connected then return end
         self.Connected = false
-        for i = #self._signal._connections, 1, -1 do
-            if self._signal._connections[i] == self then table.remove(self._signal._connections, i); break end
+        local listeners = self._signal._connections
+        for i = #listeners, 1, -1 do
+            if listeners[i] == self then table.remove(listeners, i); break end
         end
     end
     table.insert(self._connections, connection)
     return connection
 end
 function Signal:Once(callback)
+    assert(type(callback) == "function", "Once expects a function")
     local connection
     connection = self:Connect(function(...)
         connection:Disconnect()
@@ -32,23 +35,41 @@ function Signal:Once(callback)
     return connection
 end
 function Signal:Fire(...)
+    if self._destroyed then return end
     local snapshot = table.clone(self._connections)
+    self._firing += 1
     for _, connection in ipairs(snapshot) do
         if connection.Connected then
             local ok, err = pcall(connection._callback, ...)
             if not ok then safeWarn("signal callback failed: " .. tostring(err)) end
         end
     end
+    self._firing -= 1
 end
 function Signal:Wait()
-    local thread = coroutine.running()
-    assert(thread, "Signal:Wait must run in a coroutine")
+    local thread, isMain = coroutine.running()
+    assert(thread and not isMain, "Signal:Wait must run in a coroutine")
     local connection
     connection = self:Connect(function(...)
         connection:Disconnect()
-        task.defer(function(...) coroutine.resume(thread, ...) end, ...)
+        local args = table.pack(...)
+        task.defer(function()
+            if coroutine.status(thread) == "suspended" then
+                local ok, err = coroutine.resume(thread, table.unpack(args, 1, args.n))
+                if not ok then safeWarn("signal waiter failed: " .. tostring(err)) end
+            end
+        end)
     end)
     return coroutine.yield()
+end
+function Signal:DisconnectAll()
+    local snapshot = table.clone(self._connections)
+    for _, connection in ipairs(snapshot) do connection:Disconnect() end
+end
+function Signal:Destroy()
+    if self._destroyed then return end
+    self:DisconnectAll()
+    self._destroyed = true
 end
 
 -- Value types ---------------------------------------------------------------
@@ -329,44 +350,80 @@ CFrame.identity=newCFrame()
 
 -- Runtime types and property descriptors -----------------------------------
 local classParents = {
-    DataModel="Instance", Workspace="Model", Model="PVInstance", Part="BasePart", MeshPart="BasePart",
-    BasePart="PVInstance", PVInstance="Instance", Folder="Instance", Camera="Instance",
-    Player="Instance", Players="Instance", ReplicatedStorage="Instance", RemoteEvent="Instance",
-    RemoteFunction="Instance", BindableEvent="Instance", BindableFunction="Instance",
-    ModuleScript="LuaSourceContainer", Script="LuaSourceContainer", LocalScript="LuaSourceContainer",
-    LuaSourceContainer="Instance", Humanoid="Instance", RunService="Instance", GuiObject="Instance", Frame="GuiObject",
-    TextLabel="GuiObject", TextButton="GuiObject", LayerCollector="Instance", ScreenGui="LayerCollector",
+    Instance="Object", DataModel="Instance", WorldRoot="Model", Workspace="WorldRoot",
+    Model="PVInstance", PVInstance="Instance", BasePart="PVInstance", Part="BasePart",
+    MeshPart="BasePart", WedgePart="BasePart", CornerWedgePart="BasePart", SpawnLocation="Part",
+    Camera="PVInstance", Terrain="BasePart", Folder="Instance",
+    Attachment="Instance", WeldConstraint="Instance", Motor6D="Instance",
+    Humanoid="Instance", Animator="Instance", Animation="Instance",
+    Player="Instance", Players="Instance", ReplicatedStorage="Instance", ReplicatedFirst="Instance",
+    ServerScriptService="Instance", ServerStorage="Instance", StarterGui="Instance", StarterPack="Instance",
+    StarterPlayer="Instance", Lighting="Instance", SoundService="Instance", RunService="Instance",
+    TweenService="Instance", CollectionService="Instance", UserInputService="Instance", GuiService="Instance",
+    RemoteEvent="Instance", UnreliableRemoteEvent="RemoteEvent", RemoteFunction="Instance",
+    BindableEvent="Instance", BindableFunction="Instance",
+    LuaSourceContainer="Instance", BaseScript="LuaSourceContainer",
+    ModuleScript="LuaSourceContainer", Script="BaseScript", LocalScript="BaseScript",
+    GuiBase="Instance", GuiBase2d="GuiBase", GuiObject="GuiBase2d", LayerCollector="GuiBase2d",
+    Frame="GuiObject", ScrollingFrame="GuiObject", TextLabel="GuiObject", TextButton="GuiObject",
+    TextBox="GuiObject", ImageLabel="GuiObject", ImageButton="GuiObject",
+    ScreenGui="LayerCollector", BillboardGui="LayerCollector", SurfaceGui="LayerCollector",
+    UIListLayout="GuiBase2d", UIGridLayout="GuiBase2d", UIPadding="GuiBase2d", UIStroke="GuiBase2d",
+    Decal="Instance", Texture="Decal", Sound="Instance", Tool="Model", Accessory="Model",
+    Highlight="Instance", ValueBase="Instance", BoolValue="ValueBase", NumberValue="ValueBase",
+    IntValue="NumberValue", StringValue="ValueBase", ObjectValue="ValueBase",
 }
 local properties = {
+    Object={},
     Instance={Name={kind="string",default="Instance"},Archivable={kind="boolean",default=true}},
     DataModel={PlaceId={kind="number",default=0,min=0},GameId={kind="number",default=0,min=0},JobId={kind="string",default=""},
         PrivateServerId={kind="string",default=""},PrivateServerOwnerId={kind="number",default=0,min=0}},
+    Workspace={Gravity={kind="number",default=196.2,min=0},FallenPartsDestroyHeight={kind="number",default=-50000},
+        CurrentCamera={kind="optionalInstance",default=nil}},
     BasePart={Anchored={kind="boolean",default=false},CanCollide={kind="boolean",default=true},
-        CanTouch={kind="boolean",default=true},CanQuery={kind="boolean",default=true},
-        Transparency={kind="number",default=0,min=0,max=1},Reflectance={kind="number",default=0,min=0,max=1},
-        Size={kind="Vector3",default=Vector3.new(4,1,2)},Position={kind="Vector3",default=Vector3.new()},
-        CFrame={kind="CFrame",default=CFrame.identity},Color={kind="Color3",default=Color3.new(0.64,0.64,0.64)},
-        Material={kind="enum",enum="Material",default=Enum.Material.Plastic}},
+        CanTouch={kind="boolean",default=true},CanQuery={kind="boolean",default=true},CastShadow={kind="boolean",default=true},
+        Massless={kind="boolean",default=false},Transparency={kind="number",default=0,min=0,max=1},
+        LocalTransparencyModifier={kind="number",default=0,min=0,max=1},Reflectance={kind="number",default=0,min=0,max=1},
+        Size={kind="Vector3",default=Vector3.new(4,1,2)},CFrame={kind="CFrame",default=CFrame.identity},
+        Color={kind="Color3",default=Color3.new(0.64,0.64,0.64)},Material={kind="enum",enum="Material",default=Enum.Material.Plastic},
+        TopSurface={kind="enum",enum="SurfaceType",default=nil,optional=true},BottomSurface={kind="enum",enum="SurfaceType",default=nil,optional=true}},
     Part={Shape={kind="enum",enum="PartType",default=Enum.PartType.Block}},
-    Model={PrimaryPart={kind="optionalInstance",default=nil}},
+    Model={PrimaryPart={kind="optionalInstance",default=nil},WorldPivot={kind="CFrame",default=CFrame.identity}},
     Humanoid={WalkSpeed={kind="number",default=16,min=0},JumpPower={kind="number",default=50,min=0},
-        Health={kind="number",default=100,min=0},MaxHealth={kind="number",default=100,min=0}},
+        JumpHeight={kind="number",default=7.2,min=0},HipHeight={kind="number",default=0},
+        Health={kind="number",default=100,min=0},MaxHealth={kind="number",default=100,min=0},
+        DisplayName={kind="string",default=""},NameDisplayDistance={kind="number",default=100,min=0}},
     Camera={FieldOfView={kind="number",default=70,min=1,max=120},CameraType={kind="enum",enum="CameraType",default=Enum.CameraType.Custom},
-        CFrame={kind="CFrame",default=CFrame.identity}},
+        CFrame={kind="CFrame",default=CFrame.identity},Focus={kind="CFrame",default=CFrame.identity},
+        ViewportSize={kind="Vector2",default=Vector2.new(640,480)},NearPlaneZ={kind="number",default=-0.5}},
     GuiObject={Position={kind="UDim2",default=UDim2.new()},Size={kind="UDim2",default=UDim2.new()},
-        AnchorPoint={kind="Vector2",default=Vector2.new()},Visible={kind="boolean",default=true},
-        Rotation={kind="number",default=0},ZIndex={kind="number",default=1},
-        BackgroundTransparency={kind="number",default=0,min=0,max=1},BackgroundColor3={kind="Color3",default=Color3.new(1,1,1)}},
+        AnchorPoint={kind="Vector2",default=Vector2.new()},Visible={kind="boolean",default=true},Active={kind="boolean",default=false},
+        Selectable={kind="boolean",default=false},Rotation={kind="number",default=0},ZIndex={kind="number",default=1},
+        BackgroundTransparency={kind="number",default=0,min=0,max=1},BackgroundColor3={kind="Color3",default=Color3.new(1,1,1)},
+        ClipsDescendants={kind="boolean",default=false},SizeConstraint={kind="enum",enum="SizeConstraint",default=nil,optional=true}},
+    LayerCollector={Enabled={kind="boolean",default=true},ResetOnSpawn={kind="boolean",default=true},ZIndexBehavior={kind="enum",enum="ZIndexBehavior",default=nil,optional=true}},
     TextLabel={Text={kind="string",default=""},TextColor3={kind="Color3",default=Color3.new(0,0,0)},
         TextTransparency={kind="number",default=0,min=0,max=1},TextSize={kind="number",default=14,min=1},
-        Font={kind="enum",enum="Font",default=Enum.Font.Legacy},TextScaled={kind="boolean",default=false}},
+        Font={kind="enum",enum="Font",default=Enum.Font.Legacy},TextScaled={kind="boolean",default=false},
+        TextWrapped={kind="boolean",default=false},RichText={kind="boolean",default=false},TextXAlignment={kind="enum",enum="TextXAlignment",default=nil,optional=true},
+        TextYAlignment={kind="enum",enum="TextYAlignment",default=nil,optional=true}},
     TextButton={Text={kind="string",default=""},TextColor3={kind="Color3",default=Color3.new(0,0,0)},
         TextTransparency={kind="number",default=0,min=0,max=1},TextSize={kind="number",default=14,min=1},
-        Font={kind="enum",enum="Font",default=Enum.Font.Legacy},TextScaled={kind="boolean",default=false}},
-    ScreenGui={Enabled={kind="boolean",default=true},ResetOnSpawn={kind="boolean",default=true}},
-    LuaSourceContainer={Source={kind="string",default=""},Disabled={kind="boolean",default=false},
+        Font={kind="enum",enum="Font",default=Enum.Font.Legacy},TextScaled={kind="boolean",default=false},
+        TextWrapped={kind="boolean",default=false},RichText={kind="boolean",default=false},AutoButtonColor={kind="boolean",default=true}},
+    TextBox={Text={kind="string",default=""},PlaceholderText={kind="string",default=""},ClearTextOnFocus={kind="boolean",default=true},
+        TextColor3={kind="Color3",default=Color3.new(0,0,0)},TextSize={kind="number",default=14,min=1}},
+    ImageLabel={Image={kind="string",default=""},ImageColor3={kind="Color3",default=Color3.new(1,1,1)},ImageTransparency={kind="number",default=0,min=0,max=1}},
+    ImageButton={Image={kind="string",default=""},ImageColor3={kind="Color3",default=Color3.new(1,1,1)},ImageTransparency={kind="number",default=0,min=0,max=1}},
+    LuaSourceContainer={Source={kind="string",default=""}},
+    BaseScript={Disabled={kind="boolean",default=false},Enabled={kind="boolean",default=true},
         RunContext={kind="enum",enum="RunContext",default=Enum.RunContext.Legacy}},
     BindableFunction={OnInvoke={kind="function",default=nil,optional=true}},
+    Sound={SoundId={kind="string",default=""},Volume={kind="number",default=0.5,min=0},
+        PlaybackSpeed={kind="number",default=1,min=0},Looped={kind="boolean",default=false},Playing={kind="boolean",default=false}},
+    Tool={Enabled={kind="boolean",default=true},RequiresHandle={kind="boolean",default=true},CanBeDropped={kind="boolean",default=true}},
+    Player={UserId={kind="number",default=0,min=0},DisplayName={kind="string",default=""}},
+    ValueBase={Value={kind="variant",default=nil,optional=true}},
 }
 local function classIsA(className,expected)
     if expected=="Instance" then return true end
@@ -403,6 +460,8 @@ end
 
 local SignalClass = Signal
 local objectMethods = {}
+local reconcileScriptLifecycle
+local stopScript
 local function makeObject(className,name)
     assert(className=="Instance" or classParents[className]~=nil,"[DARKZ] unsupported Instance class: "..tostring(className))
     local object={_className=className,_parent=nil,_children={},_attributes={},_attributeSignals={},_propertySignals={},_destroyed=false,_destroying=false,_properties={}}
@@ -415,6 +474,7 @@ local function makeObject(className,name)
     end
     object._properties.Name=name or className
     object.ChildAdded=SignalClass.new(); object.ChildRemoved=SignalClass.new()
+    object.DescendantAdded=SignalClass.new(); object.DescendantRemoving=SignalClass.new()
     object.AncestryChanged=SignalClass.new(); object.Changed=SignalClass.new(); object.AttributeChanged=SignalClass.new()
     object.Destroying=SignalClass.new()
     if className=="BindableEvent" then object.Event=SignalClass.new() end
@@ -422,6 +482,7 @@ local function makeObject(className,name)
     mt.__index=function(self,key)
         if key=="ClassName" then return self._className end
         if key=="Parent" then return self._parent end
+        if key=="Position" and classIsA(self._className,"BasePart") then return self._properties.CFrame.Position end
         local method=objectMethods[key]
         if method then return method end
         local value=self._properties[key]
@@ -438,23 +499,88 @@ local function makeObject(className,name)
                 assert(value~=self and not value:IsDescendantOf(self),"[DARKZ] parenting would create a cycle")
                 assert(not self._destroyed and not self._destroying and not value._destroyed and not value._destroying,"[DARKZ] destroyed instances cannot be parented")
             end
+            assert(not self._parentMutation,"[DARKZ] reentrant Parent mutation is not allowed during ancestry notifications")
+            local descendants={self}
+            for _,descendant in ipairs(self:GetDescendants()) do table.insert(descendants,descendant) end
+            local oldAncestors={}
+            local cursor=old
+            while cursor do table.insert(oldAncestors,cursor); cursor=cursor.Parent end
+            local newAncestors={}
+            cursor=value
+            while cursor do table.insert(newAncestors,cursor); cursor=cursor.Parent end
+            self._parentMutation=true
+            -- DescendantRemoving is sent before the hierarchy changes. The moved root
+            -- is reported before its descendants, matching the engine contract.
+            for _,ancestor in ipairs(oldAncestors) do
+                for _,descendant in ipairs(descendants) do ancestor.DescendantRemoving:Fire(descendant) end
+            end
             if old then
                 for i=#old._children,1,-1 do if old._children[i]==self then table.remove(old._children,i); break end end
-                old.ChildRemoved:Fire(self)
             end
             rawset(self,"_parent",value)
-            if value then table.insert(value._children,self); value.ChildAdded:Fire(self) end
-            self.AncestryChanged:Fire(self,value)
+            if value then table.insert(value._children,self) end
+            if old then old.ChildRemoved:Fire(self) end
+            -- A listener on any moved node observes the actual node whose Parent changed.
+            for _,descendant in ipairs(descendants) do descendant.AncestryChanged:Fire(self,value) end
             local signal=self._propertySignals.Parent; if signal then signal:Fire() end
             self.Changed:Fire("Parent")
+            if value then
+                value.ChildAdded:Fire(self)
+                for _,ancestor in ipairs(newAncestors) do
+                    for _,descendant in ipairs(descendants) do ancestor.DescendantAdded:Fire(descendant) end
+                end
+            end
+            self._parentMutation=false
+            if reconcileScriptLifecycle then
+                for _,descendant in ipairs(descendants) do reconcileScriptLifecycle(descendant) end
+            end
             return
         end
         local descriptor=findDescriptor(self._className,key)
         if descriptor then
             validateProperty(self._className,key,value)
+            if self._properties[key]==value then return end
+            if key=="Position" and classIsA(self._className,"BasePart") then
+                local nextFrame=self._properties.CFrame + (value-self._properties.CFrame.Position)
+                self._properties.CFrame=nextFrame
+                for _,changedKey in ipairs({"Position","CFrame"}) do
+                    local signal=self._propertySignals[changedKey]; if signal then signal:Fire() end
+                    self.Changed:Fire(changedKey)
+                end
+                return
+            end
+            if key=="CFrame" and classIsA(self._className,"BasePart") then
+                self._properties.CFrame=value
+                for _,changedKey in ipairs({"CFrame","Position"}) do
+                    local signal=self._propertySignals[changedKey]; if signal then signal:Fire() end
+                    self.Changed:Fire(changedKey)
+                end
+                return
+            end
+            if key=="Disabled" and classIsA(self._className,"BaseScript") then
+                self._properties.Disabled=value
+                self._properties.Enabled=not value
+                for _,changedKey in ipairs({"Disabled","Enabled"}) do
+                    local signal=self._propertySignals[changedKey]; if signal then signal:Fire() end
+                    self.Changed:Fire(changedKey)
+                end
+                if reconcileScriptLifecycle then reconcileScriptLifecycle(self) end
+                return
+            end
+            if key=="Enabled" and classIsA(self._className,"BaseScript") then
+                self._properties.Enabled=value
+                self._properties.Disabled=not value
+                for _,changedKey in ipairs({"Enabled","Disabled"}) do
+                    local signal=self._propertySignals[changedKey]; if signal then signal:Fire() end
+                    self.Changed:Fire(changedKey)
+                end
+                if reconcileScriptLifecycle then reconcileScriptLifecycle(self) end
+                return
+            end
             self._properties[key]=value
             local signal=self._propertySignals[key]; if signal then signal:Fire() end
             self.Changed:Fire(key)
+            if key=="RunContext" and reconcileScriptLifecycle then reconcileScriptLifecycle(self) end
             return
         end
         error("[DARKZ] invalid property '"..tostring(key).."' for "..self._className,2)
@@ -524,10 +650,16 @@ function objectMethods:Destroy()
     if self._destroyed or self._destroying then return end
     self._destroying=true
     self.Destroying:Fire()
+    if stopScript then stopScript(self) end
     self:ClearAllChildren()
     self.Parent=nil
     self._destroyed=true
     self._destroying=false
+    for key,value in pairs(self) do
+        if type(value)=="table" and getmetatable(value)==SignalClass then value:Destroy() end
+    end
+    for _,signal in pairs(self._propertySignals) do signal:Destroy() end
+    for _,signal in pairs(self._attributeSignals) do signal:Destroy() end
 end
 function objectMethods:Clone()
     assert(not self._destroyed and not self._destroying,"[DARKZ] cannot clone a destroyed Instance")
@@ -606,49 +738,139 @@ function Instance.new(className)
     assert(type(className)=="string","Instance.new expects a class name")
     return makeObject(className)
 end
-local moduleCache, moduleLoading = {}, {}
+local moduleCache=setmetatable({}, {__mode="k"})
+local moduleLoading=setmetatable({}, {__mode="k"})
+local runtimeEnvironment=getfenv(0)
+local function scriptEnvironment(scriptObject)
+    return setmetatable({script=scriptObject}, {
+        __index=runtimeEnvironment,
+        __newindex=function(_,key,value) runtimeEnvironment[key]=value end,
+    })
+end
 function require(module)
     assert(type(module)=="table" and module.ClassName=="ModuleScript","DARKZ require expects a ModuleScript instance")
+    assert(not module._destroyed,"[DARKZ] cannot require a destroyed ModuleScript")
     if moduleCache[module]~=nil then return moduleCache[module] end
     assert(not moduleLoading[module],"[DARKZ] cyclic ModuleScript dependency: "..module:GetFullName())
     moduleLoading[module]=true
     local chunk,compileError=loadstring(module.Source,"@"..module:GetFullName())
     if type(chunk)~="function" then moduleLoading[module]=nil; error(compileError or "ModuleScript compilation failed",2) end
-    local previousScript=script
-    script=module
+    setfenv(chunk,scriptEnvironment(module))
     local ok,result=pcall(chunk)
-    script=previousScript
     moduleLoading[module]=nil
     if not ok then error(result,2) end
     if result==nil then result=true end
     moduleCache[module]=result
     return result
 end
-function DARKZ_RUN_SCRIPT(scriptObject)
-    assert(type(scriptObject)=="table" and (scriptObject:IsA("Script") or scriptObject:IsA("LocalScript")),"expected Script or LocalScript")
-    if scriptObject.Disabled then return nil end
-    return task.spawn(function()
-        local previousScript=script; script=scriptObject
-        local chunk,compileError=loadstring(scriptObject.Source,"@"..scriptObject:GetFullName())
-        if not chunk then safeWarn(compileError); script=previousScript; return end
-        local ok,err=pcall(chunk); script=previousScript
-        if not ok then safeWarn(err) end
-    end)
+function DARKZ_CLEAR_MODULE_CACHE(module)
+    if module~=nil then
+        assert(type(module)=="table" and module.ClassName=="ModuleScript","expected ModuleScript")
+        moduleCache[module]=nil
+    else
+        table.clear(moduleCache)
+    end
 end
+end
+local function isScriptObject(value)
+    return type(value)=="table" and value._properties~=nil and value:IsA("BaseScript")
+end
+local function scriptCanAutoRun(scriptObject)
+    if scriptObject._destroyed or scriptObject._destroying or not scriptObject.Enabled then return false end
+    if scriptObject.ClassName=="LocalScript" then return false end
+    if scriptObject.RunContext==Enum.RunContext.Server then return scriptObject:IsDescendantOf(game) end
+    if scriptObject.RunContext~=Enum.RunContext.Legacy then return false end
+    return scriptObject:IsDescendantOf(workspace) or scriptObject:IsDescendantOf(services.ServerScriptService)
+end
+stopScript=function(scriptObject)
+    local thread=scriptObject._scriptThread
+    scriptObject._scriptThread=nil
+    if thread and coroutine.status(thread)~="dead" then
+        local ok,err=pcall(task.cancel,thread)
+        if not ok then safeWarn("failed to stop script thread: "..tostring(err)) end
+    end
+end
+local function startScript(scriptObject)
+    if not isScriptObject(scriptObject) or not scriptCanAutoRun(scriptObject) then return nil end
+    if scriptObject._scriptThread and coroutine.status(scriptObject._scriptThread)~="dead" then return scriptObject._scriptThread end
+    local generation=(scriptObject._scriptGeneration or 0)+1
+    scriptObject._scriptGeneration=generation
+    local thread
+    thread=task.spawn(function()
+        local chunk,compileError=loadstring(scriptObject.Source,"@"..scriptObject:GetFullName())
+        if not chunk then safeWarn("script compile failed: "..tostring(compileError)); scriptObject._scriptThread=nil; return end
+        setfenv(chunk,scriptEnvironment(scriptObject))
+        local ok,err=pcall(chunk)
+        if not ok then safeWarn("script failed: "..tostring(err)) end
+        if scriptObject._scriptGeneration==generation then scriptObject._scriptThread=nil end
+    end)
+    scriptObject._scriptThread=thread
+    return thread
+end
+reconcileScriptLifecycle=function(instance)
+    if not isScriptObject(instance) then return end
+    if not instance.Enabled or instance._destroyed or instance._destroying then
+        stopScript(instance)
+        return
+    end
+    if scriptCanAutoRun(instance) then startScript(instance) end
+end
+function DARKZ_RUN_SCRIPT(scriptObject)
+    assert(isScriptObject(scriptObject),"expected Script or LocalScript")
+    assert(not scriptObject._destroyed,"cannot run a destroyed script")
+    if not scriptObject.Enabled then return nil end
+    -- Explicit execution is available for deterministic harness tests. Automatic
+    -- execution follows Legacy placement rules and remains server-only on this host.
+    if scriptObject.ClassName=="LocalScript" then
+        safeWarn("LocalScript execution requires a client context")
+        return nil
+    end
+    if scriptObject._scriptThread and coroutine.status(scriptObject._scriptThread)~="dead" then return scriptObject._scriptThread end
+    local generation=(scriptObject._scriptGeneration or 0)+1
+    scriptObject._scriptGeneration=generation
+    local thread
+    thread=task.spawn(function()
+        local chunk,compileError=loadstring(scriptObject.Source,"@"..scriptObject:GetFullName())
+        if not chunk then safeWarn("script compile failed: "..tostring(compileError)); scriptObject._scriptThread=nil; return end
+        setfenv(chunk,scriptEnvironment(scriptObject))
+        local ok,err=pcall(chunk)
+        if not ok then safeWarn("script failed: "..tostring(err)) end
+        if scriptObject._scriptGeneration==generation then scriptObject._scriptThread=nil end
+    end)
+    scriptObject._scriptThread=thread
+    return thread
+end
+
 
 Enum=Enum
 local workspaceRoot=makeObject("Workspace","Workspace")
 local replicatedStorage=makeObject("ReplicatedStorage","ReplicatedStorage")
+local replicatedFirst=makeObject("ReplicatedFirst","ReplicatedFirst")
+local serverScriptService=makeObject("ServerScriptService","ServerScriptService")
+local serverStorage=makeObject("ServerStorage","ServerStorage")
 local players=makeObject("Players","Players")
 local runService=makeObject("RunService","RunService")
+local lighting=makeObject("Lighting","Lighting")
+local starterGui=makeObject("StarterGui","StarterGui")
+local starterPack=makeObject("StarterPack","StarterPack")
+local starterPlayer=makeObject("StarterPlayer","StarterPlayer")
+local soundService=makeObject("SoundService","SoundService")
+local tweenService=makeObject("TweenService","TweenService")
+local collectionService=makeObject("CollectionService","CollectionService")
+local userInputService=makeObject("UserInputService","UserInputService")
+local guiService=makeObject("GuiService","GuiService")
 rawset(runService,"IsClient",function() return false end)
 rawset(runService,"IsServer",function() return false end)
 rawset(runService,"IsStudio",function() return false end)
 rawset(runService,"Heartbeat",Signal.new())
 rawset(runService,"RenderStepped",Signal.new())
-local services={Workspace=workspaceRoot,ReplicatedStorage=replicatedStorage,Players=players,RunService=runService}
+local services={Workspace=workspaceRoot,ReplicatedStorage=replicatedStorage,ReplicatedFirst=replicatedFirst,
+    ServerScriptService=serverScriptService,ServerStorage=serverStorage,Players=players,RunService=runService,
+    Lighting=lighting,StarterGui=starterGui,StarterPack=starterPack,StarterPlayer=starterPlayer,
+    SoundService=soundService,TweenService=tweenService,CollectionService=collectionService,
+    UserInputService=userInputService,GuiService=guiService}
 game=makeObject("DataModel","Game")
-game.Loaded=Signal.new()
+rawset(game,"Loaded",Signal.new())
 local closeCallbacks={}
 rawset(game,"GetService",function(_,name)
     local service=services[name]
@@ -671,6 +893,7 @@ end
 for _,service in pairs(services) do service.Parent=game end
 workspace=workspaceRoot
 local globalEnvironment=getfenv(0)
+globalEnvironment.Instance=Instance
 globalEnvironment.Enum=Enum
 globalEnvironment.Vector2=Vector2
 globalEnvironment.Vector3=Vector3
