@@ -206,6 +206,14 @@ assert(TweenService:GetValue(2, Enum.EasingStyle.Linear, Enum.EasingDirection.Ou
 assert(math.abs(TweenService:GetValue(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In) - 0.25) < 1e-6)
 assert(math.abs(TweenService:GetValue(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out) - 0.75) < 1e-6)
 assert(math.abs(TweenService:GetValue(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut) - 0.5) < 1e-6)
+for _, style in ipairs(Enum.EasingStyle:GetEnumItems()) do
+    for _, direction in ipairs(Enum.EasingDirection:GetEnumItems()) do
+        assert(math.abs(TweenService:GetValue(0, style, direction)) < 1e-6,
+            "all modeled easing combinations start at zero")
+        assert(math.abs(TweenService:GetValue(1, style, direction)-1) < 1e-6,
+            "all modeled easing combinations end at one")
+    end
+end
 assert(not pcall(function() TweenService:GetValue(0.5, Enum.Material.Plastic, Enum.EasingDirection.Out) end))
 assert(not pcall(function() TweenService:GetValue(0.5, Enum.EasingStyle.Linear, Enum.Material.Plastic) end))
 assert(not pcall(function() TweenService:GetValue(0/0, Enum.EasingStyle.Linear, Enum.EasingDirection.Out) end))
@@ -237,6 +245,37 @@ tween:Play()
 DARKZ_STEP(2)
 assert(tween.PlaybackState == Enum.PlaybackState.Completed and tweenCompletedState == Enum.PlaybackState.Completed)
 assert(tweenPart.Transparency == 1)
+
+-- TweenService interpolates the documented value-type subset without a
+-- renderer: Color3, CFrame, UDim2, EnumItem and boolean endpoint values.
+local typedPart = Instance.new("Part", Workspace)
+local typedFrame = Instance.new("Frame")
+local typedInfo = TweenInfo.new(2, Enum.EasingStyle.Linear)
+local typedTween = TweenService:Create(typedPart, typedInfo, {
+    Color = Color3.new(1, 0, 0),
+    CFrame = CFrame.new(10, 0, 0),
+    Material = Enum.Material.Metal,
+    Anchored = true,
+})
+local frameTween = TweenService:Create(typedFrame, typedInfo, {
+    Size = UDim2.fromOffset(200, 100),
+})
+typedTween:Play()
+frameTween:Play()
+DARKZ_STEP(1)
+assert(typedPart.Color == Color3.new(0.5, 0, 0))
+assert(typedPart.CFrame.Position == Vector3.new(5, 0, 0))
+assert(typedPart.Material == Enum.Material.Plastic and typedPart.Anchored == false)
+assert(typedFrame.Size.X.Offset == 100 and typedFrame.Size.Y.Offset == 50)
+DARKZ_STEP(1)
+assert(typedPart.Color == Color3.new(1, 0, 0))
+assert(typedPart.CFrame.Position == Vector3.new(10, 0, 0))
+assert(typedPart.Material == Enum.Material.Metal and typedPart.Anchored == true)
+assert(typedFrame.Size.X.Offset == 200 and typedFrame.Size.Y.Offset == 100)
+typedTween:Destroy()
+frameTween:Destroy()
+typedPart:Destroy()
+typedFrame:Destroy()
 
 -- Delay, repeat and reverse semantics, including a large step crossing a cycle.
 local reversePart = Instance.new("Part", Workspace)
