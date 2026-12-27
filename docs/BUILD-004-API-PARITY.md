@@ -54,9 +54,18 @@ The current Build 004 subset lives in `roblox/compat/bootstrap.luau`. Tests are 
 - Attachment supports local and world CFrame/position/orientation/axis aliases and nested Attachment transforms. Its world transform uses the parent BasePart.CFrame, independently of BasePart.PivotOffset.
 - Constraint classes accept typed Attachment references and expose modeled properties. No constraint solver, collision system, force integration, mass calculation, contact generation, network ownership or rigid-body simulation is present.
 
-### Offline service interpolation
+### TweenService — método fechado no perfil offline
 
-TweenService now exposes `Create`, `GetValue` and a partial `SmoothDamp` implementation. `TweenInfo.new` validates all documented fields and returns read-only values. TweenBase supports Begin/Delayed/Playing/Paused/Completed/Cancelled, pause/resume, conflict cancellation, repeats, reverse cycles and Completed events. Tween updates advance deterministically through `DARKZ_STEP(dt)`; supported goal types are number, boolean, CFrame, Color3, EnumItem, UDim, UDim2, Vector2 and Vector3. SmoothDamp supports number, Vector2 and Vector3 only; CFrame is not implemented. This does not create a rendering loop or GUI compositor.
+Os três métodos foram ampliados para um contrato testado, sem depender de renderer:
+
+- `TweenService:Create(instance, tweenInfo, propertyTable)` retorna uma instância real `Tween`, na hierarquia `Tween -> TweenBase -> Instance`. A instância herda APIs de Instance, tem `Completed`, `PlaybackState` e `GetPropertyChangedSignal`, mantém `Instance`, `TweenInfo` e `PlaybackState` como propriedades somente leitura, e só é criada pelo TweenService (não por `Instance.new`). O método valida alvo, propriedades, tipos e valores de destino.
+- Tipos de valor aceitos pelo interpolador de Create: `number`, `boolean`, `CFrame`, `Rect`, `Color3`, `EnumItem`, `UDim`, `UDim2`, `Vector2`, `Vector2int16` e `Vector3`. A matriz cobre interpolação real por propriedades para CFrame/Color3/EnumItem/boolean/number/UDim/UDim2/Vector2/Vector3; Rect e Vector2int16 são exercitados pelo mesmo interpolador interno, pois o perfil atual não declara propriedades Roblox dessas duas datatypes nos fixtures padrão.
+- Easing de `Create` e `TweenService:GetValue(alpha, style, direction)`: Linear, Sine, Back, Quad, Quart, Quint, Bounce, Elastic, Exponential, Circular e Cubic; direções In, Out e InOut. GetValue aplica clamp a `[0,1]`, rejeita NaN e enums inválidos e gera erro para Bezier/Spring, conforme a API. Create mantém o overshoot de Back/Elastic para propriedades contínuas, não troca boolean/EnumItem antes do endpoint e limita valores numéricos/Size a seus limites válidos.
+- `TweenInfo.new` aplica os defaults oficiais, valida os campos e expõe valores imutáveis. O ciclo do Tween cobre Begin, Delayed, Playing, Paused, Completed e Cancelled, Play/Pause/Cancel/replay, pausa e retomada durante DelayTime com o restante do atraso preservado, sinais PlaybackState/Completed, conflitos de propriedades, destruição do alvo, repetição finita/infinita e reversão.
+- `TweenService:SmoothDamp(current, target, velocity, smoothTime, maxSpeed, dt)` suporta `number`, `Vector2`, `Vector3` e `CFrame`, retorna o valor e a velocidade atualizada, aceita maxSpeed opcional e usa o último delta de host quando dt é omitido. A variante CFrame suaviza translação e orientação e devolve velocidade em CFrame reutilizável. Tipos incompatíveis, NaN e parâmetros inválidos são rejeitados; dt=0 e smoothTime=0 têm testes específicos.
+- `DARKZ_STEP(dt)` é o relógio determinístico headless que avança a interpolação e os eventos. Isso fecha os contratos de método e estado no perfil offline, mas não cria um render loop, compositor GUI, física ou heartbeat do Roblox Engine. A ausência de renderer/engine continua classificada separadamente, não como método incompleto do TweenService.
+
+As quatro suítes, incluindo os testes de limites de TweenService, são executadas tanto no host nativo como no ELF ARM64 estático via QEMU e no bundle ArkOS empacotado.
 
 ### Input and platform boundaries
 
@@ -69,7 +78,7 @@ The machine-readable `docs/roblox-api-manifest.json` now has a per-API status ca
 - `partial` means a bounded subset is implemented and tested, but documented types, engine context or edge cases remain missing.
 - `unsupported` means the API is deliberately absent because it depends on an engine/cloud subsystem not implemented by this runtime.
 
-Examples: `Model:GetScale` and `TweenInfo.new` are tested; `Model:ScaleTo`, BasePart joint queries and TweenService methods are partial; BasePart mass, contacts, assembly root and network ownership are unsupported.
+Examples: `Model:GetScale`, `TweenInfo.new`, `TweenService:Create`, `TweenService:GetValue`, `TweenService:SmoothDamp` and Tween playback lifecycle are tested for the documented offline profile; `Model:ScaleTo` and BasePart joint queries remain partial; BasePart mass, contacts, assembly root and network ownership are unsupported.
 
 ### Verification evidence
 
