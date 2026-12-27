@@ -47,7 +47,7 @@ class ApiGeneratorTests(unittest.TestCase):
 
     def test_luau_output_is_validly_shaped(self):
         metadata, _ = GEN.normalize_dump(self.dump,self.source)
-        rendered = GEN.render_luau(metadata)
+        rendered = GEN.render_luau(metadata, {"classes":[{"name":"Part"}]})
         self.assertTrue(rendered.startswith("-- Generated"))
         self.assertNotIn("null",rendered)
         self.assertIn('["Part"]',rendered)
