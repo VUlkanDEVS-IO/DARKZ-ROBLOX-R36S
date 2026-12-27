@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+<defs>
+ <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#070b1b"/><stop offset=".55" stop-color="#11123a"/><stop offset="1" stop-color="#031b32"/></linearGradient>
+ <linearGradient id="neon" x2="1"><stop stop-color="#8b5cf6"/><stop offset=".52" stop-color="#22d3ee"/><stop offset="1" stop-color="#60a5fa"/></linearGradient>
+ <linearGradient id="screen" x2="0" y2="1"><stop stop-color="#0ea5e9"/><stop offset="1" stop-color="#14532d"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="12" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="1600" height="900" fill="url(#bg)"/>
+<g opacity=".18" stroke="#60a5fa"><path d="M0 160H1600M0 320H1600M0 480H1600M0 640H1600M0 800H1600M160 0V900M320 0V900M480 0V900M640 0V900M800 0V900M960 0V900M1120 0V900M1280 0V900M1440 0V900"/></g>
+<path d="M0 730L420 330 650 570 1020 150 1600 650V900H0Z" fill="#0b3151" opacity=".38"/>
+<path d="M0 785L450 405 650 610 1050 220 1600 700" fill="none" stroke="url(#neon)" stroke-width="5" opacity=".8" filter="url(#glow)"/>
+<g transform="translate(70 155)">
+ <rect x="0" y="0" width="600" height="560" rx="70" fill="#080b14" stroke="#8b5cf6" stroke-width="7"/>
+ <rect x="45" y="45" width="510" height="330" rx="28" fill="#020617" stroke="#334155" stroke-width="8"/>
+ <rect x="62" y="62" width="476" height="296" rx="16" fill="url(#screen)"/>
+ <g opacity=".95">
+  <path d="M62 280L155 205 236 250 325 172 415 236 538 166V358H62Z" fill="#166534"/>
+  <path d="M62 300L150 225 236 270 325 192 415 256 538 186V358H62Z" fill="#22c55e"/>
+  <g fill="#65a30d"><rect x="120" y="155" width="50" height="55"/><rect x="105" y="140" width="80" height="20"/><rect x="375" y="150" width="44" height="58"/><rect x="360" y="135" width="74" height="18"/></g>
+  <g fill="#a3e635"><rect x="260" y="240" width="38" height="48"/><rect x="248" y="225" width="62" height="17"/></g>
+  <path d="M280 278h32v52h-32z" fill="#111827"/><circle cx="296" cy="268" r="17" fill="#fbbf24"/>
+ </g>
+ <g fill="#101827" stroke="#475569" stroke-width="5"><circle cx="125" cy="452" r="55"/><circle cx="125" cy="452" r="28" fill="#1e293b"/><circle cx="475" cy="452" r="55"/><circle cx="475" cy="452" r="28" fill="#1e293b"/><circle cx="370" cy="435" r="23" fill="#2563eb"/><circle cx="420" cy="480" r="23" fill="#16a34a"/><circle cx="320" cy="480" r="23" fill="#dc2626"/></g>
+ <path d="M70 405h105M122 352v105" stroke="#94a3b8" stroke-width="18" stroke-linecap="round"/>
+ <text x="300" y="535" fill="#94a3b8" font-family="Arial,sans-serif" font-size="18" text-anchor="middle" letter-spacing="4">R36S • ARKOS</text>
+</g>
+<g font-family="Arial,sans-serif" fill="#fff">
+ <text x="760" y="180" font-size="38" font-weight="700" letter-spacing="8" fill="#a78bfa">DARKZ PROJECT</text>
+ <text x="750" y="300" font-size="94" font-weight="900" letter-spacing="-3">ROBLOX</text>
+ <text x="750" y="395" font-size="88" font-weight="900" fill="url(#neon)">R36S RUNTIME</text>
+ <path d="M755 430H1490" stroke="url(#neon)" stroke-width="5" filter="url(#glow)"/>
+ <text x="760" y="500" font-size="34" fill="#cbd5e1">NATIVE LUAU • SDL2 • OPENGL ES 2.0</text>
+ <text x="760" y="560" font-size="27" fill="#94a3b8">Offline sandbox • ARM64 • 640 × 480 target</text>
+</g>
+<g transform="translate(760 620)" font-family="Arial,sans-serif" text-anchor="middle">
+ <g fill="#0e7490" opacity=".28"><rect x="0" y="0" width="190" height="92" rx="18"/><rect x="215" y="0" width="190" height="92" rx="18"/><rect x="430" y="0" width="190" height="92" rx="18"/></g>
+ <g fill="#67e8f9" font-size="21" font-weight="700"><text x="95" y="38">3D PARTS</text><text x="310" y="38">LUAU API</text><text x="525" y="38">R36S INPUT</text></g>
+ <g fill="#cbd5e1" font-size="16"><text x="95" y="66">CFrame • Color • Size</text><text x="310" y="66">Scripts • Signals</text><text x="525" y="66">Move • Look • Jump</text></g>
+</g>
+<g transform="translate(760 770)">
+ <rect width="690" height="74" rx="18" fill="#170f36" stroke="#a78bfa" stroke-width="3"/>
+ <text x="345" y="49" fill="#fff" font-family="Arial,sans-serif" font-size="38" font-weight="900" text-anchor="middle" letter-spacing="4">BETA 1.0 • IN DEVELOPMENT</text>
+</g>
+<text x="70" y="850" fill="#64748b" font-family="Arial,sans-serif" font-size="18">COMMUNITY PREVIEW ART • NOT AN IN-GAME SCREENSHOT</text>
+</svg>

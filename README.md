@@ -1,59 +1,61 @@
-# DARKZ ROBLOX — R36S Edition
+# DARKZ ROBLOX R36S — v1.0 Beta 1
 
-Experimental offline Luau runtime and Roblox API compatibility research for the R36S (reported RK3326, Mali-G31, 640x480, 1 GB RAM).
+![DARKZ ROBLOX R36S Beta 1 cover](assets/darkz-roblox-r36s-beta1-cover.svg)
 
-## DARKZ Runtime (native Linux, no Android installation)
+**Status: Beta / actively in development.** This is an experimental, offline Luau runtime and Roblox-inspired API compatibility project for the R36S running ArkOS. It is not the official Roblox client or the Roblox engine.
 
-DARKZ embeds the upstream Luau compiler and VM directly in a C++ host. The compatibility layer is ordinary Luau and native Linux code; it does not require installing Android, ART, or a full Android userspace on ArkOS.
+## Download — ArkOS ZIP ready for extraction
 
-Current compatibility surface:
-- Instance tree, class inheritance, attributes, property descriptors and validation.
-- BindableEvent / BindableFunction and local Signals.
-- Enum values and initial Roblox-like value types.
-- Vector2 / Vector3 / Color3 / UDim / UDim2 and CFrame transforms.
-- ModuleScript require/cache, local Script/LocalScript execution and task scheduling.
-- Native VM allocation cap and execution interruption budget.
+**[Download the v1.0 Beta 1 ARM64 ArkOS package from GitHub Actions](https://github.com/VUlkanDEVS-IO/DARKZ-ROBLOX-R36S/actions/runs/52151172186)**
 
-The current build is a partial Roblox API model, not the Roblox engine or a working Roblox client. Rendering, physics, audio, input, networking, replication, the real DataModel and Roblox authentication are not implemented.
+On the workflow page, open the successful run and download the artifact named `darkz-roblox-v1.0-beta1-arkos-arm64`. Extract the ZIP at the root of the R36S SD card, preserving the `roms/` folder structure. The package installs the port launcher under `/roms/ports/`.
 
-## Build and validation
+- Target: R36S / ArkOS / ARM64
+- Display target: 640×480
+- Package: approximately 12.2 MB artifact
+- Workflow: all 3 CI jobs passed (native tests, ARM64/QEMU, API metadata)
+- Hardware status: **not yet certified on a physical R36S**. QEMU does not validate the Mali GPU, display, physical controls, FPS or real memory use.
 
-- Windows development build: compiler and runtime smoke tests pass.
-- Regression checks cover property type/range errors, Bindable APIs, module caching, script execution, CFrame math and deterministic task scheduling.
-- Negative tests confirm that infinite execution is interrupted and oversized Luau allocations fail cleanly.
-- GitHub Actions cross-compiles a static AArch64 Linux host and executes its smoke test under QEMU user mode.
-- The ARM64/QEMU result is not a native R36S result. Actual target-kernel and Mali-G31 behavior still require testing on ArkOS.
+## What Beta 1 includes
 
-The static ARM64 build avoids a dynamic glibc version dependency where possible. It still depends on the target kernel syscall ABI and must be validated on the actual handheld before distribution.
+- Native ARM64 Luau runtime embedded in a C++ host.
+- SDL2 window/input integration and an OpenGL ES 2.0 cuboid renderer.
+- Workspace `BasePart` rendering for `CFrame`, `Size`, `Color` and `Transparency`.
+- Local offline demo with movement, camera look and jump.
+- Frame callbacks/scheduling including RenderStepped and Heartbeat, plus Tween support in the current compatibility layer.
+- ArkOS Ports launcher and diagnostic log.
+- VM allocation ceiling of 48 MiB and scene traversal capped at 256 renderable Parts.
 
-## Separate Android research
+## Build history
 
-DARKZ-AR is a separate feasibility experiment for Android/Bionic/ART compatibility. It is not a prerequisite for the native Luau runtime and does not mean Android is installed on the R36S. ART execution and the Android app framework remain experimental and unproven.
+| Build | Focus | Status |
+|---|---|---|
+| Build 004 | Luau runtime foundation and Roblox-like API compatibility: Instances, signals, value types, modules, scripts and scheduler | Compatibility baseline |
+| Build 005 | Native SDL2 + GLES2 runtime, 3D BasePart rendering, controller input and local playable demo | Beta 1 package generated |
+| v1.0 Beta 1 | First packaged ARM64 ArkOS test build, with launcher, logs and CI packaging | Ready for first physical-device test |
 
-## Hardware target (reported, not re-measured)
+## Roadmap
 
-- SoC: Rockchip RK3326 / Cortex-A35 class
-- GPU: Mali-G31
-- RAM: 1 GB shared
-- Display: 640x480
-- Historical kernel report: 4.4.189 (must be verified on device)
+1. **Hardware validation:** test SDL2/EGL/GLES startup, Mali-G31 rendering, physical screen, controls, FPS and RAM on the R36S.
+2. **Input refinement:** verify and correct D-pad, both analog sticks, camera sensitivity, jump and exit mapping.
+3. **World simulation:** improve collision handling, gravity and simple physics.
+4. **Rendering expansion:** add more part shapes, materials, textures, MeshPart/terrain experiments and performance optimizations.
+5. **Roblox-like APIs:** broaden Workspace, Players/local character, UserInputService, GUI and other safe offline APIs.
+6. **Audio and tooling:** add sound support, better logs, script examples and a local project workflow.
 
-Roblox does not officially support Linux. This project will not patch the proprietary app, bypass authentication, integrity or anti-cheat systems, or redistribute proprietary APK contents.
+Roadmap items are plans, not claims that those features already work.
 
-See `docs/ROBLOX-COMPATIBILITY.md`, `docs/DARKZ-AR-ARCHITECTURE.md` and `docs/R36S-CAPTURE.md`.
+## Screenshots and media
 
+The cover below is **community preview artwork**, not a capture from the running program. Genuine gameplay screenshots and performance captures will be added after a successful test on physical R36S hardware. We will not label concept art or QEMU output as a real-device screenshot.
 
-## DARKZ Runtime v1.0-rc — local ArkOS sandbox
+## Important limitations
 
-Build 005 adds a native ARM64 application using the existing Luau runtime,
-SDL2 input/window management and an OpenGL ES 2.0 cuboid renderer. It reads
-Workspace BasePart CFrame, Size, Color and Transparency properties from Luau,
-and runs an offline move/look/jump demo at 640x480. The VM allocation ceiling
-is 48 MiB; scene traversal is capped at 256 renderable Parts.
+This is a local offline sandbox, not a Roblox client. It does not log in to Roblox, connect to Roblox services, load official experiences/assets, provide multiplayer/replication, or bypass authentication, integrity or anti-cheat systems. Full Roblox physics, GUI, audio, terrain and MeshPart support are not present in Beta 1.
 
-The ArkOS ZIP is laid out under roms/ports for extraction at the SD root.
-It is a local offline runtime, not the official Roblox client and does not
-authenticate or connect to Roblox services. QEMU validates the ARM64 build
-and headless Luau frame loop; real SDL2/EGL/Mali/controller validation on the
-physical R36S remains required.
-See docs/BUILD-005-R36S-PLAYABLE-RUNTIME.md.
+## Repository and development
+
+- [Build 005 pull request](https://github.com/VUlkanDEVS-IO/DARKZ-ROBLOX-R36S/pull/3)
+- [Beta 1 CI run and ZIP artifact](https://github.com/VUlkanDEVS-IO/DARKZ-ROBLOX-R36S/actions/runs/52151172186)
+- [Build 005 technical notes](docs/BUILD-005-R36S-PLAYABLE-RUNTIME.md)
+- [R36S installation guide](ports/README_R36S.txt)
