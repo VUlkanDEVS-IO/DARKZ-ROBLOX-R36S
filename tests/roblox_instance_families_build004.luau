@@ -95,13 +95,15 @@ assert((second.CFrame.Position - first.CFrame.Position) == Vector3.new(4, 0, 0))
 -- resolve through the nearest ancestor Attachment or PVInstance.
 local attachmentPart = Instance.new("Part")
 attachmentPart.CFrame = CFrame.new(5, 0, 0)
+attachmentPart.PivotOffset = CFrame.new(100, 0, 0)
 attachmentPart.Parent = Workspace
 local attachment = Instance.new("Attachment")
 attachment.CFrame = CFrame.new(1, 2, 3)
 attachment.Parent = attachmentPart
 assert(attachment.Position == Vector3.new(1, 2, 3))
-assert(attachment.WorldPosition == Vector3.new(6, 2, 3))
-assert(attachment.WorldCFrame == attachmentPart:GetPivot() * attachment.CFrame)
+assert(attachment.WorldPosition == Vector3.new(6, 2, 3),
+    "Attachment world transforms use parent BasePart.CFrame, not PivotOffset")
+assert(attachment.WorldCFrame == attachmentPart.CFrame * attachment.CFrame)
 
 local attachmentCFrameChanges, attachmentPositionChanges = 0, 0
 attachment:GetPropertyChangedSignal("CFrame"):Connect(function() attachmentCFrameChanges += 1 end)
