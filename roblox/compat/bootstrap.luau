@@ -1069,6 +1069,10 @@ local function makeObject(className,name)
             end
             return
         end
+        -- BrickColor is a legacy API member whose lowercase spelling is
+        -- itself accepted for assignment; other lowercase property aliases
+        -- remain read-only fallbacks.
+        if key=="brickColor" and classIsA(self._className,"BasePart") then key="BrickColor" end
         if classIsA(self._className,"Attachment") then
             if key=="WorldCFrame" then
                 assert(isType(value,"CFrame"),"Attachment.WorldCFrame expects CFrame")
