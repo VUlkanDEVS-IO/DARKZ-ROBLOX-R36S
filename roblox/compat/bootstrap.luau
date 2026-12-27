@@ -1623,6 +1623,255 @@ local tweenService=makeObject("TweenService","TweenService")
 collectionService=makeObject("CollectionService","CollectionService")
 local userInputService=makeObject("UserInputService","UserInputService")
 local guiService=makeObject("GuiService","GuiService")
+
+-- TweenService: deterministic property interpolation driven by DARKZ_STEP.
+-- This is a value/property scheduler, not a renderer or physics update loop.
+local activeTweens={}
+local activeTweenSet={}
+local TweenMethods={}
+local TweenMeta={}
+TweenMeta.__index=function(self,key)
+    if key=="PlaybackState" then return self._playbackState end
+    return TweenMethods[key] or rawget(self,key)
+end
+local function tweenSetState(tween,state)
+    if tween._playbackState==state then return end
+    tween._playbackState=state
+    tween._playbackStateChanged:Fire()
+end
+local function tweenRemoveActive(tween)
+    if not activeTweenSet[tween] then return end
+    activeTweenSet[tween]=nil
+    for index=#activeTweens,1,-1 do
+        if activeTweens[index]==tween then table.remove(activeTweens,index); break end
+    end
+end
+local function tweenFinish(tween,state)
+    tweenRemoveActive(tween)
+    tweenSetState(tween,state)
+    if state==Enum.PlaybackState.Completed or state==Enum.PlaybackState.Cancelled then
+        tween.Completed:Fire(state)
+    end
+end
+local function easingBounceOut(t)
+    if t<1/2.75 then return 7.5625*t*t
+    elseif t<2/2.75 then t-=1.5/2.75; return 7.5625*t*t+0.75
+    elseif t<2.5/2.75 then t-=2.25/2.75; return 7.5625*t*t+0.9375
+    else t-=2.625/2.75; return 7.5625*t*t+0.984375 end
+end
+local function easingIn(style,t)
+    if style==Enum.EasingStyle.Linear then return t end
+    if style==Enum.EasingStyle.Sine then return 1-math.cos(t*math.pi/2) end
+    if style==Enum.EasingStyle.Quad then return t*t end
+    if style==Enum.EasingStyle.Cubic then return t*t*t end
+    if style==Enum.EasingStyle.Quart then return t*t*t*t end
+    if style==Enum.EasingStyle.Quint then return t*t*t*t*t end
+    if style==Enum.EasingStyle.Exponential then return t==0 and 0 or 2^(10*t-10) end
+    if style==Enum.EasingStyle.Circular then return 1-math.sqrt(math.max(0,1-t*t)) end
+    if style==Enum.EasingStyle.Back then
+        local c1=1.70158
+        return (c1+1)*t*t*t-c1*t*t
+    end
+    if style==Enum.EasingStyle.Bounce then return 1-easingBounceOut(1-t) end
+    if style==Enum.EasingStyle.Elastic then
+        if t==0 or t==1 then return t end
+        return -(2^(10*t-10))*math.sin((t*10-10.75)*(2*math.pi/3))
+    end
+    error("[DARKZ] unsupported easing style",3)
+end
+local function easingValue(alpha,style,direction)
+    alpha=math.clamp(alpha,0,1)
+    local value
+    if direction==Enum.EasingDirection.In then
+        value=easingIn(style,alpha)
+    elseif direction==Enum.EasingDirection.Out then
+        value=1-easingIn(style,1-alpha)
+    elseif direction==Enum.EasingDirection.InOut then
+        if alpha<0.5 then value=easingIn(style,alpha*2)*0.5
+        else value=1-easingIn(style,(1-alpha)*2)*0.5 end
+    else
+        error("[DARKZ] invalid EasingDirection",3)
+    end
+    return value
+end
+local function tweenValueSupported(value)
+    if type(value)=="number" or type(value)=="boolean" then return true end
+    local kind=type(value)=="table" and rawget(value,"_darkzType")
+    return kind=="Vector2" or kind=="Vector3" or kind=="Color3" or kind=="CFrame"
+        or kind=="UDim" or kind=="UDim2" or kind=="EnumItem"
+end
+local function tweenValuesCompatible(startValue,goalValue)
+    if type(startValue)~=type(goalValue) then return false end
+    if type(startValue)=="number" or type(startValue)=="boolean" then return true end
+    if type(startValue)~="table" then return false end
+    local startKind=rawget(startValue,"_darkzType")
+    if startKind~=rawget(goalValue,"_darkzType") then return false end
+    if startKind=="EnumItem" then return startValue._enumType==goalValue._enumType end
+    return tweenValueSupported(startValue)
+end
+local function tweenInterpolate(startValue,goalValue,alpha)
+    if type(startValue)=="number" then return startValue+(goalValue-startValue)*alpha end
+    if type(startValue)=="boolean" then return alpha>=1 and goalValue or startValue end
+    local kind=rawget(startValue,"_darkzType")
+    if kind=="Vector2" or kind=="Vector3" or kind=="Color3" or kind=="CFrame" then
+        return startValue:Lerp(goalValue,alpha)
+    end
+    if kind=="UDim" then
+        return UDim.new(startValue.Scale+(goalValue.Scale-startValue.Scale)*alpha,
+            startValue.Offset+(goalValue.Offset-startValue.Offset)*alpha)
+    end
+    if kind=="UDim2" then
+        return UDim2.new(
+            startValue.X.Scale+(goalValue.X.Scale-startValue.X.Scale)*alpha,
+            startValue.X.Offset+(goalValue.X.Offset-startValue.X.Offset)*alpha,
+            startValue.Y.Scale+(goalValue.Y.Scale-startValue.Y.Scale)*alpha,
+            startValue.Y.Offset+(goalValue.Y.Offset-startValue.Y.Offset)*alpha)
+    end
+    if kind=="EnumItem" then return alpha>=1 and goalValue or startValue end
+    error("[DARKZ] unsupported tween value type")
+end
+local function tweenHasConflict(first,second)
+    if first.Instance~=second.Instance then return false end
+    for property in pairs(first._goals) do
+        if second._goals[property]~=nil then return true end
+    end
+    return false
+end
+function TweenMethods:GetPropertyChangedSignal(property)
+    assert(property=="PlaybackState","[DARKZ] Tween only exposes PlaybackState as a modeled property signal")
+    return self._playbackStateChanged
+end
+function TweenMethods:Play()
+    assert(not self._destroyed,"[DARKZ] cannot play a destroyed Tween")
+    assert(not self.Instance._destroyed,"[DARKZ] cannot play a Tween whose target was destroyed")
+    if self.PlaybackState==Enum.PlaybackState.Playing or self.PlaybackState==Enum.PlaybackState.Delayed then return end
+    if self.PlaybackState==Enum.PlaybackState.Paused then
+        activeTweenSet[self]=true
+        table.insert(activeTweens,self)
+        tweenSetState(self,Enum.PlaybackState.Playing)
+        return
+    end
+    local conflicts={}
+    for _,other in ipairs(activeTweens) do
+        if other~=self and tweenHasConflict(other,self) then table.insert(conflicts,other) end
+    end
+    for _,other in ipairs(conflicts) do tweenFinish(other,Enum.PlaybackState.Cancelled) end
+    self._startValues={}
+    for property in pairs(self._goals) do
+        self._startValues[property]=self.Instance[property]
+    end
+    self._elapsed=0
+    activeTweenSet[self]=true
+    table.insert(activeTweens,self)
+    local info=tweenInfoValues[self.TweenInfo]
+    tweenSetState(self,info.DelayTime>0 and Enum.PlaybackState.Delayed or Enum.PlaybackState.Playing)
+end
+function TweenMethods:Pause()
+    if self.PlaybackState~=Enum.PlaybackState.Playing then return end
+    tweenRemoveActive(self)
+    tweenSetState(self,Enum.PlaybackState.Paused)
+end
+function TweenMethods:Cancel()
+    if self._destroyed then return end
+    tweenFinish(self,Enum.PlaybackState.Cancelled)
+    self._elapsed=0
+    self._startValues=nil
+end
+function TweenMethods:Destroy()
+    if self._destroyed then return end
+    self:Cancel()
+    self._destroyed=true
+    self.Completed:Destroy()
+    self._playbackStateChanged:Destroy()
+end
+rawset(tweenService,"GetValue",function(_,alpha,style,direction)
+    assert(type(alpha)=="number" and alpha==alpha and alpha~=math.huge and alpha~=-math.huge,
+        "TweenService:GetValue alpha must be finite")
+    assert(isType(style,"EnumItem") and style._enumType=="EasingStyle","GetValue expects EasingStyle")
+    assert(isType(direction,"EnumItem") and direction._enumType=="EasingDirection","GetValue expects EasingDirection")
+    return easingValue(alpha,style,direction)
+end)
+rawset(tweenService,"Create",function(_,instance,tweenInfo,propertyTable)
+    assert(type(instance)=="table" and instance._properties~=nil and not instance._destroyed,
+        "TweenService:Create expects a live Instance")
+    assert(isType(tweenInfo,"TweenInfo"),"TweenService:Create expects TweenInfo")
+    assert(type(propertyTable)=="table","TweenService:Create expects a property dictionary")
+    local goals={}
+    local goalCount=0
+    for property,goal in pairs(propertyTable) do
+        assert(type(property)=="string","Tween goal property keys must be strings")
+        assert(findDescriptor(instance.ClassName,property),"[DARKZ] cannot tween unknown property "..property)
+        validateProperty(instance.ClassName,property,goal)
+        local startValue=instance[property]
+        assert(startValue~=nil and tweenValuesCompatible(startValue,goal),
+            "[DARKZ] unsupported or incompatible tween value for "..property)
+        goals[property]=goal
+        goalCount+=1
+    end
+    assert(goalCount>0,"TweenService:Create requires at least one goal property")
+    local tween=setmetatable({
+        _darkzType="Tween",Instance=instance,TweenInfo=tweenInfo,_goals=goals,
+        _playbackState=Enum.PlaybackState.Begin,_elapsed=0,_startValues=nil,_destroyed=false,
+        Completed=Signal.new(),_playbackStateChanged=Signal.new()
+    },TweenMeta)
+    return tween
+end)
+stepTweens=function(dt)
+    local snapshot=table.clone(activeTweens)
+    for _,tween in ipairs(snapshot) do
+        if activeTweenSet[tween] and not tween._destroyed then
+            if tween.Instance._destroyed then
+                tweenFinish(tween,Enum.PlaybackState.Cancelled)
+            else
+                local info=tweenInfoValues[tween.TweenInfo]
+                tween._elapsed+=dt
+                if tween._elapsed<info.DelayTime then
+                    tweenSetState(tween,Enum.PlaybackState.Delayed)
+                else
+                    tweenSetState(tween,Enum.PlaybackState.Playing)
+                    local runElapsed=tween._elapsed-info.DelayTime
+                    local duration=info.Time
+                    local repeatCount=info.RepeatCount
+                    local cycleCount=repeatCount<0 and math.huge or repeatCount+1
+                    local completed=false
+                    local cycleIndex=0
+                    local phase=1
+                    if duration==0 then
+                        completed=true
+                        cycleIndex=cycleCount==math.huge and 0 or cycleCount-1
+                    elseif cycleCount~=math.huge and runElapsed>=duration*cycleCount then
+                        completed=true
+                        cycleIndex=cycleCount-1
+                        phase=1
+                    else
+                        cycleIndex=math.floor(runElapsed/duration)
+                        phase=(runElapsed-cycleIndex*duration)/duration
+                    end
+                    local eased=easingValue(phase,info.EasingStyle,info.EasingDirection)
+                    if info.Reverses and cycleIndex%2==1 then eased=1-eased end
+                    local ok,err=pcall(function()
+                        for property,goal in pairs(tween._goals) do
+                            tween.Instance[property]=tweenInterpolate(tween._startValues[property],goal,eased)
+                        end
+                    end)
+                    if not ok then
+                        safeWarn("Tween update failed: "..tostring(err))
+                        tweenFinish(tween,Enum.PlaybackState.Cancelled)
+                    elseif completed then
+                        tweenFinish(tween,Enum.PlaybackState.Completed)
+                    end
+                end
+            end
+        end
+    end
+end
+cancelTweensForInstance=function(instance)
+    local snapshot=table.clone(activeTweens)
+    for _,tween in ipairs(snapshot) do
+        if tween.Instance==instance then tweenFinish(tween,Enum.PlaybackState.Cancelled) end
+    end
+end
+
 rawset(runService,"IsClient",function() return false end)
 rawset(runService,"IsServer",function() return true end)
 rawset(runService,"IsStudio",function() return false end)
