@@ -2,7 +2,8 @@ print("DARKZ Build 004 Instance family behavior tests")
 
 for _, capability in ipairs({
     "PVInstancePivotAPI", "ModelBoundingBoxAPI", "BasePartPivotOffset", "AttachmentWorldSpaceAPI",
-    "BasePartClosestPointBlockGeometry"
+    "BasePartClosestPointBlockGeometry", "BasePartJointTopology", "BasePartBreakJoints",
+    "ModelCanonicalScaling", "ModelScaleSupportedDescendants"
 }) do
     assert(DARKZ_CAPABILITIES[capability] == true, "missing Instance-family capability: " .. capability)
 end
@@ -90,6 +91,100 @@ assert(first.CFrame.Position == Vector3.new(30, 1, 2))
 model:MoveTo(Vector3.new(40, 2, 3))
 assert(model:GetPivot().Position == Vector3.new(40, 2, 3))
 assert((second.CFrame.Position - first.CFrame.Position) == Vector3.new(4, 0, 0))
+
+-- Model canonical scaling is relative to the original scale and centered on
+-- the model pivot. The current tested descendant subset is BasePart geometry,
+-- BasePart PivotOffset, Attachment offsets and nested Model scale metadata.
+local scaleModel = Instance.new("Model")
+scaleModel.WorldPivot = CFrame.new(0, 0, 0)
+scaleModel.Parent = Workspace
+local scalePart = Instance.new("Part")
+scalePart.CFrame = CFrame.new(2, 0, 0)
+scalePart.Size = Vector3.new(2, 4, 6)
+scalePart.PivotOffset = CFrame.new(0, 1, 0)
+scalePart.Parent = scaleModel
+local scaleAttachment = Instance.new("Attachment")
+scaleAttachment.CFrame = CFrame.new(1, 0, 0)
+scaleAttachment.Parent = scalePart
+assert(scaleModel:GetScale() == 1)
+local originalScalePivot = scaleModel:GetPivot()
+scaleModel:ScaleTo(2)
+assert(scaleModel:GetScale() == 2)
+assert(scalePart.CFrame.Position == Vector3.new(4, 0, 0))
+assert(scalePart.Size == Vector3.new(4, 8, 12))
+assert(scalePart.PivotOffset.Position == Vector3.new(0, 2, 0))
+assert(scaleAttachment.Position == Vector3.new(2, 0, 0))
+assert(scaleModel:GetPivot() == originalScalePivot, "ScaleTo preserves the model pivot")
+scaleModel:ScaleTo(0.5)
+assert(scaleModel:GetScale() == 0.5, "ScaleTo targets a canonical absolute scale")
+assert(scalePart.CFrame.Position == Vector3.new(1, 0, 0))
+assert(scalePart.Size == Vector3.new(1, 2, 3))
+assert(scalePart.PivotOffset.Position == Vector3.new(0, 0.5, 0))
+assert(scaleAttachment.Position == Vector3.new(0.5, 0, 0))
+assert(not pcall(function() scaleModel:ScaleTo(0) end), "zero scale is invalid")
+assert(not pcall(function() scaleModel:ScaleTo(-1) end), "negative scale is invalid")
+assert(not pcall(function() scaleModel:ScaleTo(math.huge) end), "infinite scale is invalid")
+assert(not pcall(function() scaleModel:ScaleTo(0/0) end), "NaN scale is invalid")
+local scaleClone = scaleModel:Clone()
+assert(scaleClone:GetScale() == 0.5, "Clone preserves the model canonical scale")
+scaleClone:Destroy()
+scaleModel:Destroy()
+
+-- Rigid joint queries use the modeled joint graph, not a physics solver.
+local rig = Instance.new("Model")
+rig.Parent = Workspace
+local rigA = Instance.new("Part")
+local rigB = Instance.new("Part")
+local rigC = Instance.new("Part")
+rigA.Parent = rig
+rigB.Parent = rig
+rigC.Parent = rig
+local weldAB = Instance.new("Weld")
+weldAB.Part0 = rigA
+weldAB.Part1 = rigB
+weldAB.Parent = rig
+local motorBC = Instance.new("Motor6D")
+motorBC.Part0 = rigB
+motorBC.Part1 = rigC
+motorBC.Parent = rig
+local attachA = Instance.new("Attachment", rigA)
+local attachC = Instance.new("Attachment", rigC)
+local hingeAC = Instance.new("HingeConstraint")
+hingeAC.Attachment0 = attachA
+hingeAC.Attachment1 = attachC
+hingeAC.Parent = rig
+local immediateParts = rigA:GetConnectedParts()
+assert(#immediateParts == 1 and immediateParts[1] == rigB,
+    "non-recursive query returns only directly rigidly connected parts")
+local assemblyParts = rigA:GetConnectedParts(true)
+assert(#assemblyParts == 2 and assemblyParts[1] == rigB and assemblyParts[2] == rigC,
+    "recursive query follows Weld and Motor6D connections")
+local connectedJoints = rigA:GetJoints()
+assert(#connectedJoints == 2 and table.find(connectedJoints, weldAB) and table.find(connectedJoints, hingeAC),
+    "GetJoints includes active rigid joints and constraints")
+assert(not table.find(rigA:GetConnectedParts(true), rigC) == false,
+    "articulated HingeConstraint is not treated as a rigid joint")
+assert(not pcall(function() rigA:GetConnectedParts("yes") end), "recursive argument must be boolean")
+assert(rigB:GetConnectedParts(true)[1] == rigA or rigB:GetConnectedParts(true)[1] == rigC)
+rigA:BreakJoints()
+assert(weldAB._destroyed and hingeAC._destroyed)
+assert(#rigA:GetJoints() == 0 and #rigA:GetConnectedParts(true) == 0)
+assert(#rigB:GetConnectedParts(true) == 1 and rigB:GetConnectedParts(true)[1] == rigC,
+    "BreakJoints removes only joints connected directly to the receiver")
+local detachedRig = Instance.new("Model")
+local detachedA = Instance.new("Part")
+local detachedB = Instance.new("Part")
+detachedA.Parent = detachedRig
+detachedB.Parent = detachedRig
+local detachedWeld = Instance.new("WeldConstraint")
+detachedWeld.Part0 = detachedA
+detachedWeld.Part1 = detachedB
+detachedWeld.Parent = detachedRig
+assert(#detachedA:GetJoints() == 0 and #detachedA:GetConnectedParts(true) == 0,
+    "joints outside Workspace are not considered active")
+detachedRig:Destroy()
+rig:Destroy()
+assert(rigC._destroyed and rigB._destroyed)
 
 -- Attachment contract: local aliases map to CFrame and world-space properties
 -- resolve through the nearest ancestor Attachment or PVInstance.
