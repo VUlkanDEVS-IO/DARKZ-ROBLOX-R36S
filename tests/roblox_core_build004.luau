@@ -232,6 +232,20 @@ DARKZ_STEP(0)
 assert(timeoutResult == "pending")
 DARKZ_STEP(0.25)
 assert(timeoutResult == nil)
+local cancelledWaitForChildResult = "pending"
+local waitForChildThread = task.spawn(function()
+    cancelledWaitForChildResult = waitRoot:WaitForChild("CancelledWait", 10)
+end)
+DARKZ_STEP(0)
+assert(#waitRoot.ChildAdded._connections == 1 and DARKZ_PENDING_TASKS() == 1)
+task.cancel(waitForChildThread)
+assert(#waitRoot.ChildAdded._connections == 0 and DARKZ_PENDING_TASKS() == 0,
+    "cancelling timed WaitForChild disconnects ChildAdded and cancels its timer")
+local lateChild = Instance.new("Folder")
+lateChild.Name = "CancelledWait"
+lateChild.Parent = waitRoot
+DARKZ_STEP(10)
+assert(cancelledWaitForChildResult == "pending", "cancelled WaitForChild must not resume later")
 local noTimeoutResult
 task.spawn(function() noTimeoutResult = waitRoot:WaitForChild("NoTimeout") end)
 DARKZ_STEP(0)
