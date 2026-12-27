@@ -211,7 +211,9 @@ ContextActionService:SetImage("DARKZ_TEST_ACTION", "rbxassetid://1")
 ContextActionService:SetPosition("DARKZ_TEST_ACTION", UDim2.fromOffset(8, 9))
 local actionInfo = ContextActionService:GetBoundActionInfo("DARKZ_TEST_ACTION")
 assert(actionInfo.title == "Interact" and actionInfo.image == "rbxassetid://1")
-assert(actionInfo.position == UDim2.fromOffset(8, 9) and #actionInfo.inputTypes == 2)
+assert(actionInfo.position.X.Scale == 0 and actionInfo.position.X.Offset == 8
+    and actionInfo.position.Y.Scale == 0 and actionInfo.position.Y.Offset == 9)
+assert(#actionInfo.inputTypes == 2 and actionInfo.priorityLevel == 0)
 local allActions = ContextActionService:GetAllBoundActionInfo()
 assert(allActions.DARKZ_TEST_ACTION ~= nil)
 ContextActionService:BindActionAtPriority("DARKZ_TEST_ACTION", function() return Enum.ContextActionResult.Pass end,
