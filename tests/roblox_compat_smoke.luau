@@ -92,13 +92,15 @@ module.Source="return {Answer=40+2, Label='loaded'}"
 local moduleA=require(module)
 local moduleB=require(module)
 assert(moduleA==moduleB and moduleA.Answer==42 and moduleA.Label=="loaded")
-scriptRuns=0
+local scriptTarget=Instance.new("Folder")
+scriptTarget.Parent=game:GetService("ReplicatedStorage")
 local scriptObject=Instance.new("Script")
-scriptObject.Source="scriptRuns = scriptRuns + 1"
-scriptRuns=0
+scriptObject.Source="script.Parent:SetAttribute('ScriptRuns', (script.Parent:GetAttribute('ScriptRuns') or 0) + 1)"
+scriptObject.Parent=scriptTarget
 DARKZ_RUN_SCRIPT(scriptObject)
 DARKZ_STEP(0)
-assert(scriptRuns==1)
+assert(scriptTarget:GetAttribute("ScriptRuns")==1)
+scriptTarget:Destroy()
 
 -- Deterministic cooperative scheduler and cancellation.
 local order={}
