@@ -151,6 +151,8 @@ local destroyingCount=0
 local destroyingConnection=nested.Destroying:Connect(function() destroyingCount+=1 end)
 nested:Destroy()
 nested:Destroy()
+assert(destroyingCount==0,"Destroying is deferred in the default signal mode")
+DARKZ_STEP(0)
 assert(destroyingCount==1 and nested.Parent==nil and #nested:GetChildren()==0)
 assert(not pcall(function() nested.Parent=folder end))
 destroyingConnection:Disconnect()
