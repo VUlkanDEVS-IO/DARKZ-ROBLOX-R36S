@@ -226,8 +226,11 @@ Vector2int16.zero=Vector2int16.new(0,0)
 
 local Vector3 = {}
 local Vector3Mt = {}
-function Vector3.new(x,y,z) return setmetatable({_darkzType="Vector3",X=float32(x or 0),Y=float32(y or 0),Z=float32(z or 0)},Vector3Mt) end
+function Vector3.new(x,y,z) return setmetatable({_darkzType="Vector3",_x=float32(x or 0),_y=float32(y or 0),_z=float32(z or 0)},Vector3Mt) end
 function Vector3Mt.__index(v,key)
+    if key=="X" then return rawget(v,"_x") end
+    if key=="Y" then return rawget(v,"_y") end
+    if key=="Z" then return rawget(v,"_z") end
     if key=="Magnitude" then return math.sqrt(v.X*v.X+v.Y*v.Y+v.Z*v.Z) end
     if key=="Unit" then local m=math.sqrt(v.X*v.X+v.Y*v.Y+v.Z*v.Z); return m==0 and Vector3.new() or Vector3.new(v.X/m,v.Y/m,v.Z/m) end
     local member=Vector3[key]
