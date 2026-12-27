@@ -8,7 +8,7 @@ for _, capability in ipairs({
     "TweenInfoValidation", "TweenPlaybackLifecycle", "TweenConflictCancellation",
     "TweenServiceSmoothDampSubset", "TweenTaskStartTiming",
     "TweenServiceCFrameSmoothDamp", "TweenServiceFullCreateTypes",
-    "TweenServiceFullGetValueContract", "TweenReadonlyConfiguration"
+    "TweenServiceFullGetValueContract", "TweenReadonlyConfiguration", "TweenInstanceInheritance"
 }) do
     assert(DARKZ_CAPABILITIES[capability] == true, "missing service capability: " .. capability)
 end
@@ -321,8 +321,19 @@ local tweenPart = Instance.new("Part", Workspace)
 tweenPart.Transparency = 0
 local tweenCompletedState = nil
 local tween = TweenService:Create(tweenPart, TweenInfo.new(2, Enum.EasingStyle.Linear), {Transparency = 1})
+assert(tween.ClassName=="Tween" and tween:IsA("Tween") and tween:IsA("TweenBase")
+    and tween:IsA("Instance") and tween:IsA("Object"),"Create returns a Tween Instance in the documented class hierarchy")
+assert(tween.Name=="Tween" and tween.Parent==nil and tween:GetFullName()=="Tween")
+local tweenFolder=Instance.new("Folder")
+tween.Parent=tweenFolder
+assert(tween:GetFullName()=="Folder.Tween" and tweenFolder:GetChildren()[1]==tween)
+tween.Parent=nil
+tweenFolder:Destroy()
+assert(not pcall(function() Instance.new("Tween") end),"Tween is not directly creatable")
+assert(not pcall(function() Instance.new("TweenBase") end),"TweenBase is not directly creatable")
 assert(tween.Instance == tweenPart and tween.TweenInfo.Time == 2)
 assert(tween.PlaybackState == Enum.PlaybackState.Begin)
+assert(tween.Archivable==false and tween:Clone()==nil)
 assert(not pcall(function() tween.Instance = Instance.new("Part") end),"Tween.Instance is read-only")
 assert(not pcall(function() tween.TweenInfo = TweenInfo.new(4) end),"Tween.TweenInfo is read-only")
 assert(not pcall(function() tween.PlaybackState = Enum.PlaybackState.Completed end),"Tween.PlaybackState is read-only")
@@ -357,6 +368,7 @@ DARKZ_STEP(2)
 assert(tween.PlaybackState==Enum.PlaybackState.Completed and completedEvents==3,
     "Play after Completed starts a fresh playback")
 tween:Destroy()
+assert(tween._destroyed and not pcall(function() tween:Play() end),"Destroy turns the Tween into a destroyed Instance")
 assert(completedEvents==3,"Destroy after completion does not emit a duplicate Cancelled event")
 
 -- Empty goal dictionaries still create a valid no-op Tween with normal lifecycle.
