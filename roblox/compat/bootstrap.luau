@@ -1008,7 +1008,9 @@ local function makeObject(className,name)
         end
         if key=="Parent" then
             if self._parentLocked and not rawget(self,"_destroyInternal") then
-                error("The Parent property of "..self.ClassName.." is locked, current parent: "
+                local lockedName=self:GetFullName()
+                if self.Parent==game then lockedName=self.Name end
+                error("The Parent property of "..lockedName.." is locked, current parent: "
                     ..(self.Parent and self.Parent.Name or "NULL")..", new parent "..(value and value.Name or "NULL"),0)
             end
             local old=self._parent
@@ -1600,6 +1602,7 @@ function objectMethods:ClearAllChildren()
 end
 function objectMethods:Destroy()
     if self._destroyed or self._destroying then return end
+    local originalChildren=table.clone(self._children)
     self._destroying=true
     self._parentLocked=true
     immediateSignalDepth+=1
@@ -1607,11 +1610,14 @@ function objectMethods:Destroy()
     if destroyTween and self:IsA("Tween") then destroyTween(self) end
     if cancelTweensForInstance then cancelTweensForInstance(self) end
     if stopScript then stopScript(self) end
-    -- Roblox detaches the root (and emits the subtree removal notifications)
-    -- before recursively destroying its remaining children.
+    -- Detach the root first, then destroy the original child snapshot even if
+    -- a DescendantRemoving callback moved one of those children elsewhere.
     rawset(self,"_destroyInternal",true)
     self.Parent=nil
     rawset(self,"_destroyInternal",nil)
+    for _,child in ipairs(originalChildren) do
+        if not child._destroyed then child:Destroy() end
+    end
     self:ClearAllChildren()
     self._destroyed=true
     self._destroying=false
