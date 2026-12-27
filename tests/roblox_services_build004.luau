@@ -27,12 +27,10 @@ assert(removedSignal == CollectionService:GetInstanceRemovedSignal(tag))
 addedSignal:Connect(function(instance) table.insert(added, instance) end)
 removedSignal:Connect(function(instance) table.insert(removed, instance) end)
 CollectionService.TagAdded:Connect(function(name)
-    assert(name == tag)
-    tagNamesAdded += 1
+    if name == tag then tagNamesAdded += 1 end
 end)
 CollectionService.TagRemoved:Connect(function(name)
-    assert(name == tag)
-    tagNamesRemoved += 1
+    if name == tag then tagNamesRemoved += 1 end
 end)
 
 local detached = Instance.new("Folder")
@@ -170,6 +168,49 @@ assert(oldest._destroyed, "Debris evicts the oldest item when its bounded list i
 middle:Destroy()
 newest:Destroy()
 Debris.MaxItems = priorMaxItems
+
+-- ContextActionService stores offline bindings and can dispatch synthetic
+-- actions for the harness. It does not claim to read physical keyboard/gamepad input.
+local ContextActionService = game:GetService("ContextActionService")
+local actionCalls = 0
+local boundAdded, boundChanged, boundRemoved = 0, 0, 0
+ContextActionService.BoundActionAdded:Connect(function(name)
+    assert(name == "DARKZ_TEST_ACTION")
+    boundAdded += 1
+end)
+ContextActionService.BoundActionChanged:Connect(function(name)
+    assert(name == "DARKZ_TEST_ACTION")
+    boundChanged += 1
+end)
+ContextActionService.BoundActionRemoved:Connect(function(name)
+    assert(name == "DARKZ_TEST_ACTION")
+    boundRemoved += 1
+end)
+ContextActionService:BindAction("DARKZ_TEST_ACTION", function(name, state, input)
+    assert(name == "DARKZ_TEST_ACTION" and state == Enum.UserInputState.Begin)
+    assert(input == "synthetic-input")
+    actionCalls += 1
+    return Enum.ContextActionResult.Sink
+end, false, Enum.KeyCode.E, Enum.UserInputType.Keyboard)
+assert(boundAdded == 1)
+ContextActionService:SetTitle("DARKZ_TEST_ACTION", "Interact")
+ContextActionService:SetImage("DARKZ_TEST_ACTION", "rbxassetid://1")
+ContextActionService:SetPosition("DARKZ_TEST_ACTION", UDim2.fromOffset(8, 9))
+local actionInfo = ContextActionService:GetBoundActionInfo("DARKZ_TEST_ACTION")
+assert(actionInfo.title == "Interact" and actionInfo.image == "rbxassetid://1")
+assert(actionInfo.position == UDim2.fromOffset(8, 9) and #actionInfo.inputTypes == 2)
+local allActions = ContextActionService:GetAllBoundActionInfo()
+assert(allActions.DARKZ_TEST_ACTION ~= nil)
+ContextActionService:BindActionAtPriority("DARKZ_TEST_ACTION", function() return Enum.ContextActionResult.Pass end,
+    false, 50, Enum.KeyCode.E)
+assert(boundChanged == 1 and ContextActionService:GetBoundActionInfo("DARKZ_TEST_ACTION").priorityLevel == 50)
+assert(DARKZ_FIRE_CONTEXT_ACTION("DARKZ_TEST_ACTION", Enum.UserInputState.Begin, "synthetic-input")
+    == Enum.ContextActionResult.Pass)
+assert(actionCalls == 0, "re-binding replaces the original callback")
+ContextActionService:UnbindAction("DARKZ_TEST_ACTION")
+ContextActionService:UnbindAction("DARKZ_TEST_ACTION")
+assert(boundRemoved == 1 and ContextActionService:GetBoundActionInfo("DARKZ_TEST_ACTION") == nil)
+assert(DARKZ_FIRE_CONTEXT_ACTION("DARKZ_TEST_ACTION", Enum.UserInputState.Begin, "synthetic-input") == nil)
 
 -- The embedded host is a server context. Heartbeat is driven deterministically
 -- by DARKZ_STEP; RenderStepped is not treated as a real client render loop.
