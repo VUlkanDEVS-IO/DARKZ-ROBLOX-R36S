@@ -433,7 +433,12 @@ local properties = {
         TopSurface={kind="enum",enum="SurfaceType",default=nil,optional=true},BottomSurface={kind="enum",enum="SurfaceType",default=nil,optional=true}},
     Part={Shape={kind="enum",enum="PartType",default=Enum.PartType.Block}},
     MeshPart={MeshId={kind="string",default=""},TextureID={kind="string",default=""}},
-    Attachment={CFrame={kind="CFrame",default=CFrame.identity},Visible={kind="boolean",default=false}},
+    Attachment={CFrame={kind="CFrame",default=CFrame.identity},Position={kind="Vector3",default=Vector3.new()},
+        Orientation={kind="Vector3",default=Vector3.new()},Axis={kind="Vector3",default=Vector3.xAxis},
+        SecondaryAxis={kind="Vector3",default=Vector3.yAxis},WorldCFrame={kind="CFrame",default=nil,optional=true},
+        WorldPosition={kind="Vector3",default=nil,optional=true},WorldOrientation={kind="Vector3",default=nil,optional=true},
+        WorldAxis={kind="Vector3",default=nil,optional=true},WorldSecondaryAxis={kind="Vector3",default=nil,optional=true},
+        Visible={kind="boolean",default=false}},
     JointInstance={Part0={kind="optionalInstance",instanceClass="BasePart",default=nil},
         Part1={kind="optionalInstance",instanceClass="BasePart",default=nil},C0={kind="CFrame",default=CFrame.identity},C1={kind="CFrame",default=CFrame.identity}},
     Motor6D={Transform={kind="CFrame",default=CFrame.identity},MaxVelocity={kind="number",default=0.1,min=0},DesiredAngle={kind="number",default=0}},
@@ -806,6 +811,15 @@ local function makeObject(className,name)
                 local nextFrame=self._properties.CFrame + (value-self._properties.CFrame.Position)
                 self._properties.CFrame=nextFrame
                 for _,changedKey in ipairs({"Position","CFrame"}) do
+                    local signal=self._propertySignals[changedKey]; if signal then signal:Fire() end
+                    self.Changed:Fire(changedKey)
+                end
+                return
+            end
+            if key=="CFrame" and classIsA(self._className,"Attachment") then
+                self._properties.CFrame=value
+                for _,changedKey in ipairs({"CFrame","Position","Orientation","Axis","SecondaryAxis",
+                    "WorldCFrame","WorldPosition","WorldOrientation","WorldAxis","WorldSecondaryAxis"}) do
                     local signal=self._propertySignals[changedKey]; if signal then signal:Fire() end
                     self.Changed:Fire(changedKey)
                 end
