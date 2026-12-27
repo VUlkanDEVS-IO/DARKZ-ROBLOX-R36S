@@ -22,51 +22,472 @@
     "parenting": {
       "descendant_removing": "before the hierarchy changes; moved subtree emitted parent-first",
       "child_removed": "after Parent changes, before the new-parent notifications",
-      "ancestry_changed": "fired on the moved instance and each descendant; arguments identify the moved root and its new Parent",
+      "ancestry_changed": "each instance in the moved subtree receives AncestryChanged(rootThatMoved, newParent)",
       "child_added": "after the new Parent is assigned",
       "descendant_added": "after insertion; emitted for every new descendant in parent-first order",
       "shared_ancestor_filtering": "ancestors that continue to contain the subtree do not receive false descendant leave/enter events",
-      "reentrancy": "Parent changes on the moved subtree are blocked during DescendantRemoving callbacks"
+      "reentrancy": "Parent changes on nodes in the moved subtree are rejected during the synchronous ancestry event transaction"
     },
     "destroy": "fires Destroying, destroys children, unparents the instance, locks Parent, and disconnects its signals",
-    "clone": "returns nil for a non-Archivable root and skips non-Archivable descendants",
+    "clone": "returns nil for a non-Archivable root, skips non-Archivable descendants, and copies modeled properties, attributes and tags",
     "attributes": "typed modeled values, AttributeChanged, GetAttributeChangedSignal, GetAttributes",
-    "tags": "Instance AddTag/RemoveTag/HasTag/GetTags and CollectionService offline subset",
+    "tags": "Instance AddTag/RemoveTag/HasTag/GetTags; CollectionService AddTag/RemoveTag/HasTag/GetTagged and tag-added/tag-removed signals",
     "lookup": "direct child member lookup, FindFirstChild, FindFirstChildOfClass, FindFirstChildWhichIsA, FindFirstDescendant, ancestry queries, GetFullName",
-    "wait_for_child": "existing-child lookup, ChildAdded waiting, and scheduler timeout"
+    "wait_for_child": "WaitForChild returns existing children, suspends on ChildAdded, and supports a scheduler timeout",
+    "lifecycle": "Destroy fires Destroying, destroys descendants, removes the instance from its parent, locks Parent and disconnects signals"
   },
   "classes": [
-    {"name":"Instance","inherits":"Object","status":"partial","tested_members":["Name","Parent","Archivable","IsA","GetChildren","GetDescendants","FindFirstChild","FindFirstChildOfClass","FindFirstChildWhichIsA","FindFirstDescendant","FindFirstAncestor","FindFirstAncestorOfClass","FindFirstAncestorWhichIsA","IsAncestorOf","IsDescendantOf","GetFullName","AddTag","RemoveTag","HasTag","GetTags","GetAttribute","SetAttribute","GetAttributes","GetAttributeChangedSignal","GetPropertyChangedSignal","WaitForChild","ClearAllChildren","Clone","Destroy"],"tests":"tests/roblox_core_build004.luau"},
-    {"name":"DataModel","inherits":"Instance","status":"partial","tested_members":["GetService","FindService","IsLoaded","Loaded","BindToClose"],"tests":"tests/roblox_compat_smoke.luau"},
-    {"name":"Workspace","inherits":"WorldRoot","status":"partial","tested_members":["Gravity","FallenPartsDestroyHeight","CurrentCamera"],"tests":"tests/roblox_core_build004.luau"},
-    {"name":"BasePart","inherits":"PVInstance","status":"partial","tested_members":["Anchored","CanCollide","CanTouch","CanQuery","Size","Position","CFrame","Color","Material","Transparency","Reflectance"],"tests":"tests/roblox_core_build004.luau"},
-    {"name":"Model","inherits":"PVInstance","status":"partial","tested_members":["PrimaryPart","WorldPivot"],"tests":"tests/roblox_core_build004.luau"},
-    {"name":"Attachment","inherits":"Instance","status":"partial","tested_members":["CFrame","Position","Orientation","Axis","SecondaryAxis","Visible"],"tests":"tests/roblox_core_build004.luau"},
-    {"name":"Constraint","inherits":"Instance","status":"partial","tested_members":["Enabled","Visible","Attachment0","Attachment1"],"tests":"tests/roblox_core_build004.luau"},
-    {"name":"HingeConstraint","inherits":"Constraint","status":"partial","tested_members":["ActuatorType","LimitsEnabled","LowerAngle","UpperAngle","AngularVelocity","MotorMaxTorque","ServoMaxTorque","TargetAngle"],"tests":"tests/roblox_core_build004.luau"},
-    {"name":"WeldConstraint","inherits":"Instance","status":"partial","tested_members":["Enabled","Part0","Part1"],"tests":"tests/roblox_core_build004.luau"},
-    {"name":"ProximityPrompt","inherits":"Instance","status":"partial","tested_members":["ActionText","ObjectText","HoldDuration","MaxActivationDistance","RequiresLineOfSight","Enabled","KeyboardKeyCode","GamepadKeyCode","Style"],"tests":"tests/roblox_core_build004.luau"},
-    {"name":"ClickDetector","inherits":"Instance","status":"partial","tested_members":["MaxActivationDistance","CursorIcon"],"tests":"tests/roblox_core_build004.luau"},
-    {"name":"ScrollingFrame","inherits":"GuiObject","status":"partial","tested_members":["CanvasPosition","CanvasSize","AutomaticCanvasSize","ScrollingDirection","ScrollingEnabled","ScrollBarThickness"],"tests":"tests/roblox_core_build004.luau"},
-    {"name":"UIGridLayout","inherits":"GuiBase2d","status":"partial","tested_members":["CellPadding","CellSize","FillDirection","FillDirectionMaxCells","SortOrder"],"tests":"tests/roblox_core_build004.luau"},
-    {"name":"UIListLayout","inherits":"GuiBase2d","status":"partial","tested_members":["FillDirection","HorizontalAlignment","VerticalAlignment","SortOrder","Padding"],"tests":"tests/roblox_core_build004.luau"},
-    {"name":"Humanoid","inherits":"Instance","status":"partial","tested_members":["WalkSpeed","JumpPower","JumpHeight","HipHeight","Health","MaxHealth","DisplayName","NameDisplayDistance","AutoRotate","PlatformStand","UseJumpPower","Sit","RigType"],"tests":"tests/roblox_core_build004.luau"},
-    {"name":"Sound","inherits":"Instance","status":"partial","tested_members":["SoundId","Volume","PlaybackSpeed","Looped","Playing","TimePosition","PlayOnRemove"],"tests":"tests/roblox_core_build004.luau"},
-    {"name":"BaseScript","inherits":"LuaSourceContainer","status":"partial","tested_members":["Enabled","Disabled","RunContext"],"tests":"tests/roblox_core_build004.luau"},
-    {"name":"ModuleScript","inherits":"LuaSourceContainer","status":"partial","tested_members":["Source","require cache","cycle guard","error cleanup"],"tests":"tests/roblox_core_build004.luau"},
-    {"name":"BoolValue","inherits":"ValueBase","status":"partial","tested_members":["Value"],"tests":"tests/roblox_core_build004.luau"},
-    {"name":"IntValue","inherits":"NumberValue","status":"partial","tested_members":["integer Value validation"],"tests":"tests/roblox_core_build004.luau"},
-    {"name":"ObjectValue","inherits":"ValueBase","status":"partial","tested_members":["Instance-typed Value"],"tests":"tests/roblox_core_build004.luau"}
+    {
+      "name": "Instance",
+      "inherits": "Object",
+      "status": "partial",
+      "tested_members": [
+        "Name",
+        "Parent",
+        "Archivable",
+        "IsA",
+        "GetChildren",
+        "GetDescendants",
+        "FindFirstChild",
+        "FindFirstChildOfClass",
+        "FindFirstChildWhichIsA",
+        "FindFirstDescendant",
+        "FindFirstAncestor",
+        "FindFirstAncestorOfClass",
+        "FindFirstAncestorWhichIsA",
+        "IsAncestorOf",
+        "IsDescendantOf",
+        "GetFullName",
+        "AddTag",
+        "RemoveTag",
+        "HasTag",
+        "GetTags",
+        "GetAttribute",
+        "SetAttribute",
+        "GetAttributes",
+        "GetAttributeChangedSignal",
+        "GetPropertyChangedSignal",
+        "WaitForChild",
+        "ClearAllChildren",
+        "Clone",
+        "Destroy"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "DataModel",
+      "inherits": "Instance",
+      "status": "partial",
+      "tested_members": [
+        "GetService",
+        "FindService",
+        "IsLoaded",
+        "Loaded",
+        "BindToClose"
+      ],
+      "tests": "tests/roblox_compat_smoke.luau"
+    },
+    {
+      "name": "Workspace",
+      "inherits": "WorldRoot",
+      "status": "partial",
+      "tested_members": [
+        "Gravity",
+        "FallenPartsDestroyHeight",
+        "CurrentCamera"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "BasePart",
+      "inherits": "PVInstance",
+      "status": "partial",
+      "tested_members": [
+        "Anchored",
+        "CanCollide",
+        "CanTouch",
+        "CanQuery",
+        "Size",
+        "Position",
+        "CFrame",
+        "Color",
+        "Material",
+        "Transparency",
+        "Reflectance"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "Model",
+      "inherits": "PVInstance",
+      "status": "partial",
+      "tested_members": [
+        "PrimaryPart",
+        "WorldPivot"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "Attachment",
+      "inherits": "Instance",
+      "status": "partial",
+      "tested_members": [
+        "CFrame",
+        "Position",
+        "Orientation",
+        "Axis",
+        "SecondaryAxis",
+        "Visible"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "Constraint",
+      "inherits": "Instance",
+      "status": "partial",
+      "tested_members": [
+        "Enabled",
+        "Visible",
+        "Attachment0",
+        "Attachment1"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "HingeConstraint",
+      "inherits": "Constraint",
+      "status": "partial",
+      "tested_members": [
+        "ActuatorType",
+        "LimitsEnabled",
+        "LowerAngle",
+        "UpperAngle",
+        "AngularVelocity",
+        "MotorMaxTorque",
+        "ServoMaxTorque",
+        "TargetAngle"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "WeldConstraint",
+      "inherits": "Instance",
+      "status": "partial",
+      "tested_members": [
+        "Enabled",
+        "Part0",
+        "Part1"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "ProximityPrompt",
+      "inherits": "Instance",
+      "status": "partial",
+      "tested_members": [
+        "ActionText",
+        "ObjectText",
+        "HoldDuration",
+        "MaxActivationDistance",
+        "RequiresLineOfSight",
+        "Enabled",
+        "KeyboardKeyCode",
+        "GamepadKeyCode",
+        "Style"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "ClickDetector",
+      "inherits": "Instance",
+      "status": "partial",
+      "tested_members": [
+        "MaxActivationDistance",
+        "CursorIcon"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "ScrollingFrame",
+      "inherits": "GuiObject",
+      "status": "partial",
+      "tested_members": [
+        "CanvasPosition",
+        "CanvasSize",
+        "AutomaticCanvasSize",
+        "ScrollingDirection",
+        "ScrollingEnabled",
+        "ScrollBarThickness"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "UIGridLayout",
+      "inherits": "GuiBase2d",
+      "status": "partial",
+      "tested_members": [
+        "CellPadding",
+        "CellSize",
+        "FillDirection",
+        "FillDirectionMaxCells",
+        "SortOrder"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "UIListLayout",
+      "inherits": "GuiBase2d",
+      "status": "partial",
+      "tested_members": [
+        "FillDirection",
+        "HorizontalAlignment",
+        "VerticalAlignment",
+        "SortOrder",
+        "Padding"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "Humanoid",
+      "inherits": "Instance",
+      "status": "partial",
+      "tested_members": [
+        "WalkSpeed",
+        "JumpPower",
+        "JumpHeight",
+        "HipHeight",
+        "Health",
+        "MaxHealth",
+        "DisplayName",
+        "NameDisplayDistance",
+        "AutoRotate",
+        "PlatformStand",
+        "UseJumpPower",
+        "Sit",
+        "RigType"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "Sound",
+      "inherits": "Instance",
+      "status": "partial",
+      "tested_members": [
+        "SoundId",
+        "Volume",
+        "PlaybackSpeed",
+        "Looped",
+        "Playing",
+        "TimePosition",
+        "PlayOnRemove"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "BaseScript",
+      "inherits": "LuaSourceContainer",
+      "status": "partial",
+      "tested_members": [
+        "Enabled",
+        "Disabled",
+        "RunContext"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "ModuleScript",
+      "inherits": "LuaSourceContainer",
+      "status": "partial",
+      "tested_members": [
+        "Source",
+        "require cache",
+        "cycle guard",
+        "error cleanup"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "BoolValue",
+      "inherits": "ValueBase",
+      "status": "partial",
+      "tested_members": [
+        "Value"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "IntValue",
+      "inherits": "NumberValue",
+      "status": "partial",
+      "tested_members": [
+        "integer Value validation"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "ObjectValue",
+      "inherits": "ValueBase",
+      "status": "partial",
+      "tested_members": [
+        "Instance-typed Value"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "WedgePart",
+      "inherits": "BasePart",
+      "status": "partial",
+      "tested_members": [
+        "BasePart inheritance"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "HingeConstraint",
+      "inherits": "Constraint",
+      "status": "partial",
+      "tested_members": [
+        "Attachment0",
+        "Attachment1",
+        "ActuatorType",
+        "LimitsEnabled",
+        "LowerAngle",
+        "UpperAngle",
+        "AngularVelocity",
+        "MotorMaxTorque",
+        "ServoMaxTorque",
+        "TargetAngle"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "WeldConstraint",
+      "inherits": "Instance",
+      "status": "partial",
+      "tested_members": [
+        "Enabled",
+        "Part0",
+        "Part1"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "ProximityPrompt",
+      "inherits": "Instance",
+      "status": "partial",
+      "tested_members": [
+        "ActionText",
+        "ObjectText",
+        "HoldDuration",
+        "MaxActivationDistance",
+        "RequiresLineOfSight",
+        "Enabled",
+        "KeyboardKeyCode",
+        "GamepadKeyCode",
+        "Style"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "ClickDetector",
+      "inherits": "Instance",
+      "status": "partial",
+      "tested_members": [
+        "MaxActivationDistance"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "ScrollingFrame",
+      "inherits": "GuiObject",
+      "status": "partial",
+      "tested_members": [
+        "CanvasSize",
+        "AutomaticCanvasSize",
+        "ScrollingDirection",
+        "ScrollingEnabled",
+        "ScrollBarThickness"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "UIGridLayout",
+      "inherits": "GuiBase2d",
+      "status": "partial",
+      "tested_members": [
+        "CellSize",
+        "FillDirection",
+        "SortOrder"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "BoolValue",
+      "inherits": "ValueBase",
+      "status": "partial",
+      "tested_members": [
+        "boolean Value validation"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    }
   ],
   "services": [
-    {"name":"CollectionService","status":"partial","tested_members":["AddTag","RemoveTag","HasTag","GetTagged","GetInstanceAddedSignal","GetInstanceRemovedSignal"],"tests":"tests/roblox_core_build004.luau"},
-    {"name":"Lighting","status":"partial","tested_members":["Brightness","ClockTime","TimeOfDay","Ambient","OutdoorAmbient","FogStart","FogEnd","GlobalShadows"],"tests":"tests/roblox_core_build004.luau"},
-    {"name":"RunService","status":"partial","tested_members":["IsClient","IsServer","IsStudio","Heartbeat","RenderStepped"],"notes":"Heartbeat/RenderStepped are modeled signals; there is no real frame renderer."}
+    {
+      "name": "CollectionService",
+      "status": "partial",
+      "tested_members": [
+        "AddTag",
+        "RemoveTag",
+        "HasTag",
+        "GetTagged",
+        "GetInstanceAddedSignal",
+        "GetInstanceRemovedSignal"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "Lighting",
+      "status": "partial",
+      "tested_members": [
+        "Brightness",
+        "ClockTime",
+        "TimeOfDay",
+        "Ambient",
+        "OutdoorAmbient",
+        "FogStart",
+        "FogEnd",
+        "GlobalShadows"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "RunService",
+      "status": "partial",
+      "tested_members": [
+        "IsClient",
+        "IsServer",
+        "IsStudio",
+        "Heartbeat",
+        "RenderStepped"
+      ],
+      "notes": "Heartbeat/RenderStepped are modeled signals; there is no real frame renderer."
+    }
   ],
   "signal_and_task": {
     "status": "tested_subset",
-    "signal_methods": ["Connect","Disconnect","Once","Wait"],
-    "task_methods": ["spawn","defer","delay","wait","cancel"],
+    "signal_methods": [
+      "Connect",
+      "Disconnect",
+      "Once",
+      "Wait"
+    ],
+    "task_methods": [
+      "spawn",
+      "defer",
+      "delay",
+      "wait",
+      "cancel"
+    ],
     "thread_arguments": true,
     "signal_wait_cancellation_disconnects_listener": true,
     "script_threads_cancel_after_current_resume_when_disabled": true,
@@ -82,8 +503,9 @@
     "Roblox authentication and Roblox Player/Studio integration"
   ],
   "verification": {
-    "host_native": "GitHub Actions",
-    "arm64_static_qemu": "GitHub Actions",
+    "host_native": "GitHub Actions run #52129932775: passed",
+    "arm64_static_qemu": "GitHub Actions run #52129932775: passed",
+    "arkos_bundle": "runtime and core suite executed under QEMU; API JSON manifest validated and included",
     "r36s_physical_hardware": "not tested",
     "release_status": "development checkpoint; not a complete Roblox API implementation"
   }
