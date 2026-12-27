@@ -549,7 +549,8 @@ local classParents = {
 }
 local properties = {
     Object={},
-    Instance={Name={kind="string",default="Instance"},Archivable={kind="boolean",default=true}},
+    Instance={Name={kind="string",default="Instance"},Archivable={kind="boolean",default=true},
+        Sandboxed={kind="boolean",default=true}},
     DataModel={PlaceId={kind="number",default=0,min=0},GameId={kind="number",default=0,min=0},JobId={kind="string",default=""},
         PrivateServerId={kind="string",default=""},PrivateServerOwnerId={kind="number",default=0,min=0}},
     Debris={MaxItems={kind="integer",default=1000,min=1}},
@@ -800,6 +801,9 @@ local function makeObject(className,name)
     mt.__index=function(self,key)
         if key=="ClassName" then return self._className end
         if key=="Parent" then return self._parent end
+        if key=="UniqueId" or key=="SourceAssetId" then
+            error("The current thread cannot read '"..key.."' (lacking capability RobloxScript)",0)
+        end
         if key=="Position" and classIsA(self._className,"BasePart") then return self._properties.CFrame.Position end
         if classIsA(self._className,"Attachment") then
             if key=="Position" then return self._properties.CFrame.Position end
@@ -857,7 +861,7 @@ local function makeObject(className,name)
             end
         end
         if type(key)=="string" and string.sub(key,1,1)=="_" then return nil end
-        error(tostring(key).." is not a valid member of "..self._className.." \""..tostring(self.Name).."\"",2)
+        error(tostring(key).." is not a valid member of "..self._className.." \""..tostring(self.Name).."\"",0)
     end
     mt.__newindex=function(self,key,value)
         if key=="ClassName" then error("[DARKZ] ClassName is read-only",2) end
@@ -868,15 +872,16 @@ local function makeObject(className,name)
         if key=="Parent" then
             if self._parentLocked then
                 error("The Parent property of "..self.ClassName.." is locked, current parent: "
-                    ..(self.Parent and self.Parent.Name or "NULL")..", new parent "..(value and value.Name or "NULL"),2)
+                    ..(self.Parent and self.Parent.Name or "NULL")..", new parent "..(value and value.Name or "NULL"),0)
             end
             local old=self._parent
             if old==value then return end
             if value~=nil then
                 assert(type(value)=="table" and value._properties,"[DARKZ] Parent must be an Instance")
-                assert(value~=self,"Attempt to set "..self.ClassName.." as its own parent")
-                assert(not value:IsDescendantOf(self),
-                    "Attempt to set parent of "..self.ClassName.." to "..value:GetFullName().." would result in circular reference")
+                if value==self then error("Attempt to set "..self.ClassName.." as its own parent",0) end
+                if value:IsDescendantOf(self) then
+                    error("Attempt to set parent of "..self.ClassName.." to "..value:GetFullName().." would result in circular reference",0)
+                end
                 assert(not self._destroyed and not self._destroying and not value._destroyed and not value._destroying,"[DARKZ] destroyed instances cannot be parented")
             end
             assert(not rawget(self,"_parentMutation"),"[DARKZ] reentrant Parent mutation is not allowed during ancestry notifications")
@@ -1350,7 +1355,7 @@ function objectMethods:GetDescendants()
     visit(self); return result
 end
 function objectMethods:FindFirstChild(name,recursive)
-    assert(name~=nil,"Argument 1 missing or nil")
+    if name==nil then error("Argument 1 missing or nil",0) end
     assert(type(name)=="string","FindFirstChild expects a name")
     assert(recursive==nil or type(recursive)=="boolean","recursive must be a boolean")
     for _,child in ipairs(self._children) do if child.Name==name then return child end end
@@ -1637,8 +1642,9 @@ end
 Instance={}
 function Instance.new(className,parent)
     assert(type(className)=="string","Instance.new expects a class name")
-    assert(className=="Instance" or classParents[className]~=nil,
-        "Unable to create an Instance of type \"" .. tostring(className) .. "\"")
+    if className~="Instance" and classParents[className]==nil then
+        error("Unable to create an Instance of type \"" .. tostring(className) .. "\"",0)
+    end
     assert(className~="Tween" and className~="TweenBase",
         "[DARKZ] Tween and TweenBase are not creatable; use TweenService:Create()")
     local instance=makeObject(className)
@@ -2416,7 +2422,7 @@ rawset(game,"GetService",function(_,name)
     local service=services[name]
     if service then return service end
     if classParents[name]~=nil then return nil end
-    error("[DARKZ] service is outside the offline compatibility profile: "..name,2)
+    error("'"..name.."' is not a valid Service name",0)
 end)
 rawset(game,"FindService",function(_,name)
     assert(type(name)=="string" and #name>0,"FindService expects a class name")
