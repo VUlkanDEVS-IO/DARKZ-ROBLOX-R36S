@@ -67,12 +67,12 @@ O endpoint de package está criado no Worker, mas devolve HTTP 503 porque R2 ain
 
 The creator workspace is available at `/darkzblox/studio.html`. It uses Three.js r188 for the scene viewport and `luau-web` 1.5.1 for local Luau compilation/execution in WebAssembly.
 
-- The 3D viewport uses a small native WebGL 1.0 renderer (no ES module/CDN import chain for scene boot), with orbit camera, grid, mesh selection and object transforms.
+- Scene rendering uses the official Three.js import map for both `three` and `three/addons/`, pinned to r188 so core and control addons stay on the same version.
 - Scene objects are saved in `Workspace` with transforms and materials.
 - Server scripts are stored under `ServerScriptService`; client scripts under `StarterPlayerScripts`.
 - World requirements currently persist network mode, max players, target device and data persistence settings.
 - The `.dzxp` export is a ZIP containing `project.json`, scene data and Luau files. It is a project package, not a standalone runnable game binary.
-- The in-browser Luau sandbox exposes a basic `print` bridge. It does not yet provide a multiplayer server runtime, Roblox service compatibility, physics replication or native R36S player runtime.
+- The in-browser Luau sandbox loads the official `luau-web` browser bundle from the upstream jsDelivr GitHub CDN and exposes a basic `print` bridge. It does not yet provide a multiplayer server runtime, Roblox service compatibility, physics replication or native R36S player runtime.
 
 ### Game package storage
 
