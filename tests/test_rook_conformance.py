@@ -19,6 +19,9 @@ class RookConformanceAdapterTests(unittest.TestCase):
         source = RUNNER.make_wrapper("log('hello')")
         self.assertIn("task.spawn(function()", source)
         self.assertIn("DARKZ_STEP(1 / 60)", source)
+        self.assertIn("DARKZ_SIGNAL_BEHAVIOR = 'deferred'", source)
+        immediate = RUNNER.make_wrapper("log('immediate')", "immediate")
+        self.assertIn("DARKZ_SIGNAL_BEHAVIOR = 'immediate'", immediate)
         self.assertIn("__DARKZ_ROOK_LOG__", source)
         self.assertIn("log('hello')", source)
 
