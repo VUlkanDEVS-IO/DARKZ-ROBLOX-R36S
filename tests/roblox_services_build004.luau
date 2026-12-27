@@ -252,6 +252,8 @@ assert(math.abs(reversePart.Transparency - 0.5) < 1e-6)
 DARKZ_STEP(0.5)
 assert(reversePart.Transparency == 1)
 DARKZ_STEP(0.5)
+assert(math.abs(reversePart.Transparency - 0.5) < 1e-6)
+DARKZ_STEP(0.5)
 assert(reverseTween.PlaybackState == Enum.PlaybackState.Completed and reversePart.Transparency == 0)
 
 -- A newer Tween cancels an active Tween that writes the same target property.
