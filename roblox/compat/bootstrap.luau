@@ -6,6 +6,7 @@ end
 
 -- Signals -------------------------------------------------------------------
 local enqueueSignalWaiter
+local enqueueSignalCallback
 local signalWaitConnections=setmetatable({}, {__mode="k"})
 local Signal = {}
 Signal.__index = Signal
@@ -38,15 +39,23 @@ function Signal:Once(callback)
 end
 function Signal:Fire(...)
     if self._destroyed then return end
-    local snapshot = table.clone(self._connections)
-    self._firing += 1
-    for _, connection in ipairs(snapshot) do
+    local snapshot=table.clone(self._connections)
+    local args=table.pack(...)
+    self._firing+=1
+    -- Roblox invokes connections in reverse connection order. In deferred
+    -- mode, callbacks run after the current Luau resumption yields.
+    for index=#snapshot,1,-1 do
+        local connection=snapshot[index]
         if connection.Connected then
-            local ok, err = pcall(connection._callback, ...)
-            if not ok then safeWarn("signal callback failed: " .. tostring(err)) end
+            if enqueueSignalCallback then
+                enqueueSignalCallback(connection,args)
+            else
+                local ok,err=pcall(connection._callback,table.unpack(args,1,args.n))
+                if not ok then safeWarn("signal callback failed: "..tostring(err)) end
+            end
         end
     end
-    self._firing -= 1
+    self._firing-=1
 end
 function Signal:Wait()
     local thread, isMain = coroutine.running()
@@ -1532,6 +1541,15 @@ local function enqueue(thread,wakeAt,args,waitStartedAt)
 end
 enqueueSignalWaiter=function(thread,args)
     if coroutine.status(thread)=="suspended" then enqueue(thread,scheduler.now,args) end
+end
+enqueueSignalCallback=function(connection,args)
+    if not connection.Connected then return end
+    local thread=coroutine.create(function()
+        if not connection.Connected then return end
+        local ok,err=pcall(connection._callback,table.unpack(args,1,args.n))
+        if not ok then safeWarn("signal callback failed: "..tostring(err)) end
+    end)
+    enqueue(thread,scheduler.now,table.pack())
 end
 task={}
 local function resolveTaskThread(functionOrThread,args)
