@@ -62,7 +62,7 @@ ContextActionService supports action binding metadata and a deterministic `DARKZ
 - Run [#52132394626](https://github.com/VUlkanDEVS-IO/DARKZ-ROBLOX-R36S/actions/runs/52132394626), head `5cfa5604fdc634d2cf6f1550cd5192690c8ae2d9`, passed the Build 003 smoke suite plus all three Build 004 suites on both the native host and static AArch64/QEMU.
 - The run covered ancestry/signal/script lifecycle, CollectionService live membership and deferred global tag events, Players/Teams/Debris/RunService, ContextActionService metadata and synthetic dispatch, Model pivots/bounds, Attachment local/world transforms independent of PivotOffset, and block-only closest-point geometry.
 - The run also passed VM time/memory budget guards, static ARM64 ELF checks, ArkOS bundle assembly, packaged execution of all four suites, and JSON manifest validation before and after packaging.
-- The updated manifest is being verified again in the subsequent workflow run triggered by its verification metadata update.
+- Run [#52132628335](https://github.com/VUlkanDEVS-IO/DARKZ-ROBLOX-R36S/actions/runs/52132628335), head `d591180e0768b8c6b38805ffb3e266534333795a`, then validated the updated JSON manifest, packaged it into the ArkOS bundle, re-executed the packaged Build 003/004 suites, and completed both native and ARM64/QEMU jobs successfully.
 - No physical R36S test has been performed. QEMU is not hardware validation.
 
 This is a tested partial offline compatibility profile, not full Roblox API parity. Physical input, renderer/compositor, physics/constraint solving, audio, client execution, network transport/replication, authentication and the proprietary Roblox engine remain unsupported.
