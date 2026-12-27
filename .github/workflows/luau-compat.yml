@@ -100,9 +100,9 @@ jobs:
           ./build/luau-compat/darkz-luau-host roblox/compat/bootstrap.luau roblox/api/generated/api_metadata.luau 64 5000
       - name: Run Rook Studio conformance references (report-only baseline)
         run: |
-          python3 tools/rook_conformance/run.py \\
-            --host build/luau-compat/darkz-luau-host \\
-            --bootstrap roblox/compat/bootstrap.luau \\
+          python3 tools/rook_conformance/run.py \
+            --host build/luau-compat/darkz-luau-host \
+            --bootstrap roblox/compat/bootstrap.luau \
             --report build/rook-conformance-native.json
       - name: Publish native Rook conformance report
         if: always()
@@ -165,10 +165,10 @@ jobs:
           qemu-aarch64 build/arkos-arm64/darkz-luau-host roblox/compat/bootstrap.luau roblox/api/generated/api_metadata.luau 64 5000
       - name: Run Rook conformance on ARM64 host through QEMU
         run: |
-          python3 tools/rook_conformance/run.py \\
-            --host build/arkos-arm64/darkz-luau-host \\
-            --qemu qemu-aarch64 \\
-            --bootstrap roblox/compat/bootstrap.luau \\
+          python3 tools/rook_conformance/run.py \
+            --host build/arkos-arm64/darkz-luau-host \
+            --qemu qemu-aarch64 \
+            --bootstrap roblox/compat/bootstrap.luau \
             --report build/rook-conformance-arm64-qemu.json
       - name: Publish ARM64 QEMU Rook conformance report
         if: always()
