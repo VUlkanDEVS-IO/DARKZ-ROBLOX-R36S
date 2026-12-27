@@ -1,0 +1,888 @@
+{
+  "schema_version": 1,
+  "build": "DARKZ ROBLOX R36S Build 004",
+  "profile": "offline Luau compatibility subset",
+  "target": {
+    "runtime": "embedded Luau VM with native C++ host",
+    "platform": "ArkOS ARM64",
+    "display_target": "640x480",
+    "physical_device_validation": "pending"
+  },
+  "status_definitions": {
+    "partial": "A useful subset is implemented and tested, but at least one documented type, engine context, edge case or side effect remains unsupported.",
+    "tested_subset": "The listed behavior is covered by the local Build 004 regression suite.",
+    "unsupported": "The runtime intentionally does not emulate this engine subsystem.",
+    "tested": "The documented behavior described for this specific API entry is directly covered by regression assertions."
+  },
+  "tests": [
+    "tests/roblox_compat_smoke.luau",
+    "tests/roblox_core_build004.luau",
+    "tests/roblox_services_build004.luau",
+    "tests/roblox_instance_families_build004.luau"
+  ],
+  "instance_contract": {
+    "status": "tested_subset",
+    "parenting": {
+      "descendant_removing": "before the hierarchy changes; moved subtree emitted parent-first",
+      "child_removed": "after Parent changes, before the new-parent notifications",
+      "ancestry_changed": "each instance in the moved subtree receives AncestryChanged(rootThatMoved, newParent)",
+      "child_added": "after the new Parent is assigned",
+      "descendant_added": "after insertion; emitted for every new descendant in parent-first order",
+      "shared_ancestor_filtering": "ancestors that continue to contain the subtree do not receive false descendant leave/enter events",
+      "reentrancy": "Parent changes on the moved subtree are rejected during the synchronous ancestry transaction"
+    },
+    "destroy": "fires Destroying, destroys children, unparents the instance, locks Parent, and disconnects its signals",
+    "clone": "returns nil for a non-Archivable root, skips non-Archivable descendants, and copies modeled properties, attributes and tags",
+    "attributes": "typed modeled values, AttributeChanged, GetAttributeChangedSignal, GetAttributes",
+    "tags": "Tags are retained on detached instances; CollectionService tracks only DataModel descendants. GetInstanceAdded/RemovedSignal are per-instance signals, TagAdded/Removed are deferred global tag-lifetime signals; GetTagged/GetAllTags return live DataModel memberships.",
+    "lookup": "direct child member lookup, FindFirstChild, FindFirstChildOfClass, FindFirstChildWhichIsA, FindFirstDescendant, ancestry queries, GetFullName",
+    "wait_for_child": "Existing-child lookup, scheduler-backed waiting, timeout and cleanup of listener/timer when the waiter coroutine is cancelled",
+    "lifecycle": "Destroy fires Destroying, destroys descendants, unparents the instance, locks Parent and disconnects signals"
+  },
+  "classes": [
+    {
+      "name": "Instance",
+      "inherits": "Object",
+      "status": "partial",
+      "tested_members": [
+        "Name",
+        "Parent",
+        "Archivable",
+        "IsA",
+        "GetChildren",
+        "GetDescendants",
+        "FindFirstChild",
+        "FindFirstChildOfClass",
+        "FindFirstChildWhichIsA",
+        "FindFirstDescendant",
+        "FindFirstAncestor",
+        "FindFirstAncestorOfClass",
+        "FindFirstAncestorWhichIsA",
+        "IsAncestorOf",
+        "IsDescendantOf",
+        "GetFullName",
+        "AddTag",
+        "RemoveTag",
+        "HasTag",
+        "GetTags",
+        "GetAttribute",
+        "SetAttribute",
+        "GetAttributes",
+        "GetAttributeChangedSignal",
+        "GetPropertyChangedSignal",
+        "WaitForChild",
+        "ClearAllChildren",
+        "Clone",
+        "Destroy"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "DataModel",
+      "inherits": "Instance",
+      "status": "partial",
+      "tested_members": [
+        "GetService",
+        "FindService",
+        "IsLoaded",
+        "Loaded",
+        "BindToClose"
+      ],
+      "tests": "tests/roblox_compat_smoke.luau"
+    },
+    {
+      "name": "Workspace",
+      "inherits": "WorldRoot",
+      "status": "partial",
+      "tested_members": [
+        "Gravity",
+        "FallenPartsDestroyHeight",
+        "CurrentCamera"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "BasePart",
+      "inherits": "PVInstance",
+      "status": "partial",
+      "tested_members": [
+        "Anchored",
+        "CanCollide",
+        "CanTouch",
+        "CanQuery",
+        "Size",
+        "Position",
+        "CFrame",
+        "Color",
+        "Material",
+        "Transparency",
+        "Reflectance"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "Model",
+      "inherits": "PVInstance",
+      "status": "partial",
+      "tested_members": [
+        "PrimaryPart",
+        "WorldPivot"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "Attachment",
+      "inherits": "Instance",
+      "status": "partial",
+      "tested_members": [
+        "CFrame",
+        "Position",
+        "Orientation",
+        "Axis",
+        "SecondaryAxis",
+        "Visible"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "Constraint",
+      "inherits": "Instance",
+      "status": "partial",
+      "tested_members": [
+        "Enabled",
+        "Visible",
+        "Attachment0",
+        "Attachment1"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "HingeConstraint",
+      "inherits": "Constraint",
+      "status": "partial",
+      "tested_members": [
+        "ActuatorType",
+        "LimitsEnabled",
+        "LowerAngle",
+        "UpperAngle",
+        "AngularVelocity",
+        "MotorMaxTorque",
+        "ServoMaxTorque",
+        "TargetAngle"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "WeldConstraint",
+      "inherits": "Instance",
+      "status": "partial",
+      "tested_members": [
+        "Enabled",
+        "Part0",
+        "Part1"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "ProximityPrompt",
+      "inherits": "Instance",
+      "status": "partial",
+      "tested_members": [
+        "ActionText",
+        "ObjectText",
+        "HoldDuration",
+        "MaxActivationDistance",
+        "RequiresLineOfSight",
+        "Enabled",
+        "KeyboardKeyCode",
+        "GamepadKeyCode",
+        "Style"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "ClickDetector",
+      "inherits": "Instance",
+      "status": "partial",
+      "tested_members": [
+        "MaxActivationDistance",
+        "CursorIcon"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "ScrollingFrame",
+      "inherits": "GuiObject",
+      "status": "partial",
+      "tested_members": [
+        "CanvasPosition",
+        "CanvasSize",
+        "AutomaticCanvasSize",
+        "ScrollingDirection",
+        "ScrollingEnabled",
+        "ScrollBarThickness"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "UIGridLayout",
+      "inherits": "GuiBase2d",
+      "status": "partial",
+      "tested_members": [
+        "CellPadding",
+        "CellSize",
+        "FillDirection",
+        "FillDirectionMaxCells",
+        "SortOrder"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "UIListLayout",
+      "inherits": "GuiBase2d",
+      "status": "partial",
+      "tested_members": [
+        "FillDirection",
+        "HorizontalAlignment",
+        "VerticalAlignment",
+        "SortOrder",
+        "Padding"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "Humanoid",
+      "inherits": "Instance",
+      "status": "partial",
+      "tested_members": [
+        "WalkSpeed",
+        "JumpPower",
+        "JumpHeight",
+        "HipHeight",
+        "Health",
+        "MaxHealth",
+        "DisplayName",
+        "NameDisplayDistance",
+        "AutoRotate",
+        "PlatformStand",
+        "UseJumpPower",
+        "Sit",
+        "RigType"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "Sound",
+      "inherits": "Instance",
+      "status": "partial",
+      "tested_members": [
+        "SoundId",
+        "Volume",
+        "PlaybackSpeed",
+        "Looped",
+        "Playing",
+        "TimePosition",
+        "PlayOnRemove"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "BaseScript",
+      "inherits": "LuaSourceContainer",
+      "status": "partial",
+      "tested_members": [
+        "Enabled",
+        "Disabled",
+        "RunContext"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "ModuleScript",
+      "inherits": "LuaSourceContainer",
+      "status": "partial",
+      "tested_members": [
+        "Source",
+        "require cache",
+        "cycle guard",
+        "error cleanup"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "BoolValue",
+      "inherits": "ValueBase",
+      "status": "partial",
+      "tested_members": [
+        "Value"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "IntValue",
+      "inherits": "NumberValue",
+      "status": "partial",
+      "tested_members": [
+        "integer Value validation"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "ObjectValue",
+      "inherits": "ValueBase",
+      "status": "partial",
+      "tested_members": [
+        "Instance-typed Value"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "WedgePart",
+      "inherits": "BasePart",
+      "status": "partial",
+      "tested_members": [
+        "BasePart inheritance"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "HingeConstraint",
+      "inherits": "Constraint",
+      "status": "partial",
+      "tested_members": [
+        "Attachment0",
+        "Attachment1",
+        "ActuatorType",
+        "LimitsEnabled",
+        "LowerAngle",
+        "UpperAngle",
+        "AngularVelocity",
+        "MotorMaxTorque",
+        "ServoMaxTorque",
+        "TargetAngle"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "WeldConstraint",
+      "inherits": "Instance",
+      "status": "partial",
+      "tested_members": [
+        "Enabled",
+        "Part0",
+        "Part1"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "ProximityPrompt",
+      "inherits": "Instance",
+      "status": "partial",
+      "tested_members": [
+        "ActionText",
+        "ObjectText",
+        "HoldDuration",
+        "MaxActivationDistance",
+        "RequiresLineOfSight",
+        "Enabled",
+        "KeyboardKeyCode",
+        "GamepadKeyCode",
+        "Style"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "ClickDetector",
+      "inherits": "Instance",
+      "status": "partial",
+      "tested_members": [
+        "MaxActivationDistance"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "ScrollingFrame",
+      "inherits": "GuiObject",
+      "status": "partial",
+      "tested_members": [
+        "CanvasSize",
+        "AutomaticCanvasSize",
+        "ScrollingDirection",
+        "ScrollingEnabled",
+        "ScrollBarThickness"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "UIGridLayout",
+      "inherits": "GuiBase2d",
+      "status": "partial",
+      "tested_members": [
+        "CellSize",
+        "FillDirection",
+        "SortOrder"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "BoolValue",
+      "inherits": "ValueBase",
+      "status": "partial",
+      "tested_members": [
+        "boolean Value validation"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "PVInstance",
+      "inherits": "Instance",
+      "status": "partial",
+      "tested_members": [
+        "GetPivot",
+        "PivotTo"
+      ],
+      "tests": "tests/roblox_instance_families_build004.luau"
+    },
+    {
+      "name": "BasePart",
+      "inherits": "PVInstance",
+      "status": "partial",
+      "tested_members": [
+        "Position",
+        "CFrame",
+        "Size",
+        "PivotOffset",
+        "GetPivot",
+        "PivotTo",
+        "GetClosestPointOnSurface (Part/Block only)",
+        "GetJoints",
+        "GetConnectedParts",
+        "BreakJoints"
+      ],
+      "notes": "GetClosestPointOnSurface currently supports oriented Part blocks only; meshes and other shapes explicitly reject the query. Joint queries use a tested Workspace data graph, not physics assembly state.",
+      "tests": "tests/roblox_instance_families_build004.luau",
+      "unsupported_members": [
+        "GetMass",
+        "GetRootPart",
+        "GetTouchingParts",
+        "GetVelocityAtPosition",
+        "GetNetworkOwner",
+        "SetNetworkOwner",
+        "CanSetNetworkOwnership"
+      ]
+    },
+    {
+      "name": "Model",
+      "inherits": "PVInstance",
+      "status": "partial",
+      "tested_members": [
+        "PrimaryPart",
+        "WorldPivot",
+        "GetPivot",
+        "PivotTo",
+        "GetBoundingBox",
+        "GetExtentsSize",
+        "GetPrimaryPartCFrame",
+        "SetPrimaryPartCFrame",
+        "MoveTo",
+        "GetScale",
+        "ScaleTo"
+      ],
+      "tests": "tests/roblox_instance_families_build004.luau",
+      "notes": "ScaleTo is partial: BasePart geometry, PivotOffset translations, Attachment offsets and nested Model pivot/scale metadata are scaled; not all Roblox geometric descendants or constraint properties are modeled."
+    },
+    {
+      "name": "Attachment",
+      "inherits": "Instance",
+      "status": "partial",
+      "tested_members": [
+        "CFrame",
+        "Position",
+        "Orientation",
+        "Axis",
+        "SecondaryAxis",
+        "WorldCFrame",
+        "WorldPosition",
+        "WorldOrientation",
+        "WorldAxis",
+        "WorldSecondaryAxis"
+      ],
+      "notes": "World transforms are resolved through Attachment ancestors or BasePart.CFrame; they are not based on BasePart.PivotOffset.",
+      "tests": "tests/roblox_instance_families_build004.luau"
+    },
+    {
+      "name": "Team",
+      "inherits": "Instance",
+      "status": "partial",
+      "tested_members": [
+        "PlayerAdded",
+        "PlayerRemoved",
+        "GetPlayers",
+        "AutoAssignable"
+      ],
+      "tests": "tests/roblox_services_build004.luau"
+    },
+    {
+      "name": "Player",
+      "inherits": "Instance",
+      "status": "partial",
+      "tested_members": [
+        "UserId",
+        "DisplayName",
+        "Character",
+        "CharacterAdded",
+        "CharacterRemoving",
+        "Team"
+      ],
+      "tests": "tests/roblox_services_build004.luau"
+    },
+    {
+      "name": "TweenBase",
+      "inherits": "Instance",
+      "status": "tested",
+      "tested_members": [
+        "PlaybackState",
+        "Play",
+        "Pause",
+        "Cancel",
+        "Completed"
+      ],
+      "tests": "tests/roblox_services_build004.luau"
+    },
+    {
+      "name": "Tween",
+      "inherits": "TweenBase",
+      "status": "tested",
+      "tested_members": [
+        "Instance",
+        "TweenInfo",
+        "Completed",
+        "Play",
+        "Pause",
+        "Cancel",
+        "Destroy"
+      ],
+      "notes": "Tween is created through TweenService:Create; direct Instance.new('Tween')/Instance.new('TweenBase') is rejected.",
+      "tests": "tests/roblox_services_build004.luau"
+    }
+  ],
+  "services": [
+    {
+      "name": "CollectionService",
+      "status": "partial",
+      "tested_members": [
+        "AddTag",
+        "RemoveTag",
+        "HasTag",
+        "GetTagged",
+        "GetTags",
+        "GetAllTags",
+        "GetInstanceAddedSignal",
+        "GetInstanceRemovedSignal",
+        "TagAdded",
+        "TagRemoved"
+      ],
+      "notes": "Tags on detached instances are not exposed in the DataModel collection. Global tag lifetime signals are deferred; per-instance signals are emitted for DataModel membership changes.",
+      "tests": "tests/roblox_services_build004.luau"
+    },
+    {
+      "name": "Players",
+      "status": "partial",
+      "tested_members": [
+        "GetPlayers",
+        "GetPlayerFromCharacter",
+        "GetPlayerByUserId",
+        "PlayerAdded",
+        "PlayerRemoving"
+      ],
+      "notes": "Local offline registry, no actual Roblox sessions or authentication.",
+      "tests": "tests/roblox_services_build004.luau"
+    },
+    {
+      "name": "Teams",
+      "status": "partial",
+      "tested_members": [
+        "GetTeams",
+        "TeamAdded",
+        "TeamRemoved",
+        "Team:GetPlayers",
+        "Player.Team events"
+      ],
+      "tests": "tests/roblox_services_build004.luau"
+    },
+    {
+      "name": "Debris",
+      "status": "partial",
+      "tested_members": [
+        "AddItem",
+        "MaxItems",
+        "delayed destruction",
+        "early-destroy timer cancellation"
+      ],
+      "notes": "Deterministic cooperative scheduler; bounded item list.",
+      "tests": "tests/roblox_services_build004.luau"
+    },
+    {
+      "name": "RunService",
+      "status": "partial",
+      "tested_members": [
+        "IsServer",
+        "IsClient",
+        "IsStudio",
+        "Heartbeat"
+      ],
+      "notes": "Heartbeat is manually stepped by DARKZ_STEP; RenderStepped is not a real render loop.",
+      "tests": "tests/roblox_services_build004.luau"
+    },
+    {
+      "name": "ContextActionService",
+      "status": "partial",
+      "tested_members": [
+        "BindAction",
+        "BindActionAtPriority",
+        "UnbindAction",
+        "UnbindAllActions",
+        "GetBoundActionInfo",
+        "GetAllBoundActionInfo",
+        "SetTitle",
+        "SetDescription",
+        "SetImage",
+        "SetPosition"
+      ],
+      "notes": "Only an offline action registry and synthetic DARKZ_FIRE_CONTEXT_ACTION dispatch exist; physical keyboard/gamepad/touch input is unsupported.",
+      "tests": "tests/roblox_services_build004.luau"
+    },
+    {
+      "name": "Lighting",
+      "status": "partial",
+      "tested_members": [
+        "Brightness",
+        "ClockTime",
+        "TimeOfDay",
+        "Ambient",
+        "OutdoorAmbient",
+        "FogStart",
+        "FogEnd",
+        "GlobalShadows"
+      ],
+      "tests": "tests/roblox_core_build004.luau"
+    },
+    {
+      "name": "TweenService",
+      "status": "tested",
+      "tested_members": [
+        "Create (number, boolean, CFrame, Rect, Color3, EnumItem, UDim, UDim2, Vector2, Vector2int16, Vector3)",
+        "GetValue (11 easing styles x In/Out/InOut; alpha clamp and documented errors)",
+        "SmoothDamp (number, Vector2, Vector3, CFrame)",
+        "TweenInfo.new",
+        "Tween:Play/Pause/Cancel/Destroy",
+        "Tween.Completed",
+        "Tween.PlaybackState/GetPropertyChangedSignal"
+      ],
+      "notes": "Create, GetValue, SmoothDamp and Tween playback lifecycle are tested for the documented supported value types and states. Create returns a proper Tween Instance subclass. The scheduler is advanced via DARKZ_STEP(dt); no renderer/live Roblox frame loop is provided.",
+      "tests": "tests/roblox_services_build004.luau"
+    }
+  ],
+  "signal_and_task": {
+    "status": "tested_subset",
+    "signal_methods": [
+      "Connect",
+      "Disconnect",
+      "Once",
+      "Wait"
+    ],
+    "task_methods": [
+      "spawn",
+      "defer",
+      "delay",
+      "wait",
+      "cancel"
+    ],
+    "thread_arguments": true,
+    "signal_wait_cancellation_disconnects_listener": true,
+    "script_threads_cancel_after_current_resume_when_disabled": true,
+    "tests": "tests/roblox_core_build004.luau",
+    "wait_for_child_cancellation_cleanup": true,
+    "cancellation_cleanup": "WaitForChild timeout timer and ChildAdded connection are cleaned up when the waiting coroutine is cancelled",
+    "context_action_dispatch": "Synthetic action dispatch only; no physical input backend",
+    "tween_lifecycle": {
+      "status": "tested",
+      "states": [
+        "Begin",
+        "Delayed",
+        "Playing",
+        "Paused",
+        "Completed",
+        "Cancelled"
+      ],
+      "details": [
+        "PlaybackState property change signal",
+        "Completed signal",
+        "Pause and resume during initial DelayTime",
+        "property-conflict cancellation",
+        "target destruction cancellation",
+        "finite and infinite repeat support",
+        "reverse cycles",
+        "Tween Instance inheritance and read-only configuration"
+      ],
+      "tests": "tests/roblox_services_build004.luau",
+      "scheduler_boundary": "DARKZ_STEP(dt) is the deterministic offline frame source"
+    }
+  },
+  "unsupported_subsystems": [
+    "Roblox renderer and real GUI composition",
+    "Physics simulation, collision detection, contact generation and constraint solving",
+    "Physical mass/density and assembly root selection",
+    "Real audio playback and mixing",
+    "Real keyboard/gamepad/touch input dispatch",
+    "Client execution and LocalScript client context",
+    "Network transport, RemoteEvent/RemoteFunction transport, ownership and replication",
+    "Roblox authentication, cloud services and Roblox Player/Studio integration"
+  ],
+  "verification": {
+    "host_native": "GitHub Actions run #52138056434: all four compatibility suites and execution/memory guards passed on the native embedded Luau host",
+    "arm64_static_qemu": "GitHub Actions run #52138056434: static AArch64/QEMU tests and packaged ArkOS bundle tests passed",
+    "arkos_bundle": "all four compatibility suites executed from the packaged runtime; manifest JSON validated before and after packaging",
+    "r36s_physical_hardware": "not tested",
+    "release_status": "development checkpoint; TweenService Create/GetValue/SmoothDamp and Tween playback contracts are tested for the documented supported offline profile; no Roblox renderer/live engine frame loop"
+  },
+  "data_model_contract": {
+    "service_lookup": "GetService returns registered offline singletons, returns nil for known Instance classes that are not services, and errors for unknown service/class names; FindService is a non-creating lookup.",
+    "services_tested": [
+      "Workspace",
+      "Players",
+      "Teams",
+      "Debris",
+      "CollectionService",
+      "RunService",
+      "ContextActionService",
+      "Lighting",
+      "ReplicatedStorage",
+      "ServerScriptService"
+    ],
+    "tests": "tests/roblox_services_build004.luau"
+  },
+  "api_status_catalog": [
+    {
+      "api": "TweenInfo.new",
+      "status": "tested",
+      "implemented": "Defaults Time=1, EasingStyle=Quad, EasingDirection=Out, RepeatCount=0, Reverses=false and DelayTime=0; validates all fields, returns immutable values and rejects EasingStyle.Bezier/Spring as documented.",
+      "tests": "tests/roblox_services_build004.luau"
+    },
+    {
+      "api": "TweenService:GetValue",
+      "status": "tested",
+      "implemented": "All 11 supported easing styles (Linear, Sine, Back, Quad, Quart, Quint, Bounce, Elastic, Exponential, Circular and Cubic) with In, Out and InOut. Alpha clamps to [0,1], including +/-infinity; NaN and invalid enum arguments error. Bezier/Spring enum values are present but GetValue errors for them as documented.",
+      "not_supported": "EasingStyle.Bezier and EasingStyle.Spring are not accepted by TweenService:GetValue.",
+      "tests": "tests/roblox_services_build004.luau"
+    },
+    {
+      "api": "TweenService:Create",
+      "status": "tested",
+      "implemented": "Creates a real Tween Instance (Tween -> TweenBase -> Instance) from a live target, TweenInfo and a property dictionary. Validates target properties and compatible values; interpolates number, boolean, CFrame, Rect, Color3, EnumItem, UDim, UDim2, Vector2, Vector2int16 and Vector3. Supports easing overshoot, discrete boolean/EnumItem endpoints, bounded numeric/Size clamping and empty no-op goals.",
+      "not_supported": "No documented Create value type in this list is missing. Rect and Vector2int16 use the same tested interpolation implementation; their standalone datatype path is tested directly because the current built-in class/property profile has no corresponding writable target property.",
+      "tests": "tests/roblox_services_build004.luau",
+      "execution_model": "Property values and playback events advance deterministically through DARKZ_STEP(dt); this does not create a Roblox renderer/frame loop."
+    },
+    {
+      "api": "TweenBase:Play/Pause/Cancel/Completed",
+      "status": "tested",
+      "implemented": "Real Tween Instance inheritance and read-only Instance/TweenInfo/PlaybackState; Begin, Delayed, Playing, Paused, Completed and Cancelled; Play/Pause/Cancel/replay, pause/resume during DelayTime with remainder preservation, Completed and PlaybackState property signals, property-conflict cancellation, target-destroy cancellation, finite/infinite repeats and reverse cycles. Playback methods reject non-Tween Instances.",
+      "not_supported": "Playback advances through the deterministic DARKZ_STEP(dt) host scheduler, not a live Roblox render/heartbeat loop.",
+      "tests": "tests/roblox_services_build004.luau",
+      "execution_model": "Playback advances through the deterministic DARKZ_STEP(dt) host scheduler, not a live Roblox render/heartbeat loop."
+    },
+    {
+      "api": "TweenService:SmoothDamp",
+      "status": "tested",
+      "implemented": "Critically damped smoothing for number, Vector2, Vector3 and CFrame. Supports optional maxSpeed (default infinity) and optional dt (defaults to the latest host step delta); returns both smoothed value and reusable velocity state. CFrame position and orientation are smoothed, and CFrame velocity remains a valid CFrame. Finite/type validation, zero dt, zero smoothTime and maxSpeed boundaries are tested.",
+      "not_supported": "Variant types other than number, Vector2, Vector3 and CFrame are rejected by this compatibility profile.",
+      "tests": "tests/roblox_services_build004.luau"
+    },
+    {
+      "api": "Model:GetScale",
+      "status": "tested",
+      "implemented": "Returns a persistent canonical scale initialized to 1; Clone preserves the canonical scale and nested Models track their outer scale changes.",
+      "tests": "tests/roblox_instance_families_build004.luau"
+    },
+    {
+      "api": "Model:ScaleTo",
+      "status": "partial",
+      "implemented": "Positive finite absolute scale around the current model pivot; scales descendant BasePart CFrame positions, Size and PivotOffset translations, Attachment local offsets and nested Model pivots/scale metadata.",
+      "not_supported": "Not every Roblox geometric descendant/property is scaled; joint lengths, constraint parameters, meshes with additional engine geometry metadata and late-added descendants are outside the current subset.",
+      "tests": "tests/roblox_instance_families_build004.luau"
+    },
+    {
+      "api": "BasePart:GetJoints",
+      "status": "partial",
+      "implemented": "Returns modeled JointInstance, WeldConstraint and Constraint objects when the joint and both connected BaseParts are descendants of Workspace and the joint is enabled.",
+      "not_supported": "No actual simulation activation state; joint activation is approximated by same-Workspace membership.",
+      "tests": "tests/roblox_instance_families_build004.luau"
+    },
+    {
+      "api": "BasePart:GetConnectedParts",
+      "status": "partial",
+      "implemented": "Direct or recursive graph traversal through Weld, Motor6D and WeldConstraint endpoints inside Workspace.",
+      "not_supported": "Other rigid joint types and engine assembly semantics are not modeled.",
+      "tests": "tests/roblox_instance_families_build004.luau"
+    },
+    {
+      "api": "BasePart:BreakJoints",
+      "status": "partial",
+      "implemented": "Destroys the active modeled joints and constraints directly connected to the receiving BasePart in Workspace.",
+      "not_supported": "Surface-joint creation/removal and physics-engine side effects.",
+      "tests": "tests/roblox_instance_families_build004.luau"
+    },
+    {
+      "api": "BasePart:GetClosestPointOnSurface",
+      "status": "partial",
+      "implemented": "Exact oriented box calculation for Part with Shape.Block; an interior query point is returned unchanged.",
+      "not_supported": "Wedge, sphere, cylinder, MeshPart and PartOperation collision-fidelity geometry.",
+      "tests": "tests/roblox_instance_families_build004.luau"
+    },
+    {
+      "api": "BasePart:GetMass",
+      "status": "unsupported",
+      "reason": "Requires Roblox physical density and material/custom physical property semantics, which are not modeled."
+    },
+    {
+      "api": "BasePart:GetRootPart",
+      "status": "unsupported",
+      "reason": "Depends on engine assembly-root selection and physical simulation state."
+    },
+    {
+      "api": "BasePart:GetTouchingParts",
+      "status": "unsupported",
+      "reason": "Requires live contact/overlap generation from the physics engine."
+    },
+    {
+      "api": "BasePart:GetVelocityAtPosition",
+      "status": "unsupported",
+      "reason": "Requires assembly linear/angular velocity from physics simulation."
+    },
+    {
+      "api": "BasePart:GetNetworkOwner/SetNetworkOwner/CanSetNetworkOwnership",
+      "status": "unsupported",
+      "reason": "Network ownership is part of Roblox networking and replication, not the offline host."
+    },
+    {
+      "api": "Model:MakeJoints/BreakJoints",
+      "status": "unsupported",
+      "reason": "Surface-joint creation and Model-level physics side effects are not implemented; BasePart:BreakJoints has a narrower modeled subset."
+    },
+    {
+      "api": "Model:GetPersistentPlayers/AddPersistentPlayer/RemovePersistentPlayer",
+      "status": "unsupported",
+      "reason": "Depends on Roblox streaming and player-session state."
+    }
+  ],
+  "unsupported_apis": [
+    "BasePart:GetMass",
+    "BasePart:GetRootPart",
+    "BasePart:GetTouchingParts",
+    "BasePart:GetVelocityAtPosition",
+    "BasePart:GetNetworkOwner/SetNetworkOwner/CanSetNetworkOwnership",
+    "Model:MakeJoints/BreakJoints",
+    "Model:GetPersistentPlayers/AddPersistentPlayer/RemovePersistentPlayer"
+  ]
+}

@@ -23,17 +23,23 @@ local invalidPropertyOk=pcall(function() part.UnknownRobloxProperty=10 end)
 assert(not invalidPropertyOk,"unknown properties must be rejected")
 local invalidValueOk=pcall(function() part.Transparency=2 end)
 assert(not invalidValueOk,"Transparency must be range checked")
-local invalidTypeOk=pcall(function() part.Anchored="yes" end)
-assert(not invalidTypeOk,"typed properties must reject incorrect values")
+part.Anchored="yes"
+assert(part.Anchored==true,"Roblox boolean properties coerce non-false values to true")
+part.Anchored=false
+assert(part.Anchored==false,"boolean property can be reset to false")
 local added=0
 local connection=folder.ChildAdded:Connect(function(child) assert(child.ClassName=="Folder"); added+=1 end)
 local nested=Instance.new("Folder")
 nested.Parent=folder
+assert(added==0,"ChildAdded uses deferred signal dispatch")
+DARKZ_STEP(0)
 assert(added==1)
 connection:Disconnect()
 local propertyChanges=0
 part:GetPropertyChangedSignal("Transparency"):Connect(function() propertyChanges+=1 end)
 part.Transparency=0.25
+assert(propertyChanges==0,"property change signals use deferred dispatch")
+DARKZ_STEP(0)
 assert(propertyChanges==1)
 part:SetAttribute("Purpose","test")
 assert(part:GetAttribute("Purpose")=="test")
@@ -49,6 +55,8 @@ local bindableEvent=Instance.new("BindableEvent")
 local eventValue=0
 bindableEvent.Event:Connect(function(value) eventValue=value end)
 bindableEvent:Fire(73)
+assert(eventValue==0,"BindableEvent callbacks are deferred")
+DARKZ_STEP(0)
 assert(eventValue==73)
 local bindableFunction=Instance.new("BindableFunction")
 bindableFunction.OnInvoke=function(a,b) return a+b,"ok" end
@@ -92,29 +100,71 @@ module.Source="return {Answer=40+2, Label='loaded'}"
 local moduleA=require(module)
 local moduleB=require(module)
 assert(moduleA==moduleB and moduleA.Answer==42 and moduleA.Label=="loaded")
-scriptRuns=0
+local scriptTarget=Instance.new("Folder")
+scriptTarget.Parent=game:GetService("ReplicatedStorage")
 local scriptObject=Instance.new("Script")
-scriptObject.Source="scriptRuns = scriptRuns + 1"
-scriptRuns=0
+scriptObject.Source="script.Parent:SetAttribute('ScriptRuns', (script.Parent:GetAttribute('ScriptRuns') or 0) + 1)"
+scriptObject.Parent=scriptTarget
 DARKZ_RUN_SCRIPT(scriptObject)
 DARKZ_STEP(0)
-assert(scriptRuns==1)
+assert(scriptTarget:GetAttribute("ScriptRuns")==1)
+scriptTarget:Destroy()
 
 -- Deterministic cooperative scheduler and cancellation.
 local order={}
+local pendingBefore=DARKZ_PENDING_TASKS()
 task.spawn(function() table.insert(order,"spawn"); task.wait(0.25); table.insert(order,"wake") end)
 task.delay(0.5,function() table.insert(order,"delay") end)
 local cancelled=task.delay(5,function() table.insert(order,"cancelled") end)
-assert(DARKZ_PENDING_TASKS()==3)
+assert(DARKZ_PENDING_TASKS()==pendingBefore+3,"three new tasks must be queued")
 task.cancel(cancelled)
+assert(DARKZ_PENDING_TASKS()==pendingBefore+2,"cancelling a delayed task removes exactly one queue item")
 DARKZ_STEP(0)
 assert(order[1]=="spawn")
 DARKZ_STEP(0.25)
 assert(order[2]=="wake")
 DARKZ_STEP(0.25)
 assert(order[3]=="delay" and #order==3)
+-- Build 004: deeper Instance query, attribute and destruction semantics.
+assert(game:IsA("DataModel") and game:IsA("Instance"))
+assert(game:GetService("Workspace")==root and root.Parent==game)
+assert(game:IsLoaded()==true)
+local attrChanges=0
+part:GetAttributeChangedSignal("Mode"):Connect(function() attrChanges+=1 end)
+part:SetAttribute("Mode","A")
+part:SetAttribute("Mode","A") -- equal writes do not emit duplicate changes
+part:SetAttribute("Mode","B")
+assert(attrChanges==0,"attribute signals use deferred dispatch")
+DARKZ_STEP(0)
+assert(attrChanges==2)
+assert(part:FindFirstAncestor("RuntimeRoot")==folder)
+assert(part:FindFirstAncestorOfClass("Folder")==folder)
+assert(part:FindFirstAncestorWhichIsA("Model")==root)
+assert(folder:IsAncestorOf(part) and not part:IsAncestorOf(folder))
+assert(part:GetRoot()==game)
+local nonArchivable=Instance.new("Folder")
+nonArchivable.Name="Transient"
+nonArchivable.Archivable=false
+nonArchivable.Parent=folder
+local archivableClone=folder:Clone()
+assert(archivableClone:FindFirstChild("Transient")==nil)
+archivableClone:Destroy()
+local destroyingCount=0
+local destroyingConnection=nested.Destroying:Connect(function() destroyingCount+=1 end)
+nested:Destroy()
+nested:Destroy()
+assert(destroyingCount==1,"Destroying is delivered before teardown disconnects listeners")
+DARKZ_STEP(0)
+assert(nested.Parent==nil and #nested:GetChildren()==0)
+assert(not pcall(function() nested.Parent=folder end))
+destroyingConnection:Disconnect()
+local closeCalled=0
+game:BindToClose(function() closeCalled+=1 end)
+DARKZ_SHUTDOWN()
+assert(closeCalled==1)
 folder:Destroy()
 assert(#root:GetChildren()==0)
+
 print("PASS: Instance hierarchy, property validation, attributes and signals")
 print("PASS: BindableEvent, BindableFunction, Enum and CFrame mathematics")
 print("PASS: ModuleScript cache, Script execution, task scheduling and cancellation")

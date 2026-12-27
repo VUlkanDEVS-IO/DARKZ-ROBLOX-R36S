@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "source": {
+    "repository": "AsyncFinn/rook",
+    "revision": "81690e1c417c5c73b09e9330461990cf2bfc1985",
+    "license": "Apache-2.0",
+    "license_url": "https://github.com/AsyncFinn/rook/blob/81690e1c417c5c73b09e9330461990cf2bfc1985/LICENSE"
+  },
+  "cases": [
+    "instance/errors",
+    "instance/new_name",
+    "instance/property_coercion",
+    "instance/locked_member_children",
+    "instance/lowercase_members",
+    "signals/connection_order",
+    "signals/destroy_order",
+    "signals/reparent_order",
+    "signals/bindable_copies",
+    "signals/tag_signals",
+    "scheduler/wait_order",
+    "scripting/datatype_errors",
+    "scripting/json_edges",
+    "scripting/random"
+  ],
+  "notes": [
+    "Cases and Studio expectations are fetched unmodified from the pinned upstream revision at test time.",
+    "Only cases with a committed Studio expectation are executed.",
+    "A mismatch is a conformance finding, not evidence that the API is unimplemented or incorrectly classified in the DARKZ manifest.",
+    "Initial CI mode is report-only; use --strict to make mismatches fail the job."
+  ]
+}
