@@ -319,6 +319,9 @@ assert(not pcall(function() Vector2int16.new(math.huge,0) end),"Vector2int16 rej
 -- Create captures compatible property goals; Play advances only via DARKZ_STEP.
 local tweenPart = Instance.new("Part", Workspace)
 tweenPart.Transparency = 0
+assert(not pcall(function() tweenPart:Play() end),"Tween playback methods reject non-Tween Instances")
+assert(not pcall(function() tweenPart:Pause() end),"Tween Pause rejects non-Tween Instances")
+assert(not pcall(function() tweenPart:Cancel() end),"Tween Cancel rejects non-Tween Instances")
 local tweenCompletedState = nil
 local tween = TweenService:Create(tweenPart, TweenInfo.new(2, Enum.EasingStyle.Linear), {Transparency = 1})
 assert(tween.ClassName=="Tween" and tween:IsA("Tween") and tween:IsA("TweenBase")
