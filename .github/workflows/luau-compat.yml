@@ -21,6 +21,10 @@ on:
       - "tools/api_generator/**"
       - "tests/test_api_generator.py"
       - "roblox/api/generated/**"
+      - "tools/rook_conformance/**"
+      - "tests/test_rook_conformance.py"
+      - "docs/ROOK-CONFORMANCE.md"
+      - "NOTICE-ROOK.md"
       - "tests/runtime_*.luau"
       - "third_party/luau/**"
       - ".github/workflows/luau-compat.yml"
@@ -60,6 +64,7 @@ jobs:
       - name: Run generator unit tests
         run: |
           python3 -m unittest discover -s tests -p 'test_api_generator.py' -v
+          python3 -m unittest discover -s tests -p 'test_rook_conformance.py' -v
       - name: Download pinned Roblox API dump
         run: |
           curl --fail --location --retry 3 \
@@ -93,6 +98,20 @@ jobs:
           ./build/luau-compat/darkz-luau-host roblox/compat/bootstrap.luau tests/roblox_services_build004.luau 64 5000
           ./build/luau-compat/darkz-luau-host roblox/compat/bootstrap.luau tests/roblox_instance_families_build004.luau 64 5000
           ./build/luau-compat/darkz-luau-host roblox/compat/bootstrap.luau roblox/api/generated/api_metadata.luau 64 5000
+      - name: Run Rook Studio conformance references (report-only baseline)
+        run: |
+          python3 tools/rook_conformance/run.py \\
+            --host build/luau-compat/darkz-luau-host \\
+            --bootstrap roblox/compat/bootstrap.luau \\
+            --report build/rook-conformance-native.json
+      - name: Publish native Rook conformance report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: darkz-rook-conformance-native
+          path: build/rook-conformance-native.json
+          if-no-files-found: warn
+          retention-days: 14
       - name: Verify execution-time budget
         run: |
           set +e
@@ -144,6 +163,21 @@ jobs:
           qemu-aarch64 build/arkos-arm64/darkz-luau-host roblox/compat/bootstrap.luau tests/roblox_services_build004.luau 64 5000
           qemu-aarch64 build/arkos-arm64/darkz-luau-host roblox/compat/bootstrap.luau tests/roblox_instance_families_build004.luau 64 5000
           qemu-aarch64 build/arkos-arm64/darkz-luau-host roblox/compat/bootstrap.luau roblox/api/generated/api_metadata.luau 64 5000
+      - name: Run Rook conformance on ARM64 host through QEMU
+        run: |
+          python3 tools/rook_conformance/run.py \\
+            --host build/arkos-arm64/darkz-luau-host \\
+            --qemu qemu-aarch64 \\
+            --bootstrap roblox/compat/bootstrap.luau \\
+            --report build/rook-conformance-arm64-qemu.json
+      - name: Publish ARM64 QEMU Rook conformance report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: darkz-rook-conformance-arm64-qemu
+          path: build/rook-conformance-arm64-qemu.json
+          if-no-files-found: warn
+          retention-days: 14
       - name: Assemble ArkOS runtime bundle
         run: |
           mkdir -p build/arkos-package/roblox/bin
