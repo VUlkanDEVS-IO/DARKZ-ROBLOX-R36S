@@ -293,8 +293,13 @@ assert(not pcall(function() Rect.new(Vector3.zero,Vector2.zero) end),"Rect rejec
 local int16A,int16B=Vector2int16.new(0,0),Vector2int16.new(10,20)
 local int16Mid=DARKZ_TWEEN_TEST_INTERPOLATE(int16A,int16B,0.5)
 assert(int16Mid==Vector2int16.new(5,10))
-assert(Vector2int16.new(1.9,-1.1)==Vector2int16.new(1,-2),"Vector2int16 floors components")
+assert(Vector2int16.new(1.9,-1.1)==Vector2int16.new(1,-2),"Vector2int16 floors constructor components")
 assert(Vector2int16.new(32768,-32769)==Vector2int16.new(-32768,32767),"Vector2int16 wraps signed 16-bit overflow")
+assert(Vector2int16.new(-5,5)/2==Vector2int16.new(-2,2),
+    "Vector2int16 scalar division rounds toward zero")
+assert(Vector2int16.new(-5,5)/Vector2int16.new(2,2)==Vector2int16.new(-2,2),
+    "Vector2int16 component division rounds toward zero")
+assert(not pcall(function() Vector2int16.new(1,0)/Vector2int16.zero end),"Vector2int16 rejects division by zero")
 assert(not pcall(function() Vector2int16.new(math.huge,0) end),"Vector2int16 rejects non-finite components")
 
 -- Create captures compatible property goals; Play advances only via DARKZ_STEP.
@@ -371,6 +376,9 @@ taskTweenPart:Destroy()
 local typedPart = Instance.new("Part", Workspace)
 typedPart.Color = Color3.new(0, 0, 0)
 local typedFrame = Instance.new("Frame")
+local typedImage = Instance.new("ImageLabel")
+local typedPadding = Instance.new("UIPadding")
+local typedVector3 = Instance.new("Vector3Value")
 local typedInfo = TweenInfo.new(2, Enum.EasingStyle.Linear)
 local typedTween = TweenService:Create(typedPart, typedInfo, {
     Color = Color3.new(1, 0, 0),
@@ -381,22 +389,47 @@ local typedTween = TweenService:Create(typedPart, typedInfo, {
 local frameTween = TweenService:Create(typedFrame, typedInfo, {
     Size = UDim2.fromOffset(200, 100),
 })
+local imageRectTween = TweenService:Create(typedImage, typedInfo, {
+    ImageRectOffset = Vector2.new(20, 40),
+    ImageRectSize = Vector2.new(80, 60),
+})
+local paddingTween = TweenService:Create(typedPadding, typedInfo, {
+    PaddingLeft = UDim.new(1, 20),
+})
+local vector3Tween = TweenService:Create(typedVector3, typedInfo, {
+    Value = Vector3.new(10, 20, 30),
+})
 typedTween:Play()
 frameTween:Play()
+imageRectTween:Play()
+paddingTween:Play()
+vector3Tween:Play()
 DARKZ_STEP(1)
 assert(typedPart.Color == Color3.new(0.5, 0, 0))
 assert(typedPart.CFrame.Position == Vector3.new(5, 0, 0))
 assert(typedPart.Material == Enum.Material.Plastic and typedPart.Anchored == false)
 assert(typedFrame.Size.X.Offset == 100 and typedFrame.Size.Y.Offset == 50)
+assert(typedImage.ImageRectOffset==Vector2.new(10,20) and typedImage.ImageRectSize==Vector2.new(40,30))
+assert(typedPadding.PaddingLeft.Scale==0.5 and typedPadding.PaddingLeft.Offset==10)
+assert(typedVector3.Value==Vector3.new(5,10,15))
 DARKZ_STEP(1)
 assert(typedPart.Color == Color3.new(1, 0, 0))
 assert(typedPart.CFrame.Position == Vector3.new(10, 0, 0))
 assert(typedPart.Material == Enum.Material.Metal and typedPart.Anchored == true)
 assert(typedFrame.Size.X.Offset == 200 and typedFrame.Size.Y.Offset == 100)
+assert(typedImage.ImageRectOffset==Vector2.new(20,40) and typedImage.ImageRectSize==Vector2.new(80,60))
+assert(typedPadding.PaddingLeft.Scale==1 and typedPadding.PaddingLeft.Offset==20)
+assert(typedVector3.Value==Vector3.new(10,20,30))
 typedTween:Destroy()
 frameTween:Destroy()
+imageRectTween:Destroy()
+paddingTween:Destroy()
+vector3Tween:Destroy()
 typedPart:Destroy()
 typedFrame:Destroy()
+typedImage:Destroy()
+typedPadding:Destroy()
+typedVector3:Destroy()
 
 -- Delay, repeat and reverse semantics, including a large step crossing a cycle.
 local reversePart = Instance.new("Part", Workspace)
