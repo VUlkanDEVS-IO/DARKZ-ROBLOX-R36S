@@ -417,9 +417,9 @@ local properties = {
         TimeOfDay={kind="string",default="14:00:00"},Ambient={kind="Color3",default=Color3.new()},
         OutdoorAmbient={kind="Color3",default=Color3.new()},FogStart={kind="number",default=0,min=0},
         FogEnd={kind="number",default=100000,min=0},GlobalShadows={kind="boolean",default=true}},
-    Team={TeamColor={kind="Color3",default=Color3.new(0.64,0.64,0.64)},AutoAssignable={kind="boolean",default=true}},
+    Team={AutoAssignable={kind="boolean",default=true}},
     SpawnLocation={Neutral={kind="boolean",default=true},AllowTeamChangeOnTouch={kind="boolean",default=true},
-        Duration={kind="number",default=10,min=0},TeamColor={kind="Color3",default=Color3.new(0.64,0.64,0.64)}},
+        Duration={kind="number",default=10,min=0}},
     BasePart={Anchored={kind="boolean",default=false},CanCollide={kind="boolean",default=true},
         CanTouch={kind="boolean",default=true},CanQuery={kind="boolean",default=true},CastShadow={kind="boolean",default=true},
         Massless={kind="boolean",default=false},Transparency={kind="number",default=0,min=0,max=1},
@@ -609,6 +609,8 @@ local objectMethods = {}
 local reconcileScriptLifecycle
 local stopScript
 local services
+local collectionService
+local tagAddedSignals,tagRemovedSignals={}, {}
 local function makeObject(className,name)
     assert(className=="Instance" or classParents[className]~=nil,"[DARKZ] unsupported Instance class: "..tostring(className))
     local object={_className=className,_parent=nil,_children={},_attributes={},_tags={},_attributeSignals={},_propertySignals={},_destroyed=false,_destroying=false,_parentLocked=false,_properties={}}
@@ -766,11 +768,17 @@ function objectMethods:IsA(expected)
 end
 function objectMethods:AddTag(tag)
     assert(type(tag)=="string" and #tag>0,"AddTag expects a non-empty string")
+    if self._tags[tag] then return end
     self._tags[tag]=true
+    local signal=tagAddedSignals[tag]
+    if signal then signal:Fire(self) end
 end
 function objectMethods:RemoveTag(tag)
     assert(type(tag)=="string" and #tag>0,"RemoveTag expects a non-empty string")
+    if not self._tags[tag] then return end
     self._tags[tag]=nil
+    local signal=tagRemovedSignals[tag]
+    if signal then signal:Fire(self) end
 end
 function objectMethods:HasTag(tag)
     assert(type(tag)=="string" and #tag>0,"HasTag expects a non-empty string")
@@ -1167,7 +1175,7 @@ local starterPack=makeObject("StarterPack","StarterPack")
 local starterPlayer=makeObject("StarterPlayer","StarterPlayer")
 local soundService=makeObject("SoundService","SoundService")
 local tweenService=makeObject("TweenService","TweenService")
-local collectionService=makeObject("CollectionService","CollectionService")
+collectionService=makeObject("CollectionService","CollectionService")
 local userInputService=makeObject("UserInputService","UserInputService")
 local guiService=makeObject("GuiService","GuiService")
 rawset(runService,"IsClient",function() return false end)
@@ -1175,6 +1183,34 @@ rawset(runService,"IsServer",function() return false end)
 rawset(runService,"IsStudio",function() return false end)
 rawset(runService,"Heartbeat",Signal.new())
 rawset(runService,"RenderStepped",Signal.new())
+local function getTagSignal(registry,tag)
+    assert(type(tag)=="string" and #tag>0,"tag must be a non-empty string")
+    if not registry[tag] then registry[tag]=Signal.new() end
+    return registry[tag]
+end
+rawset(collectionService,"AddTag",function(_,instance,tag)
+    assert(type(instance)=="table" and instance._properties~=nil,"CollectionService:AddTag expects an Instance")
+    instance:AddTag(tag)
+end)
+rawset(collectionService,"RemoveTag",function(_,instance,tag)
+    assert(type(instance)=="table" and instance._properties~=nil,"CollectionService:RemoveTag expects an Instance")
+    instance:RemoveTag(tag)
+end)
+rawset(collectionService,"HasTag",function(_,instance,tag)
+    assert(type(instance)=="table" and instance._properties~=nil,"CollectionService:HasTag expects an Instance")
+    return instance:HasTag(tag)
+end)
+rawset(collectionService,"GetTagged",function(_,tag)
+    assert(type(tag)=="string" and #tag>0,"GetTagged expects a non-empty tag")
+    local results={}
+    if game:HasTag(tag) then table.insert(results,game) end
+    for _,descendant in ipairs(game:GetDescendants()) do
+        if descendant:HasTag(tag) then table.insert(results,descendant) end
+    end
+    return results
+end)
+rawset(collectionService,"GetInstanceAddedSignal",function(_,tag) return getTagSignal(tagAddedSignals,tag) end)
+rawset(collectionService,"GetInstanceRemovedSignal",function(_,tag) return getTagSignal(tagRemovedSignals,tag) end)
 services={Workspace=workspaceRoot,ReplicatedStorage=replicatedStorage,ReplicatedFirst=replicatedFirst,
     ServerScriptService=serverScriptService,ServerStorage=serverStorage,Players=players,RunService=runService,
     Lighting=lighting,StarterGui=starterGui,StarterPack=starterPack,StarterPlayer=starterPlayer,
