@@ -128,6 +128,16 @@ assert(not pcall(function() scaleModel:ScaleTo(0/0) end), "NaN scale is invalid"
 local scaleClone = scaleModel:Clone()
 assert(scaleClone:GetScale() == 0.5, "Clone preserves the model canonical scale")
 scaleClone:Destroy()
+local nestedScaleModel = Instance.new("Model")
+nestedScaleModel.WorldPivot = CFrame.new(4, 0, 0)
+nestedScaleModel.Parent = scaleModel
+local nestedScalePart = Instance.new("Part")
+nestedScalePart.CFrame = CFrame.new(5, 0, 0)
+nestedScalePart.Parent = nestedScaleModel
+scaleModel:ScaleTo(1)
+assert(nestedScaleModel:GetScale() == 2, "outer ScaleTo updates nested Model canonical scale")
+assert(nestedScaleModel.WorldPivot.Position == Vector3.new(8, 0, 0))
+assert(nestedScalePart.CFrame.Position == Vector3.new(10, 0, 0))
 scaleModel:Destroy()
 
 -- Rigid joint queries use the modeled joint graph, not a physics solver.
