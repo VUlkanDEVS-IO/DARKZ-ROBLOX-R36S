@@ -40,7 +40,7 @@ def strip_headers(text: str) -> tuple[list[str], dict]:
         body.pop()
     return body, metadata
 
-def make_wrapper(source: str, signal_behavior: str | None) -> str:
+def make_wrapper(source: str, signal_behavior: str | None = None) -> str:
     # Rook cases use log(...) and may yield. Run them as a scheduled DARKZ
     # coroutine and advance the existing deterministic scheduler, not a new VM.
     return r'''
