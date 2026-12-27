@@ -832,6 +832,15 @@ function objectMethods:GetTags()
     table.sort(result)
     return result
 end
+function objectMethods:GetPlayers()
+    assert(self:IsA("Team"),"GetPlayers is only valid on Team")
+    local result={}
+    local servicePlayers=playersService and playersService:GetPlayers() or {}
+    for _,player in ipairs(servicePlayers) do
+        if player.Team==self then table.insert(result,player) end
+    end
+    return result
+end
 function objectMethods:FindFirstDescendant(name)
     assert(type(name)=="string","FindFirstDescendant expects a name")
     for _,descendant in ipairs(self:GetDescendants()) do
@@ -1076,6 +1085,7 @@ function DARKZ_STEP(dt,budget)
             resumed+=1
         end
     end
+    if runService then runService.Heartbeat:Fire(dt) end
     return resumed
 end
 function DARKZ_PENDING_TASKS() return #scheduler._queue end
@@ -1320,6 +1330,44 @@ services={Workspace=workspaceRoot,ReplicatedStorage=replicatedStorage,Replicated
 game=makeObject("DataModel","Game")
 rawset(game,"Loaded",Signal.new())
 local closeCallbacks={}
+local function isInDataModel(instance)
+    return instance==game or instance:IsDescendantOf(game)
+end
+local function removeActiveTag(instance,tag)
+    local signal=tagRemovedSignals[tag]
+    if signal then signal:Fire(instance) end
+    local count=activeTagCounts[tag] or 0
+    if count<=1 then
+        activeTagCounts[tag]=nil
+        if collectionService then collectionService.TagRemoved:Fire(tag) end
+    else
+        activeTagCounts[tag]=count-1
+    end
+end
+local function addActiveTag(instance,tag)
+    local count=activeTagCounts[tag] or 0
+    activeTagCounts[tag]=count+1
+    if count==0 and collectionService then collectionService.TagAdded:Fire(tag) end
+    local signal=tagAddedSignals[tag]
+    if signal then signal:Fire(instance) end
+end
+notifyTagAdded=function(instance,tag)
+    if isInDataModel(instance) then addActiveTag(instance,tag) end
+end
+notifyTagRemoved=function(instance,tag)
+    if isInDataModel(instance) then removeActiveTag(instance,tag) end
+end
+reconcileTagMembership=function(subtree,wasInDataModel,isNowInDataModel)
+    if wasInDataModel==isNowInDataModel then return end
+    for _,instance in ipairs(subtree) do
+        local tags=objectMethods.GetTags(instance)
+        if isNowInDataModel then
+            for _,tag in ipairs(tags) do addActiveTag(instance,tag) end
+        else
+            for _,tag in ipairs(tags) do removeActiveTag(instance,tag) end
+        end
+    end
+end
 rawset(game,"GetService",function(_,name)
     assert(type(name)=="string" and #name>0,"GetService expects a class name")
     local service=services[name]
@@ -1343,6 +1391,88 @@ function DARKZ_SHUTDOWN()
     end
     table.clear(closeCallbacks)
 end
+-- Players and Teams service contracts are local tree-backed registries.
+rawset(playersService,"PlayerAdded",Signal.new())
+rawset(playersService,"PlayerRemoving",Signal.new())
+rawset(playersService,"GetPlayers",function()
+    local result={}
+    for _,child in ipairs(playersService:GetChildren()) do
+        if child:IsA("Player") then table.insert(result,child) end
+    end
+    return result
+end)
+rawset(playersService,"GetPlayerFromCharacter",function(_,character)
+    assert(type(character)=="table" and character._properties~=nil and character:IsA("Model"),
+        "GetPlayerFromCharacter expects a Model")
+    for _,player in ipairs(playersService:GetPlayers()) do
+        if player.Character==character then return player end
+    end
+    return nil
+end)
+rawset(playersService,"GetPlayerByUserId",function(_,userId)
+    assert(type(userId)=="number" and userId%1==0,"GetPlayerByUserId expects an integer userId")
+    for _,player in ipairs(playersService:GetPlayers()) do
+        if player.UserId==userId then return player end
+    end
+    return nil
+end)
+playersService.ChildAdded:Connect(function(child)
+    if child:IsA("Player") then playersService.PlayerAdded:Fire(child) end
+end)
+playersService.DescendantRemoving:Connect(function(descendant)
+    if descendant:IsA("Player") and descendant.Parent==playersService then
+        playersService.PlayerRemoving:Fire(descendant)
+    end
+end)
+rawset(teamsService,"TeamAdded",Signal.new())
+rawset(teamsService,"TeamRemoved",Signal.new())
+rawset(teamsService,"GetTeams",function()
+    local result={}
+    for _,child in ipairs(teamsService:GetChildren()) do
+        if child:IsA("Team") then table.insert(result,child) end
+    end
+    return result
+end)
+teamsService.ChildAdded:Connect(function(child)
+    if child:IsA("Team") then teamsService.TeamAdded:Fire(child) end
+end)
+teamsService.DescendantRemoving:Connect(function(descendant)
+    if descendant:IsA("Team") and descendant.Parent==teamsService then
+        teamsService.TeamRemoved:Fire(descendant)
+    end
+end)
+rawset(debrisService,"AddItem",function(_,item,lifetime)
+    assert(type(item)=="table" and item._properties~=nil,"Debris:AddItem expects an Instance")
+    lifetime=lifetime==nil and 10 or lifetime
+    assert(type(lifetime)=="number" and lifetime>=0 and lifetime==lifetime and lifetime<math.huge,
+        "Debris:AddItem lifetime must be finite and non-negative")
+    if item._destroyed then return end
+    local entries=rawget(debrisService,"_entries")
+    if not entries then entries={}; rawset(debrisService,"_entries",entries) end
+    local maxItems=debrisService.MaxItems
+    while #entries>=maxItems do
+        local oldest=table.remove(entries,1)
+        oldest.done=true
+        if oldest.connection then oldest.connection:Disconnect() end
+        if oldest.thread and coroutine.status(oldest.thread)~="dead" then task.cancel(oldest.thread) end
+        if not oldest.item._destroyed then oldest.item:Destroy() end
+    end
+    local entry={item=item,done=false}
+    table.insert(entries,entry)
+    entry.thread=task.delay(lifetime,function()
+        if entry.done then return end
+        entry.done=true
+        for index=#entries,1,-1 do if entries[index]==entry then table.remove(entries,index); break end end
+        if entry.connection then entry.connection:Disconnect() end
+        if not item._destroyed then item:Destroy() end
+    end)
+    entry.connection=item.Destroying:Once(function()
+        if entry.done then return end
+        entry.done=true
+        for index=#entries,1,-1 do if entries[index]==entry then table.remove(entries,index); break end end
+        if entry.thread and coroutine.status(entry.thread)~="dead" then task.cancel(entry.thread) end
+    end)
+end)
 for _,service in pairs(services) do service.Parent=game end
 workspace=workspaceRoot
 local globalEnvironment=getfenv(0)
