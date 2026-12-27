@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""Run pinned Rook Studio conformance cases against the existing DARKZ Luau host."""
+from __future__ import annotations
+import argparse
+import difflib
+import json
+import subprocess
+import sys
+import tempfile
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+LOCK = Path(__file__).with_name("source-lock.json")
+MARKER = "__DARKZ_ROOK_LOG__"
+
+def fetch(url: str) -> str:
+    request = urllib.request.Request(url, headers={"User-Agent": "DARKZ-Rook-Conformance/1.0"})
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return response.read().decode("utf-8")
+    except (OSError, urllib.error.URLError) as exc:
+        raise RuntimeError(f"cannot fetch pinned Rook input {url}: {exc}") from exc
+
+def strip_headers(text: str) -> tuple[list[str], dict]:
+    lines = text.splitlines()
+    metadata = {"studio": None, "signals": None}
+    body = []
+    for line in lines:
+        if line.startswith("-- studio "):
+            metadata["studio"] = line[len("-- studio "):]
+        elif line.startswith("-- signals: "):
+            metadata["signals"] = line[len("-- signals: "):]
+        else:
+            body.append(line.rstrip())
+    while body and body[-1] == "":
+        body.pop()
+    return body, metadata
+
+def make_wrapper(source: str) -> str:
+    # Rook cases use log(...) and may yield. Run them as a scheduled DARKZ
+    # coroutine and advance the existing deterministic scheduler, not a new VM.
+    return r'''
+local __rook_lines = {}
+function log(...)
+    local values = {}
+    for i = 1, select("#", ...) do
+        values[i] = tostring(select(i, ...))
+    end
+    table.insert(__rook_lines, table.concat(values, " "))
+end
+local __rook_done = false
+task.spawn(function()
+    local ok, err = pcall(function()
+        __ROOK_CASE__
+    end)
+    if not ok then
+        log("ERROR", err)
+    end
+    __rook_done = true
+end)
+local __rook_steps = 0
+while not __rook_done and __rook_steps < 3600 do
+    DARKZ_STEP(1 / 60)
+    __rook_steps += 1
+end
+if not __rook_done then
+    log("ERROR", "DARKZ conformance timeout after 60 simulated seconds")
+end
+for _, line in ipairs(__rook_lines) do
+    print("__DARKZ_ROOK_LOG__" .. line)
+end
+'''.replace("__ROOK_CASE__", source)
+
+def run_case(host: Path, bootstrap: Path, case_id: str, source: str,
+             expected: str, timeout: int) -> dict:
+    with tempfile.TemporaryDirectory(prefix="darkz-rook-") as temp:
+        script = Path(temp) / "case.luau"
+        script.write_text(make_wrapper(source), encoding="utf-8")
+        proc = subprocess.run(
+            [str(host), str(bootstrap), str(script), "96", str(timeout)],
+            text=True, capture_output=True, timeout=max(10, timeout / 1000 + 5),
+        )
+    actual = [line[len(MARKER):].rstrip()
+              for line in proc.stdout.splitlines() if line.startswith(MARKER)]
+    wanted, meta = strip_headers(expected)
+    status = "pass" if proc.returncode == 0 and actual == wanted else "mismatch"
+    if proc.returncode != 0 and not actual:
+        status = "runtime_error"
+    diff = list(difflib.unified_diff(
+        wanted, actual, fromfile="Rook/Roblox-Studio", tofile="DARKZ",
+        lineterm="", n=2,
+    ))
+    return {
+        "id": case_id, "status": status, "studio": meta["studio"],
+        "signal_behavior": meta["signals"], "exit_code": proc.returncode,
+        "expected_lines": len(wanted), "actual_lines": len(actual),
+        "expected": wanted, "actual": actual, "diff": diff,
+        "stderr": proc.stderr.strip(),
+        "host_summary": [x for x in proc.stdout.splitlines() if x.startswith("[DARKZ]")],
+    }
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--host", type=Path, required=True)
+    parser.add_argument("--bootstrap", type=Path, required=True)
+    parser.add_argument("--report", type=Path)
+    parser.add_argument("--case", action="append", help="run only this exact group/name (repeatable)")
+    parser.add_argument("--timeout-ms", type=int, default=5000)
+    parser.add_argument("--strict", action="store_true",
+                        help="return non-zero for any conformance mismatch")
+    args = parser.parse_args()
+    if not args.host.is_file() or not args.bootstrap.is_file():
+        parser.error("--host and --bootstrap must point to existing files")
+    lock = json.loads(LOCK.read_text(encoding="utf-8"))
+    selected = args.case or lock["cases"]
+    unknown = sorted(set(selected) - set(lock["cases"]))
+    if unknown:
+        parser.error("unknown case(s): " + ", ".join(unknown))
+    revision = lock["source"]["revision"]
+    base = f"https://raw.githubusercontent.com/{lock['source']['repository']}/{revision}/conformance"
+    results = []
+    for case_id in selected:
+        source_url = f"{base}/cases/{case_id}.luau"
+        expected_url = f"{base}/expected/{case_id}.txt"
+        try:
+            source = fetch(source_url)
+            expected = fetch(expected_url)
+        except RuntimeError as exc:
+            print(f"ERROR {case_id}: {exc}", file=sys.stderr)
+            return 2
+        result = run_case(args.host.resolve(), args.bootstrap.resolve(),
+                          case_id, source, expected, args.timeout_ms)
+        results.append(result)
+        print(f"{'PASS' if result['status'] == 'pass' else 'DIFF'} {case_id} "
+              f"({result['actual_lines']}/{result['expected_lines']} lines)")
+        if result["status"] != "pass":
+            for line in result["diff"][:80]:
+                print(line)
+            if result["stderr"]:
+                print("stderr:", result["stderr"])
+    counts = {name: sum(x["status"] == name for x in results)
+              for name in ("pass", "mismatch", "runtime_error")}
+    report = {
+        "schema_version": 1, "source": lock["source"],
+        "runtime": "existing DARKZ embedded Luau host",
+        "mode": "strict" if args.strict else "report-only",
+        "summary": {"total": len(results), **counts},
+        "cases": results,
+        "interpretation": "Rook's Studio snapshots are behavioral references. "
+                          "Differences do not automatically change API manifest status.",
+    }
+    encoded = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
+    if args.report:
+        args.report.parent.mkdir(parents=True, exist_ok=True)
+        args.report.write_text(encoded, encoding="utf-8")
+        print(f"REPORT {args.report}")
+    print(f"SUMMARY {counts['pass']} passed, {counts['mismatch']} mismatched, "
+          f"{counts['runtime_error']} runtime errors")
+    return 1 if args.strict and (counts["mismatch"] or counts["runtime_error"]) else 0
+
+if __name__ == "__main__":
+    raise SystemExit(main())
