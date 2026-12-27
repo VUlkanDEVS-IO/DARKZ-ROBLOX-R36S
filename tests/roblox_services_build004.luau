@@ -8,7 +8,9 @@ for _, capability in ipairs({
     "TweenInfoValidation", "TweenPlaybackLifecycle", "TweenConflictCancellation",
     "TweenServiceSmoothDampSubset", "TweenTaskStartTiming",
     "TweenServiceCFrameSmoothDamp", "TweenServiceFullCreateTypes",
-    "TweenServiceFullGetValueContract", "TweenReadonlyConfiguration", "TweenInstanceInheritance"
+    "TweenServiceFullGetValueContract", "TweenReadonlyConfiguration", "TweenInstanceInheritance",
+    "TweenDelayedPauseResume", "TweenPlaybackMethodClassGuards",
+    "TweenPropertyBoundEnforcement", "TweenCFrameEasingExtrapolation"
 }) do
     assert(DARKZ_CAPABILITIES[capability] == true, "missing service capability: " .. capability)
 end
