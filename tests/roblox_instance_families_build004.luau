@@ -162,8 +162,24 @@ assert(#assemblyParts == 2 and assemblyParts[1] == rigB and assemblyParts[2] == 
 local connectedJoints = rigA:GetJoints()
 assert(#connectedJoints == 2 and table.find(connectedJoints, weldAB) and table.find(connectedJoints, hingeAC),
     "GetJoints includes active rigid joints and constraints")
-assert(not table.find(rigA:GetConnectedParts(true), rigC) == false,
-    "articulated HingeConstraint is not treated as a rigid joint")
+local rigD = Instance.new("Part", rig)
+local rigE = Instance.new("Part", rig)
+local attachD = Instance.new("Attachment", rigD)
+local attachE = Instance.new("Attachment", rigE)
+local hingeDE = Instance.new("HingeConstraint")
+hingeDE.Attachment0 = attachD
+hingeDE.Attachment1 = attachE
+hingeDE.Parent = rig
+assert(#rigD:GetJoints() == 1 and rigD:GetJoints()[1] == hingeDE)
+assert(#rigD:GetConnectedParts(true) == 0,
+    "articulated HingeConstraint is not treated as a rigid connection")
+local disabledPart = Instance.new("Part", rig)
+local disabledWeld = Instance.new("WeldConstraint")
+disabledWeld.Part0 = rigD
+disabledWeld.Part1 = disabledPart
+disabledWeld.Enabled = false
+disabledWeld.Parent = rig
+assert(not table.find(rigD:GetJoints(), disabledWeld), "disabled joints are not active")
 assert(not pcall(function() rigA:GetConnectedParts("yes") end), "recursive argument must be boolean")
 assert(rigB:GetConnectedParts(true)[1] == rigA or rigB:GetConnectedParts(true)[1] == rigC)
 rigA:BreakJoints()
