@@ -104,7 +104,7 @@ def build_diff(metadata: dict, signatures: dict, manifest: dict) -> dict:
         entry["tested_members"].update(item.get("tested_members", []))
     missing = sorted(set(merged) - set(upstream))
     new = sorted(set(upstream) - set(merged))
-    superclass, tested_missing = [], []
+    superclass, tested_missing, test_labels = [], [], []
     for name, item in sorted(merged.items()):
         if name not in upstream:
             continue
@@ -113,14 +113,22 @@ def build_diff(metadata: dict, signatures: dict, manifest: dict) -> dict:
         actual = upstream[name].get("superclass")
         if expected and actual and expected != actual:
             superclass.append({"class": name, "manifest": expected, "upstream": actual})
-        for member in sorted(item["tested_members"] - effective_members(upstream, name)):
-            tested_missing.append({"class": name, "member": member})
+        available = effective_members(upstream, name)
+        for member in sorted(item["tested_members"]):
+            api_name = member.split(" (", 1)[0]
+            if api_name in available:
+                continue
+            if " " in member and ":" not in member:
+                test_labels.append({"class": name, "label": member})
+            else:
+                tested_missing.append({"class": name, "member": api_name})
     unsupported_missing = []
     for value in manifest.get("unsupported_apis", []):
         if isinstance(value, str) and ":" in value:
-            cls, member = value.split(":", 1)
-            if cls not in upstream or member not in effective_members(upstream, cls):
-                unsupported_missing.append({"class": cls, "member": member})
+            cls, members = value.split(":", 1)
+            for member in members.split("/"):
+                if cls not in upstream or member not in effective_members(upstream, cls):
+                    unsupported_missing.append({"class": cls, "member": member})
     counts = {x: 0 for x in ("Property", "Function", "Event", "Callback")}
     for entry in upstream.values():
         for member in entry["members"]:
@@ -137,6 +145,7 @@ def build_diff(metadata: dict, signatures: dict, manifest: dict) -> dict:
         "differences": {"manifest_classes_missing_upstream": missing,
             "manifest_superclass_mismatches": superclass,
             "manifest_tested_members_missing_upstream": tested_missing,
+            "manifest_test_descriptors_not_api_names": test_labels,
             "manifest_unsupported_apis_missing_upstream": unsupported_missing,
             "upstream_classes_not_in_manifest": new},
         "notes": ["Upstream presence is metadata, not evidence of DARKZ implementation.",
@@ -214,6 +223,7 @@ def render_markdown(diff: dict) -> str:
         ("Manifest classes missing upstream",d["manifest_classes_missing_upstream"]),
         ("Superclass mismatches",d["manifest_superclass_mismatches"]),
         ("Tested member names missing upstream",d["manifest_tested_members_missing_upstream"]),
+        ("Test descriptors (not literal API names)",d["manifest_test_descriptors_not_api_names"]),
         ("Unsupported API names missing upstream",d["manifest_unsupported_apis_missing_upstream"]),
     ]
     lines += ["","## Differences",""]
