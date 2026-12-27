@@ -223,7 +223,7 @@ def render_markdown(diff: dict) -> str:
         ("Tested member names in manifest",m["tested_member_count"])]
     lines = ["# DARKZ API metadata diff","",
         "Source: " + diff["source"]["repository"] + " at " + diff["source"]["revision"],
-        "API dump version: " + str(diff.get("source_dump_version")),"","## Inventory","","| Metric | Count |","|---|---:|"]
+        "API dump schema version: " + str(diff.get("source_dump_version")),"","## Inventory","","| Metric | Count |","|---|---:|"]
     lines += [f"| {name} | {count} |" for name,count in rows]
     groups = [
         ("Manifest classes missing upstream",d["manifest_classes_missing_upstream"]),
