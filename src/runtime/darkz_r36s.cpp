@@ -280,8 +280,10 @@ void walkInstances(lua_State* state, int objectIndex, std::vector<RenderPart>& p
 static char gWorkspaceRegistryKey;
 
 int bindWorkspaceForRenderer(lua_State* state) {
-    if (lua_type(state, 1) != kLuaTable)
-        return luaL_error(state, "[DARKZ] renderer Workspace binding expects an Instance table");
+    if (lua_type(state, 1) != kLuaTable) {
+        luaL_error(state, "[DARKZ] renderer Workspace binding expects an Instance table");
+        return 0;
+    }
     lua_pushlightuserdata(state, &gWorkspaceRegistryKey);
     lua_pushvalue(state, 1);
     lua_rawset(state, LUA_REGISTRYINDEX);
