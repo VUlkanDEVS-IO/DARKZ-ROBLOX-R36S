@@ -2696,10 +2696,8 @@ end)
 playersService.ChildAdded:Connect(function(child)
     if child:IsA("Player") then playersService.PlayerAdded:Fire(child) end
 end)
-playersService.DescendantRemoving:Connect(function(descendant)
-    if descendant:IsA("Player") and descendant.Parent==playersService then
-        playersService.PlayerRemoving:Fire(descendant)
-    end
+playersService.ChildRemoved:Connect(function(child)
+    if child:IsA("Player") then playersService.PlayerRemoving:Fire(child) end
 end)
 rawset(teamsService,"TeamAdded",Signal.new())
 rawset(teamsService,"TeamRemoved",Signal.new())
@@ -2713,10 +2711,8 @@ end)
 teamsService.ChildAdded:Connect(function(child)
     if child:IsA("Team") then teamsService.TeamAdded:Fire(child) end
 end)
-teamsService.DescendantRemoving:Connect(function(descendant)
-    if descendant:IsA("Team") and descendant.Parent==teamsService then
-        teamsService.TeamRemoved:Fire(descendant)
-    end
+teamsService.ChildRemoved:Connect(function(child)
+    if child:IsA("Team") then teamsService.TeamRemoved:Fire(child) end
 end)
 rawset(debrisService,"AddItem",function(_,item,lifetime)
     assert(type(item)=="table" and item._properties~=nil,"Debris:AddItem expects an Instance")
