@@ -41,3 +41,19 @@ DARKZ-AR is a separate feasibility experiment for Android/Bionic/ART compatibili
 Roblox does not officially support Linux. This project will not patch the proprietary app, bypass authentication, integrity or anti-cheat systems, or redistribute proprietary APK contents.
 
 See `docs/ROBLOX-COMPATIBILITY.md`, `docs/DARKZ-AR-ARCHITECTURE.md` and `docs/R36S-CAPTURE.md`.
+
+
+## DARKZ Runtime v1.0-rc — local ArkOS sandbox
+
+Build 005 adds a native ARM64 application using the existing Luau runtime,
+SDL2 input/window management and an OpenGL ES 2.0 cuboid renderer. It reads
+Workspace BasePart CFrame, Size, Color and Transparency properties from Luau,
+and runs an offline move/look/jump demo at 640x480. The VM allocation ceiling
+is 48 MiB; scene traversal is capped at 256 renderable Parts.
+
+The ArkOS ZIP is laid out under roms/ports for extraction at the SD root.
+It is a local offline runtime, not the official Roblox client and does not
+authenticate or connect to Roblox services. QEMU validates the ARM64 build
+and headless Luau frame loop; real SDL2/EGL/Mali/controller validation on the
+physical R36S remains required.
+See docs/BUILD-005-R36S-PLAYABLE-RUNTIME.md.

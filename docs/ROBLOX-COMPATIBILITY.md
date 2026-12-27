@@ -20,3 +20,14 @@ The cross-build uses AArch64 Linux and statically links libstdc++/libgcc where p
 
 ## Still not the Roblox engine
 Rendering, physics, audio, input, replication, network transport, real Players, full DataModel lifecycle, secure authentication and platform integrity are not implemented. The local Bindable APIs are not remote networking. CFrame/value-type behavior is an advancing compatibility model and still needs broader parity tests.
+
+
+## Local R36S v1.0-rc application
+
+The separate darkz-r36s binary drives the existing Luau layer with a
+RenderStepped + DARKZ_STEP frame loop, reads Workspace BasePart transforms,
+sizes, colors and transparency, and draws cuboids through SDL2/OpenGL ES 2.0.
+The sample supports local movement, camera look and jump using the controller.
+This remains a constrained offline profile: physics, full UserInputService,
+GUI, audio, official Roblox networking/replication/authentication, and the
+proprietary client are not implemented. A physical R36S test is still required.

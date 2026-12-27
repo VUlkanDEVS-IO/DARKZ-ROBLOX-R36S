@@ -2260,7 +2260,12 @@ local function tweenFinish(tween,state)
     if not data then return end
     tweenRemoveActive(tween)
     if tweenSetState(tween,state) and (state==Enum.PlaybackState.Completed or state==Enum.PlaybackState.Cancelled) then
+        -- Tween.Completed is deferred even while Destroying forces synchronous
+        -- delivery for its own teardown listeners.
+        local previousSignalBehavior=DARKZ_SIGNAL_BEHAVIOR
+        DARKZ_SIGNAL_BEHAVIOR="deferred"
         tween.Completed:Fire(state)
+        DARKZ_SIGNAL_BEHAVIOR=previousSignalBehavior
     end
 end
 local function easingBounceOut(t)
@@ -3386,4 +3391,16 @@ function objectMethods:ClearAllChildren()
 end
 function objectMethods:GetAttributes()
     return table.clone(self._attributes)
+end
+
+
+-- Native R36S host drives a deterministic local frame. RenderStepped fires
+-- before scene submission; DARKZ_STEP advances tweens, Heartbeat and task.
+function DARKZ_FRAME(dt)
+    assert(type(dt) == "number" and dt >= 0 and dt == dt and dt < math.huge,
+        "[DARKZ] frame delta must be finite and non-negative")
+    if runService and runService.RenderStepped then
+        runService.RenderStepped:Fire(dt)
+    end
+    return DARKZ_STEP(dt)
 end
