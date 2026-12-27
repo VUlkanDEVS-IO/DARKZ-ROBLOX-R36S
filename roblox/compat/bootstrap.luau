@@ -98,6 +98,45 @@ Vector2Mt.__eq=function(a,b) return a.X==b.X and a.Y==b.Y end
 Vector2Mt.__tostring=function(a) return string.format("%.6g, %.6g",a.X,a.Y) end
 Vector2.zero=Vector2.new(0,0); Vector2.one=Vector2.new(1,1)
 
+local Vector2int16 = {}
+local Vector2int16Mt = {}
+local function toInt16(value)
+    assert(type(value)=="number" and value==value and value~=math.huge and value~=-math.huge,
+        "Vector2int16 components must be finite numbers")
+    local integer=math.floor(value)
+    return ((integer+32768)%65536)-32768
+end
+function Vector2int16.new(x,y)
+    return setmetatable({_darkzType="Vector2int16",X=toInt16(x or 0),Y=toInt16(y or 0)},Vector2int16Mt)
+end
+function Vector2int16:Lerp(goal,alpha)
+    assert(isType(goal,"Vector2int16"),"Vector2int16:Lerp expects Vector2int16")
+    return Vector2int16.new(self.X+(goal.X-self.X)*alpha,self.Y+(goal.Y-self.Y)*alpha)
+end
+Vector2int16Mt.__index=function(value,key)
+    if key=="x" then return value.X elseif key=="y" then return value.Y end
+    return Vector2int16[key]
+end
+Vector2int16Mt.__add=function(a,b) return Vector2int16.new(a.X+b.X,a.Y+b.Y) end
+Vector2int16Mt.__sub=function(a,b) return Vector2int16.new(a.X-b.X,a.Y-b.Y) end
+Vector2int16Mt.__mul=function(a,b)
+    if type(a)=="number" then a,b=b,a end
+    if type(b)=="number" then return Vector2int16.new(a.X*b,a.Y*b) end
+    assert(isType(b,"Vector2int16"),"Vector2int16 multiplication expects a number or Vector2int16")
+    return Vector2int16.new(a.X*b.X,a.Y*b.Y)
+end
+Vector2int16Mt.__div=function(a,b)
+    if type(b)=="number" then
+        assert(b~=0,"Vector2int16 division by zero")
+        return Vector2int16.new(a.X/b,a.Y/b)
+    end
+    assert(isType(b,"Vector2int16") and b.X~=0 and b.Y~=0,"Vector2int16 division expects non-zero Vector2int16")
+    return Vector2int16.new(math.floor(a.X/b.X),math.floor(a.Y/b.Y))
+end
+Vector2int16Mt.__eq=function(a,b) return a.X==b.X and a.Y==b.Y end
+Vector2int16Mt.__tostring=function(a) return string.format("%d, %d",a.X,a.Y) end
+Vector2int16.zero=Vector2int16.new(0,0)
+
 local Vector3 = {}
 local Vector3Mt = {}
 function Vector3.new(x,y,z) return setmetatable({_darkzType="Vector3",X=x or 0,Y=y or 0,Z=z or 0},Vector3Mt) end
@@ -153,6 +192,36 @@ function UDim2.new(xs,xo,ys,yo) return {_darkzType="UDim2",X=UDim.new(xs,xo),Y=U
 function UDim2.fromScale(x,y) return UDim2.new(x,0,y,0) end
 function UDim2.fromOffset(x,y) return UDim2.new(0,x,0,y) end
 
+local Rect = {}
+local RectMt = {}
+function Rect.new(...)
+    local args=table.pack(...)
+    local minimum,maximum
+    if args.n==0 then
+        minimum,maximum=Vector2.zero,Vector2.zero
+    elseif args.n==2 and isType(args[1],"Vector2") and isType(args[2],"Vector2") then
+        minimum,maximum=args[1],args[2]
+    elseif args.n==4 and type(args[1])=="number" and type(args[2])=="number"
+        and type(args[3])=="number" and type(args[4])=="number" then
+        minimum,maximum=Vector2.new(args[1],args[2]),Vector2.new(args[3],args[4])
+    else
+        error("Rect.new expects no arguments, two Vector2 values, or four numbers",2)
+    end
+    return setmetatable({_darkzType="Rect",Min=minimum,Max=maximum},RectMt)
+end
+function Rect:Lerp(goal,alpha)
+    assert(isType(goal,"Rect"),"Rect:Lerp expects Rect")
+    return Rect.new(self.Min:Lerp(goal.Min,alpha),self.Max:Lerp(goal.Max,alpha))
+end
+RectMt.__index=function(value,key)
+    if key=="Width" then return value.Max.X-value.Min.X end
+    if key=="Height" then return value.Max.Y-value.Min.Y end
+    return Rect[key]
+end
+RectMt.__eq=function(a,b) return a.Min==b.Min and a.Max==b.Max end
+RectMt.__tostring=function(a) return "Rect("..tostring(a.Min)..", "..tostring(a.Max)..")" end
+Rect.zero=Rect.new()
+
 -- Enum ----------------------------------------------------------------------
 local Enum = {}
 local function makeEnum(name, names)
@@ -177,7 +246,7 @@ Enum.Font=makeEnum("Font",{"Legacy","Arial","ArialBold","SourceSans","SourceSans
 Enum.CameraType=makeEnum("CameraType",{"Fixed","Attach","Watch","Track","Follow","Custom","Scriptable"})
 Enum.RunContext=makeEnum("RunContext",{"Legacy","Server","Client","Plugin"})
 Enum.HumanoidStateType=makeEnum("HumanoidStateType",{"FallingDown","Running","RunningNoPhysics","Jumping","Freefall","Landed","Dead","Physics","Seated"})
-Enum.EasingStyle=makeEnum("EasingStyle",{"Linear","Sine","Back","Quad","Quart","Quint","Bounce","Elastic","Exponential","Circular","Cubic"})
+Enum.EasingStyle=makeEnum("EasingStyle",{"Linear","Sine","Back","Quad","Quart","Quint","Bounce","Elastic","Exponential","Circular","Cubic","Bezier","Spring"})
 Enum.EasingDirection=makeEnum("EasingDirection",{"In","Out","InOut"})
 Enum.PlaybackState=makeEnum("PlaybackState",{"Begin","Delayed","Playing","Paused","Completed","Cancelled"})
 Enum.UserInputType=makeEnum("UserInputType",{"None","MouseButton1","MouseButton2","MouseButton3","MouseWheel","MouseMovement","Keyboard","Touch","Gamepad1"})
@@ -220,6 +289,8 @@ function TweenInfo.new(time,easingStyle,easingDirection,repeatCount,reverses,del
     if delayTime==nil then delayTime=0 end
     assert(type(time)=="number" and time==time and time>=0 and time<math.huge,"TweenInfo.Time must be finite and non-negative")
     assert(isType(easingStyle,"EnumItem") and easingStyle._enumType=="EasingStyle","TweenInfo.EasingStyle must be EasingStyle")
+    assert(easingStyle~=Enum.EasingStyle.Bezier and easingStyle~=Enum.EasingStyle.Spring,
+        "TweenInfo.new does not accept EasingStyle.Bezier or EasingStyle.Spring")
     assert(isType(easingDirection,"EnumItem") and easingDirection._enumType=="EasingDirection","TweenInfo.EasingDirection must be EasingDirection")
     assert(type(repeatCount)=="number" and repeatCount%1==0 and repeatCount>=-1 and repeatCount<math.huge,
         "TweenInfo.RepeatCount must be an integer greater than or equal to -1")
@@ -630,8 +701,8 @@ local function validateProperty(className,key,value)
     elseif kind=="variant" then
         local t=type(value)
         valid=t=="string" or t=="boolean" or (t=="number" and value==value and value~=math.huge and value~=-math.huge)
-            or isType(value,"Vector2") or isType(value,"Vector3") or isType(value,"Color3")
-            or isType(value,"CFrame") or isType(value,"UDim") or isType(value,"UDim2")
+            or isType(value,"Vector2") or isType(value,"Vector2int16") or isType(value,"Vector3") or isType(value,"Color3")
+            or isType(value,"CFrame") or isType(value,"Rect") or isType(value,"UDim") or isType(value,"UDim2")
     elseif kind=="integer" then valid=type(value)=="number" and value==value and value~=math.huge and value~=-math.huge and value%1==0
     elseif kind=="optionalInstance" then
         valid=value==nil or (type(value)=="table" and value._properties~=nil)
@@ -1304,7 +1375,7 @@ function objectMethods:Invoke(...)
 end
 
 -- Deterministic cooperative scheduler --------------------------------------
-local scheduler={now=0,_queue={},_nextId=0,maxQueue=4096,maxPerStep=256}
+local scheduler={now=0,deltaTime=1/60,_queue={},_nextId=0,maxQueue=4096,maxPerStep=256}
 local cancelledThreads=setmetatable({}, {__mode="k"})
 local threadCleanups=setmetatable({}, {__mode="k"})
 local function registerThreadCleanup(thread,callback)
@@ -1400,6 +1471,7 @@ local function stopThreadAfterCurrentResume(thread)
 end
 function DARKZ_STEP(dt,budget)
     assert(type(dt)=="number" and dt>=0 and dt==dt and dt<math.huge,"dt must be finite and non-negative")
+    scheduler.deltaTime=dt
     scheduler.now+=dt
     -- Advance only tweens that were already active at the start of this step.
     -- Tasks resumed below may start new tweens; those begin at this timestamp.
@@ -2229,10 +2301,12 @@ local globalEnvironment=getfenv(0)
 globalEnvironment.Instance=Instance
 globalEnvironment.Enum=Enum
 globalEnvironment.Vector2=Vector2
+globalEnvironment.Vector2int16=Vector2int16
 globalEnvironment.Vector3=Vector3
 globalEnvironment.Color3=Color3
 globalEnvironment.UDim=UDim
 globalEnvironment.UDim2=UDim2
+globalEnvironment.Rect=Rect
 globalEnvironment.CFrame=CFrame
 
 DARKZ_CAPABILITIES={
