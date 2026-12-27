@@ -20,6 +20,7 @@ local Players = game:GetService("Players")
 local Teams = game:GetService("Teams")
 local Debris = game:GetService("Debris")
 local CollectionService = game:GetService("CollectionService")
+log("TRACE services: collection begin")
 local RunService = game:GetService("RunService")
 
 -- GetService is stable and singleton; FindService is a non-creating lookup.
@@ -92,6 +93,7 @@ assert(#removed == 2, "removing an already detached tag does not emit a live rem
 detached:Destroy()
 secondTagged:Destroy()
 
+log("TRACE services: collection end")
 -- Instance tag API and service tag API share one registry and duplicate calls
 -- are idempotent.
 local directTagged = Instance.new("Folder", Workspace)
@@ -110,6 +112,7 @@ DARKZ_STEP(0)
 assert(directAdded == 1)
 directTagged:Destroy()
 
+log("TRACE services: players begin")
 -- Players service: direct player children, user lookup and character lookup.
 local playerAdded, playerRemoving, childRemoved = 0, 0, 0
 Players.PlayerAdded:Connect(function(player)
@@ -146,6 +149,7 @@ assert(characterRemoving == 0 and Players:GetPlayerFromCharacter(character) == n
 DARKZ_STEP(0)
 assert(characterRemoving == 1)
 
+log("TRACE services: players end")
 -- Teams service and Player.Team relationship signals.
 local redTeam = Instance.new("Team")
 redTeam.Name = "Red"
@@ -181,7 +185,9 @@ DARKZ_STEP(0)
 assert(playerRemoving == 1 and childRemoved == 1)
 player:Destroy()
 character:Destroy()
+log("TRACE services: teams and players end")
 
+log("TRACE services: debris begin")
 -- Debris schedules guaranteed destruction without yielding and clears timers
 -- when an item is destroyed early.
 local debrisTarget = Instance.new("Folder", Workspace)
