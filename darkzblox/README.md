@@ -65,14 +65,14 @@ O endpoint de package está criado no Worker, mas devolve HTTP 503 porque R2 ain
 
 ## DARKZ Studio 3D (MVP)
 
-The creator workspace is available at `/darkzblox/studio.html`. It uses Three.js r188 for the scene viewport and `luau-web` 1.5.1 for local Luau compilation/execution in WebAssembly.
+The creator workspace is available at `/darkzblox/studio.html`. Engine preview 0.2.1 uses Three.js r170 for the viewport, Cannon-es for local rigid-body simulation, CodeMirror 6 with Lua tokenization/autocomplete, and `luau-web` for local Luau compilation/execution in WebAssembly.
 
-- Scene rendering uses the official Three.js import map for both `three` and `three/addons/`, pinned to r188 so core and control addons stay on the same version.
+- Scene rendering uses the official Three.js import map for both `three` and `three/addons/`, pinned to r170 so core and control addons stay on the same version.\n- Play mode builds a local Cannon-es physics world with gravity, static colliders, optional dynamic bodies (`Anchored`) and collision toggles (`CanCollide`). The current collider generation uses box bounds; it is not yet a production-grade character controller or mesh-accurate physics system.\n- The Luau editor preview uses CodeMirror 6, Lua syntax highlighting and a basic completion list. It is not yet a full Luau language server, debugger, diagnostics engine or Roblox API implementation.\n- Imported source files can be included in local `.DZXP` exports. The cloud D1 manifest currently stores scene metadata and scripts; binary asset persistence and downloads still require the R2 bucket.
 - Scene objects are saved in `Workspace` with transforms and materials.
 - Server scripts are stored under `ServerScriptService`; client scripts under `StarterPlayerScripts`.
 - World requirements currently persist network mode, max players, target device and data persistence settings.
 - The `.dzxp` export is a ZIP containing `project.json`, scene data and Luau files. It is a project package, not a standalone runnable game binary.
-- The in-browser Luau sandbox loads the official `luau-web` browser bundle from the upstream jsDelivr GitHub CDN and exposes a basic `print` bridge. It does not yet provide a multiplayer server runtime, Roblox service compatibility, physics replication or native R36S player runtime.
+- The in-browser Luau sandbox exposes basic logging. Server/client script folders are project organization only; separate VMs, a network message bus, authoritative multiplayer replication and Roblox service compatibility are not implemented yet.\n- There is no standalone R36S runtime binary yet. The R36S target remains a planned native ARM64 runtime using SDL2/OpenGL ES and a Luau VM, with package installation/sync to be implemented.
 
 ### Game package storage
 
