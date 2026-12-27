@@ -90,9 +90,10 @@ assert(attachmentCFrameChanges == 1 and attachmentPositionChanges == 1)
 
 attachment.WorldPosition = Vector3.new(8, 4, 2)
 assert((attachment.WorldPosition - Vector3.new(8, 4, 2)).Magnitude < 1e-6)
-attachment.WorldCFrame = CFrame.new(12, 6, 4) * CFrame.Angles(0, math.pi / 2, 0)
+local desiredWorldFrame = CFrame.new(12, 6, 4) * CFrame.Angles(0, math.pi / 2, 0)
+attachment.WorldCFrame = desiredWorldFrame
 assert((attachment.WorldCFrame.Position - Vector3.new(12, 6, 4)).Magnitude < 1e-6)
-assert((attachment.WorldCFrame - CFrame.new(12, 6, 4) * CFrame.Angles(0, math.pi / 2, 0)).Position.Magnitude < 1e-6)
+assert(attachment.WorldCFrame == desiredWorldFrame)
 
 local nestedAttachment = Instance.new("Attachment")
 nestedAttachment.CFrame = CFrame.new(0, 3, 0)
