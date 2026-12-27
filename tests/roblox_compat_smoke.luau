@@ -55,6 +55,8 @@ local bindableEvent=Instance.new("BindableEvent")
 local eventValue=0
 bindableEvent.Event:Connect(function(value) eventValue=value end)
 bindableEvent:Fire(73)
+assert(eventValue==0,"BindableEvent callbacks are deferred")
+DARKZ_STEP(0)
 assert(eventValue==73)
 local bindableFunction=Instance.new("BindableFunction")
 bindableFunction.OnInvoke=function(a,b) return a+b,"ok" end
