@@ -47,6 +47,8 @@ assert(CollectionService:HasTag(tagged, "COLLECTION_SERVICE_TEST"))
 local taggedInstances = CollectionService:GetTagged("COLLECTION_SERVICE_TEST")
 assert(#taggedInstances == 1 and taggedInstances[1] == tagged)
 CollectionService:RemoveTag(tagged, "COLLECTION_SERVICE_TEST")
+assert(tagAddedCount == 0 and tagRemovedCount == 0,"CollectionService signals are deferred")
+DARKZ_STEP(0)
 assert(tagAddedCount == 1 and tagRemovedCount == 1)
 local nestedTagged = Instance.new("Folder", tagged)
 nestedTagged.Name = "NestedTagged"
