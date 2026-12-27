@@ -1,6 +1,6 @@
 {
   "product": "DARKZBLOX Web",
-  "version": "0.2.2-luau-runtime-preview",
+  "version": "0.2.3-authoritative-server-preview",
   "runtimeBase": "build/005-r36s-playable-runtime",
   "authMode": "dark-login-api",
   "engine": "three.js+cannon-es",
@@ -8,5 +8,8 @@
   "packageFormat": "DZXP v4",
   "scriptRuntime": "isolated-server-client-luau",
   "messageBridge": "local-preview-bridge",
-  "tests": "node:test"
+  "tests": "node:test",
+  "serverRuntime": "luau-web@1.5.1",
+  "serverTransport": "cloudflare-durable-objects-websocket",
+  "gameApi": "https://darkz-game-runtime.enzolas140.workers.dev"
 }
