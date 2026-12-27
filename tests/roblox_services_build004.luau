@@ -382,6 +382,35 @@ assert(emptyCompleted and emptyTween.PlaybackState==Enum.PlaybackState.Completed
 emptyTween:Destroy()
 emptyTarget:Destroy()
 
+-- Pause/Play during DelayTime preserves the delay remainder and emits
+-- PlaybackState changes without completing the tween.
+local delayedTarget=Instance.new("Part")
+local delayedTween=TweenService:Create(delayedTarget,
+    TweenInfo.new(1,Enum.EasingStyle.Linear,Enum.EasingDirection.Out,0,false,1),
+    {Transparency=1})
+local delayedStates={}
+delayedTween:GetPropertyChangedSignal("PlaybackState"):Connect(function()
+    table.insert(delayedStates,delayedTween.PlaybackState)
+end)
+delayedTween:Play()
+assert(delayedTween.PlaybackState==Enum.PlaybackState.Delayed)
+DARKZ_STEP(0.4)
+delayedTween:Pause()
+assert(delayedTween.PlaybackState==Enum.PlaybackState.Paused)
+DARKZ_STEP(2)
+assert(delayedTween.PlaybackState==Enum.PlaybackState.Paused and delayedTarget.Transparency==0)
+delayedTween:Play()
+assert(delayedTween.PlaybackState==Enum.PlaybackState.Delayed)
+DARKZ_STEP(0.59)
+assert(delayedTween.PlaybackState==Enum.PlaybackState.Delayed and delayedTarget.Transparency==0)
+DARKZ_STEP(0.01)
+assert(delayedTween.PlaybackState==Enum.PlaybackState.Playing)
+DARKZ_STEP(1)
+assert(delayedTween.PlaybackState==Enum.PlaybackState.Completed and delayedTarget.Transparency==1)
+assert(table.find(delayedStates,Enum.PlaybackState.Paused)~=nil)
+delayedTween:Destroy()
+delayedTarget:Destroy()
+
 -- A Tween started by a task resumed during this step starts at the new
 -- scheduler timestamp; it does not consume the dt that preceded its Play().
 local taskTweenPart = Instance.new("Part", Workspace)
