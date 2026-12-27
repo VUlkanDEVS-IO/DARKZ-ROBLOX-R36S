@@ -626,8 +626,10 @@ for _=1,20 do DARKZ_STEP(0.25) end
 assert(loopingTween.PlaybackState==Enum.PlaybackState.Playing and loopingCompletedState==nil,
     "infinite repeats remain playing until cancellation")
 loopingTween:Cancel()
-assert(loopingTween.PlaybackState==Enum.PlaybackState.Cancelled
-    and loopingCompletedState==Enum.PlaybackState.Cancelled)
+assert(loopingTween.PlaybackState==Enum.PlaybackState.Cancelled and loopingCompletedState==nil,
+    "Tween.Completed cancellation callback is deferred")
+DARKZ_STEP(0)
+assert(loopingCompletedState==Enum.PlaybackState.Cancelled)
 loopingTween:Destroy()
 loopingPart:Destroy()
 
@@ -643,6 +645,8 @@ firstConflict:Play()
 DARKZ_STEP(0.5)
 secondConflict:Play()
 assert(firstConflict.PlaybackState == Enum.PlaybackState.Cancelled)
+assert(firstConflictState == nil,"conflicting Tween cancellation callback is deferred")
+DARKZ_STEP(0)
 assert(firstConflictState == Enum.PlaybackState.Cancelled)
 DARKZ_STEP(1)
 assert(secondConflict.PlaybackState == Enum.PlaybackState.Completed)
