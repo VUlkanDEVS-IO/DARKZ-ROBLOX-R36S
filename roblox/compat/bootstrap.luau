@@ -1819,18 +1819,10 @@ function objectMethods:Destroy()
     self:ClearAllChildren()
     self._destroyed=true
     self._destroying=false
-    -- Destroying uses deferred signal delivery. Keep its connections alive
-    -- until the queued callback snapshot has run; destroying the signal here
-    -- would disconnect listeners before the next scheduler step can dispatch.
-    local destroyingSignal=self.Destroying
+    -- Destroying was explicitly dispatched in immediate mode above, so
+    -- all signal connections can now be torn down without queuing scheduler work.
     for key,value in pairs(self) do
-        if type(value)=="table" and getmetatable(value)==SignalClass
-            and value~=destroyingSignal then value:Destroy() end
-    end
-    if destroyingSignal and task and task.defer then
-        task.defer(function() destroyingSignal:Destroy() end)
-    elseif destroyingSignal then
-        destroyingSignal:Destroy()
+        if type(value)=="table" and getmetatable(value)==SignalClass then value:Destroy() end
     end
     for _,signal in pairs(self._propertySignals) do signal:Destroy() end
     for _,signal in pairs(self._attributeSignals) do signal:Destroy() end
