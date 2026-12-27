@@ -1,0 +1,70 @@
+name: DARKZBLOX GitHub Pages
+
+on:
+  push:
+    branches:
+      - feature/darkzblox-platform-web-001
+      - main
+    paths:
+      - "darkzblox/**"
+      - ".github/workflows/darkzblox-pages.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "darkzblox/**"
+      - ".github/workflows/darkzblox-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: darkzblox-pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: node --check darkzblox/app.js
+      - name: Check required frontend files
+        run: |
+          test -s darkzblox/index.html
+          test -s darkzblox/styles.css
+          test -s darkzblox/config.js
+          test -s darkzblox/app.js
+          grep -q 'DARKZBLOX' darkzblox/index.html
+      - name: Parse HTML
+        run: |
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          parser = HTMLParser()
+          parser.feed(Path("darkzblox/index.html").read_text(encoding="utf-8"))
+          parser.close()
+          print("HTML parsed successfully")
+          PY
+  deploy:
+    if: github.event_name == 'push'
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: darkzblox
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
