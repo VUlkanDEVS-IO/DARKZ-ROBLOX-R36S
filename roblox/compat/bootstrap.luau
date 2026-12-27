@@ -1835,7 +1835,7 @@ rawset(tweenService,"SmoothDamp",function(_,current,target,velocity,smoothTime,m
         overshot=(originalTarget-current>0 and output>originalTarget)
             or (originalTarget-current<0 and output<originalTarget)
     else
-        overshot=(current-originalTarget):Dot(output-originalTarget)>0
+        overshot=(originalTarget-current):Dot(output-originalTarget)>0
     end
     if overshot then
         output=originalTarget
