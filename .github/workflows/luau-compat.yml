@@ -152,6 +152,7 @@ jobs:
             -DCMAKE_TOOLCHAIN_FILE=cmake/arkos-aarch64-toolchain.cmake \
             -DDARKZ_STATIC_ARM64=ON
       - name: Compile ARM64 runtime
+        id: compile_arm64
         run: |
           cmake --build build/arkos-arm64 --target darkz-luau-host --parallel 2
           file build/arkos-arm64/darkz-luau-host
@@ -166,6 +167,7 @@ jobs:
           qemu-aarch64 build/arkos-arm64/darkz-luau-host roblox/compat/bootstrap.luau tests/roblox_instance_families_build004.luau 64 5000
           qemu-aarch64 build/arkos-arm64/darkz-luau-host roblox/compat/bootstrap.luau roblox/api/generated/api_metadata.luau 64 5000
       - name: Run Rook conformance on ARM64 host through QEMU
+        if: ${{ always() && steps.compile_arm64.outcome == 'success' }}
         run: |
           python3 tools/rook_conformance/run.py \
             --host build/arkos-arm64/darkz-luau-host \
