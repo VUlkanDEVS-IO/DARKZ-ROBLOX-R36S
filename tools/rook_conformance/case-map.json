@@ -1,0 +1,195 @@
+{
+  "schema_version": 1,
+  "cases": {
+    "instance/errors": {
+      "api_refs": [
+        "Instance.new",
+        "Instance.Parent",
+        "Instance:FindFirstChild",
+        "DataModel:GetService"
+      ],
+      "areas": [
+        "Instance",
+        "DataModel"
+      ],
+      "signal_behavior": "deferred"
+    },
+    "instance/new_name": {
+      "api_refs": [
+        "Instance.new",
+        "Instance.Name"
+      ],
+      "areas": [
+        "Instance"
+      ]
+    },
+    "instance/property_coercion": {
+      "api_refs": [
+        "BasePart.Anchored",
+        "BasePart.Transparency",
+        "Instance.Name",
+        "BasePart.Material",
+        "BasePart.Size",
+        "BasePart.CFrame"
+      ],
+      "areas": [
+        "Instance",
+        "BasePart",
+        "Enums"
+      ]
+    },
+    "instance/locked_member_children": {
+      "api_refs": [
+        "Instance member lookup",
+        "Instance child lookup",
+        "Instance property security"
+      ],
+      "areas": [
+        "Instance",
+        "security"
+      ]
+    },
+    "instance/lowercase_members": {
+      "api_refs": [
+        "Instance member lookup",
+        "Instance child lookup",
+        "BasePart properties",
+        "RunService.RenderStepped",
+        "TextLabel.TextSize"
+      ],
+      "areas": [
+        "Instance",
+        "BasePart",
+        "RunService",
+        "UI"
+      ]
+    },
+    "signals/connection_order": {
+      "api_refs": [
+        "BindableEvent.Event",
+        "BindableEvent:Fire",
+        "RBXScriptSignal:Connect",
+        "RBXScriptSignal:Once"
+      ],
+      "areas": [
+        "signals",
+        "scheduler"
+      ],
+      "signal_behavior": "deferred"
+    },
+    "signals/destroy_order": {
+      "api_refs": [
+        "Instance:Destroy",
+        "Instance.Parent",
+        "Instance.Destroying",
+        "Instance.DescendantRemoving",
+        "Instance.ChildRemoved",
+        "Instance.AncestryChanged",
+        "Instance:GetPropertyChangedSignal"
+      ],
+      "areas": [
+        "Instance",
+        "signals"
+      ],
+      "signal_behavior": "immediate"
+    },
+    "signals/reparent_order": {
+      "api_refs": [
+        "Instance.Parent",
+        "Instance.ChildRemoved",
+        "Instance.ChildAdded",
+        "Instance.DescendantRemoving",
+        "Instance.DescendantAdded",
+        "Instance.AncestryChanged",
+        "Instance.Changed",
+        "Instance:GetPropertyChangedSignal"
+      ],
+      "areas": [
+        "Instance",
+        "signals"
+      ],
+      "signal_behavior": "deferred"
+    },
+    "signals/bindable_copies": {
+      "api_refs": [
+        "BindableEvent:Fire",
+        "BindableFunction:Invoke",
+        "RBXScriptSignal:Connect"
+      ],
+      "areas": [
+        "signals",
+        "Instance",
+        "serialization"
+      ]
+    },
+    "signals/tag_signals": {
+      "api_refs": [
+        "CollectionService:GetInstanceAddedSignal",
+        "CollectionService:GetInstanceRemovedSignal",
+        "CollectionService:GetTagged",
+        "Instance:AddTag",
+        "Instance:RemoveTag",
+        "Instance:HasTag"
+      ],
+      "areas": [
+        "CollectionService",
+        "signals"
+      ],
+      "signal_behavior": "deferred"
+    },
+    "scheduler/wait_order": {
+      "api_refs": [
+        "task.spawn",
+        "task.defer",
+        "task.delay",
+        "task.wait",
+        "spawn",
+        "delay"
+      ],
+      "areas": [
+        "scheduler",
+        "task"
+      ]
+    },
+    "scripting/datatype_errors": {
+      "api_refs": [
+        "Vector3",
+        "CFrame",
+        "UDim2",
+        "Color3",
+        "Ray",
+        "TweenInfo.new"
+      ],
+      "areas": [
+        "value types",
+        "error compatibility"
+      ]
+    },
+    "scripting/json_edges": {
+      "api_refs": [
+        "HttpService:JSONEncode",
+        "HttpService:JSONDecode",
+        "HttpService:UrlEncode",
+        "HttpService:GenerateGUID"
+      ],
+      "areas": [
+        "HttpService",
+        "JSON"
+      ]
+    },
+    "scripting/random": {
+      "api_refs": [
+        "Random.new",
+        "Random:NextNumber",
+        "Random:NextInteger",
+        "Random:NextUnitVector",
+        "Random:Shuffle",
+        "Random:Clone"
+      ],
+      "areas": [
+        "Random",
+        "value types"
+      ]
+    }
+  }
+}
