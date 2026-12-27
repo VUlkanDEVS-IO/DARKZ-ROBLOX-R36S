@@ -48,27 +48,30 @@ function Signal:Fire(...)
     local args=table.pack(...)
     if self._bindable and cloneBindableArgs then cloneBindableArgs(args) end -- validate before queuing any listener
     self._firing+=1
-    -- Roblox invokes connections in reverse connection order. In deferred
-    -- mode, callbacks run after the current Luau resumption yields.
+    local dispatch={}
+    -- Snapshot each Bindable listener's independent argument copy at Fire
+    -- time, not later when the deferred scheduler gets to the callback.
     for index=#snapshot,1,-1 do
         local connection=snapshot[index]
         if connection.Connected then
+            local callbackArgs=(self._bindable and cloneBindableArgs) and cloneBindableArgs(args) or args
             if immediateSignalDepth>0 then
-                local callbackArgs=(self._bindable and cloneBindableArgs) and cloneBindableArgs(args) or args
                 local ok,err=pcall(connection._callback,table.unpack(callbackArgs,1,callbackArgs.n))
                 if not ok then safeWarn("signal callback failed: "..tostring(err)) end
+            else
+                table.insert(dispatch,{connection=connection,args=callbackArgs})
             end
         end
     end
-    if immediateSignalDepth==0 and enqueueSignalCallback then
-        enqueueSignalCallback(snapshot,args,self._bindable==true)
-    elseif immediateSignalDepth==0 then
-        for index=#snapshot,1,-1 do
-            local connection=snapshot[index]
-            if connection.Connected then
-                local callbackArgs=(self._bindable and cloneBindableArgs) and cloneBindableArgs(args) or args
-                local ok,err=pcall(connection._callback,table.unpack(callbackArgs,1,callbackArgs.n))
-                if not ok then safeWarn("signal callback failed: "..tostring(err)) end
+    if immediateSignalDepth==0 and #dispatch>0 then
+        if enqueueSignalCallback then
+            enqueueSignalCallback(dispatch)
+        else
+            for _,entry in ipairs(dispatch) do
+                if entry.connection.Connected then
+                    local ok,err=pcall(entry.connection._callback,table.unpack(entry.args,1,entry.args.n))
+                    if not ok then safeWarn("signal callback failed: "..tostring(err)) end
+                end
             end
         end
     end
@@ -1679,19 +1682,17 @@ end
 enqueueSignalWaiter=function(thread,args)
     if coroutine.status(thread)=="suspended" then enqueue(thread,scheduler.now,args) end
 end
-enqueueSignalCallback=function(snapshot,args,isBindable)
+enqueueSignalCallback=function(dispatch)
     local thread=coroutine.create(function()
-        -- Dispatch a signal's connection snapshot as one deferred scheduler
-        -- item. task.spawn resumes each listener immediately in reverse
-        -- connection order, so a listener can disconnect a later callback
-        -- before that callback begins, while yielding listeners remain separate.
-        for index=#snapshot,1,-1 do
-            local connection=snapshot[index]
+        -- Dispatch one signal snapshot in reverse connection order. Each
+        -- callback is started immediately as its own task; yielded listeners
+        -- are rescheduled independently by the deterministic scheduler.
+        for _,entry in ipairs(dispatch) do
+            local connection=entry.connection
             if connection.Connected then
-                local callbackArgs=isBindable and cloneBindableArgs and cloneBindableArgs(args) or args
                 task.spawn(function()
                     if not connection.Connected then return end
-                    local ok,err=pcall(connection._callback,table.unpack(callbackArgs,1,callbackArgs.n))
+                    local ok,err=pcall(connection._callback,table.unpack(entry.args,1,entry.args.n))
                     if not ok then safeWarn("signal callback failed: "..tostring(err)) end
                 end)
             end
@@ -2564,7 +2565,7 @@ rawset(collectionService,"TagRemoved",Signal.new())
 local function getTagSignal(registry,tag,suffix)
     if tag==nil then error("Argument 1 missing or nil",0) end
     tag=tostring(tag)
-    if #tag==0 then error("Empty tag string provided",0) end
+    if #tag==0 then error("Empty tag string provided to Get"..suffix.."Signal",0) end
     if not registry[tag] then registry[tag]=Signal.new(tag..suffix) end
     return registry[tag]
 end
