@@ -300,7 +300,6 @@ function TweenInfo.new(time,easingStyle,easingDirection,repeatCount,reverses,del
     assert(type(reverses)=="boolean","TweenInfo.Reverses must be boolean")
     assert(type(delayTime)=="number" and delayTime==delayTime and delayTime>=0 and delayTime<math.huge,
         "TweenInfo.DelayTime must be finite and non-negative")
-    assert(not (time==0 and repeatCount==-1),"zero-duration TweenInfo cannot repeat forever")
     local result=setmetatable({_darkzType="TweenInfo"},{
         __index=function(self,key) local values=tweenInfoValues[self]; return values and values[key] end,
         __newindex=function() error("[DARKZ] TweenInfo is immutable",2) end,
@@ -2092,10 +2091,16 @@ stepTweens=function(dt)
                         phase=(runElapsed-cycleIndex*duration)/duration
                     end
                     local eased=easingValue(phase,info.EasingStyle,info.EasingDirection)
-                    if info.Reverses and cycleIndex%2==1 then eased=1-eased end
+                    local reverseCycle=info.Reverses and cycleIndex%2==1
+                    if reverseCycle then eased=1-eased end
+                    local discreteAlpha=reverseCycle and (1-phase) or phase
                     local ok,err=pcall(function()
                         for property,goal in pairs(data.goals) do
-                            data.instance[property]=tweenInterpolate(data.startValues[property],goal,eased)
+                            local startValue=data.startValues[property]
+                            local interpolationAlpha=(type(startValue)=="boolean"
+                                or (type(startValue)=="table" and rawget(startValue,"_darkzType")=="EnumItem"))
+                                and discreteAlpha or eased
+                            data.instance[property]=tweenInterpolate(startValue,goal,interpolationAlpha)
                         end
                     end)
                     if not ok then
