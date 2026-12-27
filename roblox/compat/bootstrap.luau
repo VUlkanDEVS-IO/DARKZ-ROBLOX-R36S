@@ -7,6 +7,7 @@ end
 -- Signals -------------------------------------------------------------------
 local enqueueSignalWaiter
 local enqueueSignalCallback
+local cloneBindableArgs
 local immediateSignalDepth=0
 local signalWaitConnections=setmetatable({}, {__mode="k"})
 local Signal = {}
@@ -45,17 +46,19 @@ function Signal:Fire(...)
     if self._destroyed then return end
     local snapshot=table.clone(self._connections)
     local args=table.pack(...)
+    if self._bindable and cloneBindableArgs then cloneBindableArgs(args) end -- validate before queuing any listener
     self._firing+=1
     -- Roblox invokes connections in reverse connection order. In deferred
     -- mode, callbacks run after the current Luau resumption yields.
     for index=#snapshot,1,-1 do
         local connection=snapshot[index]
         if connection.Connected then
+            local callbackArgs=(self._bindable and cloneBindableArgs) and cloneBindableArgs(args) or args
             if immediateSignalDepth>0 then
-                local ok,err=pcall(connection._callback,table.unpack(args,1,args.n))
+                local ok,err=pcall(connection._callback,table.unpack(callbackArgs,1,callbackArgs.n))
                 if not ok then safeWarn("signal callback failed: "..tostring(err)) end
             elseif enqueueSignalCallback then
-                enqueueSignalCallback(connection,args)
+                enqueueSignalCallback(connection,callbackArgs)
             else
                 local ok,err=pcall(connection._callback,table.unpack(args,1,args.n))
                 if not ok then safeWarn("signal callback failed: "..tostring(err)) end
@@ -90,6 +93,53 @@ end
 -- Value types ---------------------------------------------------------------
 local function isType(value, typeName)
     return type(value) == "table" and rawget(value, "_darkzType") == typeName
+end
+local function bindableKeyString(key)
+    local keyType=type(key)
+    if keyType=="string" then return key end
+    if keyType=="boolean" then error("Invalid table key type used",0) end
+    if keyType=="number" then
+        if key==math.huge then return "-9223372036854775808" end
+        if key==-math.huge or key~=key then return "-9223372036854775808" end
+        return tostring(math.modf(key))
+    end
+    if keyType=="function" then return "<Function> ("..tostring(key)..")" end
+    if keyType=="table" then
+        local darkzType=rawget(key,"_darkzType")
+        if darkzType=="Vector3" then return "<Vector3> ("..tostring(key)..")" end
+        if darkzType=="CFrame" then return "<CoordinateFrame> ("..tostring(key)..")" end
+        if darkzType=="BrickColor" then return "<int> ("..tostring(key)..")" end
+        if darkzType=="EnumItem" then return "<token> ("..tostring(key)..")" end
+        if rawget(key,"_properties") then return "<Instance> ("..tostring(key.Name)..")" end
+        return "<Table> ("..tostring(key)..")"
+    end
+    error("Invalid table key type used",0)
+end
+local function cloneBindableValue(value,stack)
+    if type(value)=="thread" then return nil end
+    if type(value)~="table" or rawget(value,"_darkzType")~=nil or rawget(value,"_properties")~=nil then return value end
+    if stack[value] then error("tables cannot be cyclic",0) end
+    stack[value]=true
+    local copy={}
+    local length=#value
+    if length>0 then
+        for index=1,length do
+            local item=rawget(value,index)
+            if item~=nil then copy[index]=cloneBindableValue(item,stack) end
+        end
+    else
+        for key,item in pairs(value) do
+            copy[bindableKeyString(key)]=cloneBindableValue(item,stack)
+        end
+    end
+    stack[value]=nil
+    return copy
+end
+cloneBindableArgs=function(args)
+    local result={n=args.n}
+    local stack={}
+    for index=1,args.n do result[index]=cloneBindableValue(args[index],stack) end
+    return result
 end
 
 local Vector2 = {}
@@ -203,6 +253,34 @@ end
 Color3Mt.__index=Color3
 Color3Mt.__eq=function(a,b) return a.R==b.R and a.G==b.G and a.B==b.B end
 Color3Mt.__tostring=function(a) return string.format("(%g, %g, %g)",a.R,a.G,a.B) end
+
+local BrickColor={}
+local BrickColorMt={}
+local brickColorPalette={
+    ["Medium stone grey"]={194,0.64,0.64,0.62},
+    ["Bright red"]={21,0.77,0.16,0.11},
+    ["Really red"]={1004,1,0,0},
+    ["Bright blue"]={23,0.05,0.41,0.67},
+    ["Bright green"]={37,0.01,0.75,0.53},
+    ["White"]={1,0.97,0.97,0.97},
+    ["Black"]={26,0.11,0.11,0.11}
+}
+local brickColorByNumber={}
+for name,entry in pairs(brickColorPalette) do brickColorByNumber[entry[1]]=name end
+function BrickColor.new(value)
+    local name
+    if type(value)=="string" then name=brickColorPalette[value] and value
+    elseif type(value)=="number" then name=brickColorByNumber[value] end
+    if not name then error("BrickColor.new(): invalid BrickColor",2) end
+    local entry=brickColorPalette[name]
+    return setmetatable({_darkzType="BrickColor",Name=name,Number=entry[1],Color=Color3.new(entry[2],entry[3],entry[4])},BrickColorMt)
+end
+BrickColorMt.__index=BrickColor
+BrickColorMt.__tostring=function(value) return value.Name end
+BrickColorMt.__eq=function(a,b) return a.Number==b.Number end
+BrickColor.new("Medium stone grey")
+BrickColor.White=BrickColor.new("White")
+BrickColor.Black=BrickColor.new("Black")
 
 local UDim = {}
 function UDim.new(scale,offset) return {_darkzType="UDim",Scale=scale or 0,Offset=offset or 0} end
@@ -584,7 +662,8 @@ local properties = {
     Team={AutoAssignable={kind="boolean",default=true}},
     SpawnLocation={Neutral={kind="boolean",default=true},AllowTeamChangeOnTouch={kind="boolean",default=true},
         Duration={kind="number",default=10,min=0}},
-    BasePart={Anchored={kind="boolean",default=false},CanCollide={kind="boolean",default=true},
+    BasePart={BrickColor={kind="BrickColor",default=BrickColor.new("Medium stone grey")},
+        Anchored={kind="boolean",default=false},CanCollide={kind="boolean",default=true},
         CanTouch={kind="boolean",default=true},CanQuery={kind="boolean",default=true},CastShadow={kind="boolean",default=true},
         Massless={kind="boolean",default=false},Transparency={kind="number",default=0,min=0,max=1},
         LocalTransparencyModifier={kind="number",default=0,min=0,max=1},Reflectance={kind="number",default=0,min=0,max=1},
@@ -811,7 +890,7 @@ local function makeObject(className,name)
     object.DescendantAdded=SignalClass.new(); object.DescendantRemoving=SignalClass.new()
     object.AncestryChanged=SignalClass.new(); object.Changed=SignalClass.new(); object.AttributeChanged=SignalClass.new()
     object.Destroying=SignalClass.new()
-    if className=="BindableEvent" then object.Event=SignalClass.new() end
+    if className=="BindableEvent" then object.Event=SignalClass.new(); object.Event._bindable=true end
     if classIsA(className,"BasePart") then
         object.Touched=SignalClass.new()
         object.TouchEnded=SignalClass.new()
@@ -1528,7 +1607,11 @@ function objectMethods:Invoke(...)
     assert(self._className=="BindableFunction","Invoke is only valid on BindableFunction")
     local callback=self.OnInvoke
     assert(type(callback)=="function","BindableFunction.OnInvoke is not assigned")
-    return callback(...)
+    local args=table.pack(...)
+    if cloneBindableArgs then args=cloneBindableArgs(args) end
+    local result=table.pack(callback(table.unpack(args,1,args.n)))
+    if cloneBindableArgs then result=cloneBindableArgs(result) end
+    return table.unpack(result,1,result.n)
 end
 
 -- Deterministic cooperative scheduler --------------------------------------
@@ -2646,6 +2729,7 @@ globalEnvironment.typeof=function(value)
     return nativeTypeof(value)
 end
 globalEnvironment.Enum=Enum
+globalEnvironment.BrickColor=BrickColor
 globalEnvironment.spawn=function(callback,...) return task.defer(callback,...) end
 globalEnvironment.delay=function(seconds,callback,...) return task.delay(seconds,callback,...) end
 globalEnvironment.wait=function(seconds) return task.wait(seconds) end
