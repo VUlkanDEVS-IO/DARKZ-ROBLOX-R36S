@@ -213,6 +213,10 @@ assert(TweenService:GetValue(2, Enum.EasingStyle.Linear, Enum.EasingDirection.Ou
 assert(math.abs(TweenService:GetValue(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In) - 0.25) < 1e-6)
 assert(math.abs(TweenService:GetValue(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out) - 0.75) < 1e-6)
 assert(math.abs(TweenService:GetValue(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut) - 0.5) < 1e-6)
+assert(math.abs(TweenService:GetValue(0.25, Enum.EasingStyle.Sine, Enum.EasingDirection.In)
+    - (1-math.cos(math.pi/8))) < 1e-6)
+assert(math.abs(TweenService:GetValue(0.25, Enum.EasingStyle.Cubic, Enum.EasingDirection.In)-0.015625) < 1e-6)
+assert(math.abs(TweenService:GetValue(0.25, Enum.EasingStyle.Exponential, Enum.EasingDirection.In)-2^(-7.5)) < 1e-6)
 for _, style in ipairs(Enum.EasingStyle:GetEnumItems()) do
     if style~=Enum.EasingStyle.Bezier and style~=Enum.EasingStyle.Spring then
         for _, direction in ipairs(Enum.EasingDirection:GetEnumItems()) do
@@ -249,6 +253,8 @@ local smoothVector2, smoothVectorVelocity2 = TweenService:SmoothDamp(
 assert(smoothVector2.Y > 0 and smoothVector2.Y < 10 and smoothVectorVelocity2.Y > 0)
 local unchanged, unchangedVelocity = TweenService:SmoothDamp(2, 10, 3, 1, math.huge, 0)
 assert(unchanged == 2 and unchangedVelocity == 3, "zero dt leaves SmoothDamp state unchanged")
+local stoppedBySpeedLimit,stoppedVelocity=TweenService:SmoothDamp(2,100,0,1,0,0.1)
+assert(stoppedBySpeedLimit==2 and stoppedVelocity==0,"maxSpeed zero prevents movement when initial velocity is zero")
 local zeroSmooth, zeroSmoothVelocity = TweenService:SmoothDamp(0, 10, 0, 0, math.huge, 0.01)
 assert(zeroSmooth > 0 and zeroSmooth < 10 and zeroSmoothVelocity > 0,
     "zero smoothTime is safely clamped to a minimum stable interval")
@@ -275,6 +281,10 @@ end
 assert(previousPositionError<0.01 and previousAngleError<0.01,
     "CFrame SmoothDamp converges position and orientation")
 assert(cframeVelocity._darkzType=="CFrame","CFrame SmoothDamp returns CFrame velocity state")
+assert(math.abs(cframeVelocity.RightVector.Magnitude-1)<1e-6
+    and math.abs(cframeVelocity.UpVector.Magnitude-1)<1e-6
+    and math.abs(cframeVelocity.RightVector:Dot(cframeVelocity.UpVector))<1e-6,
+    "CFrame velocity remains a valid orthonormal transform")
 local beforeDefaultDt = TweenService:SmoothDamp(0, 10, 0, 0.5, math.huge, 0.125)
 DARKZ_STEP(0.125)
 local defaultDtValue,defaultDtVelocity=TweenService:SmoothDamp(0, 10, 0, 0.5)
@@ -448,6 +458,24 @@ DARKZ_STEP(0.5)
 assert(math.abs(reversePart.Transparency - 0.5) < 1e-6)
 DARKZ_STEP(0.5)
 assert(reverseTween.PlaybackState == Enum.PlaybackState.Completed and reversePart.Transparency == 0)
+
+-- RepeatCount=-1 remains active until explicitly cancelled; finite time steps
+-- continue to advance/reverse the loop without exhausting a fixed repeat count.
+local loopingPart=Instance.new("Part")
+local loopingTween=TweenService:Create(loopingPart,
+    TweenInfo.new(0.25,Enum.EasingStyle.Linear,Enum.EasingDirection.In,-1,true),
+    {Transparency=1})
+local loopingCompletedState=nil
+loopingTween.Completed:Connect(function(state) loopingCompletedState=state end)
+loopingTween:Play()
+for _=1,20 do DARKZ_STEP(0.25) end
+assert(loopingTween.PlaybackState==Enum.PlaybackState.Playing and loopingCompletedState==nil,
+    "infinite repeats remain playing until cancellation")
+loopingTween:Cancel()
+assert(loopingTween.PlaybackState==Enum.PlaybackState.Cancelled
+    and loopingCompletedState==Enum.PlaybackState.Cancelled)
+loopingTween:Destroy()
+loopingPart:Destroy()
 
 -- A newer Tween cancels an active Tween that writes the same target property.
 local conflictPart = Instance.new("Part", Workspace)
