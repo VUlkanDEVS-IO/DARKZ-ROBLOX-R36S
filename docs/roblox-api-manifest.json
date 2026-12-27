@@ -33,7 +33,7 @@
     "attributes": "typed modeled values, AttributeChanged, GetAttributeChangedSignal, GetAttributes",
     "tags": "Instance AddTag/RemoveTag/HasTag/GetTags; CollectionService AddTag/RemoveTag/HasTag/GetTagged and tag-added/tag-removed signals",
     "lookup": "direct child member lookup, FindFirstChild, FindFirstChildOfClass, FindFirstChildWhichIsA, FindFirstDescendant, ancestry queries, GetFullName",
-    "wait_for_child": "WaitForChild returns existing children, suspends on ChildAdded, and supports a scheduler timeout",
+    "wait_for_child": "WaitForChild returns existing children, suspends on ChildAdded, supports deterministic timeout and disconnects the ChildAdded listener/cancels the timer when its waiting coroutine is cancelled",
     "lifecycle": "Destroy fires Destroying, destroys descendants, removes the instance from its parent, locks Parent and disconnects signals"
   },
   "classes": [
@@ -491,7 +491,9 @@
     "thread_arguments": true,
     "signal_wait_cancellation_disconnects_listener": true,
     "script_threads_cancel_after_current_resume_when_disabled": true,
-    "tests": "tests/roblox_core_build004.luau"
+    "tests": "tests/roblox_core_build004.luau",
+    "wait_for_child_cancellation_cleanup": true,
+    "cancellation_cleanup": "WaitForChild timeout timer and ChildAdded connection are cleaned up when the waiting coroutine is cancelled"
   },
   "unsupported_subsystems": [
     "Roblox renderer and real GUI composition",
