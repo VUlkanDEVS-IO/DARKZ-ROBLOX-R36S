@@ -1509,7 +1509,7 @@ function objectMethods:Invoke(...)
 end
 
 -- Deterministic cooperative scheduler --------------------------------------
-local scheduler={now=0,deltaTime=1/60,_queue={},_nextId=0,maxQueue=4096,maxPerStep=256}
+local scheduler={now=0,deltaTime=1/60,_queue={},_nextId=0,maxQueue=4096,maxPerStep=256,_stepping=false}
 local cancelledThreads=setmetatable({}, {__mode="k"})
 local threadCleanups=setmetatable({}, {__mode="k"})
 local function registerThreadCleanup(thread,callback)
@@ -1560,12 +1560,36 @@ local function resolveTaskThread(functionOrThread,args)
     assert(coroutine.status(functionOrThread)=="suspended","task cannot schedule a running or dead coroutine")
     return functionOrThread,args
 end
+local function resumeImmediate(thread,args)
+    local result=table.pack(coroutine.resume(thread,table.unpack(args,1,args.n)))
+    if not result[1] then
+        runThreadCleanups(thread)
+        safeWarn("task failed: "..tostring(result[2]))
+    elseif coroutine.status(thread)=="dead" then
+        runThreadCleanups(thread)
+    else
+        local yielded=result[2]
+        if type(yielded)=="table" and yielded.__darkz_wait then
+            enqueue(thread,scheduler.now+(yielded.seconds or 0),table.pack(),scheduler.now)
+        else
+            enqueue(thread,scheduler.now,table.pack())
+        end
+    end
+end
 function task.spawn(functionOrThread,...)
+    local thread,args=resolveTaskThread(functionOrThread,table.pack(...))
+    if scheduler._stepping and coroutine.running() then
+        resumeImmediate(thread,args)
+    else
+        enqueue(thread,scheduler.now,args)
+    end
+    return thread
+end
+function task.defer(functionOrThread,...)
     local thread,args=resolveTaskThread(functionOrThread,table.pack(...))
     enqueue(thread,scheduler.now,args)
     return thread
 end
-function task.defer(functionOrThread,...) return task.spawn(functionOrThread,...) end
 function task.delay(seconds,functionOrThread,...)
     assert(type(seconds)=="number" and seconds>=0 and seconds==seconds and seconds<math.huge,"invalid task.delay duration")
     local thread,args=resolveTaskThread(functionOrThread,table.pack(...))
@@ -1614,6 +1638,7 @@ local function stopThreadAfterCurrentResume(thread)
 end
 function DARKZ_STEP(dt,budget)
     assert(type(dt)=="number" and dt>=0 and dt==dt and dt<math.huge,"dt must be finite and non-negative")
+    scheduler._stepping=true
     scheduler.deltaTime=dt
     scheduler.now+=dt
     -- Advance only tweens that were already active at the start of this step.
@@ -1651,6 +1676,7 @@ function DARKZ_STEP(dt,budget)
         end
     end
     if runService then runService.Heartbeat:Fire(dt) end
+    scheduler._stepping=false
     return resumed
 end
 function DARKZ_PENDING_TASKS() return #scheduler._queue end
