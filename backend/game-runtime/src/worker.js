@@ -13,6 +13,7 @@ const ALLOWED_ORIGINS = new Set([
   "https://vulkandevs-io.github.io",
   "https://darkzblox-r36s.pages.dev",
   "https://a4a5073d.darkzblox-r36s.pages.dev",
+  "https://06303c0d.darkzblox-r36s.pages.dev",
 ]);
 const CORS = {
   "Access-Control-Allow-Origin": ORIGIN,
