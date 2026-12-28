@@ -370,9 +370,9 @@ function init(){
  });
  on("#catalog-search","input",renderCatalog);
  $$("[data-home-filter]").forEach(b=>b.addEventListener("click",()=>{state.filter=b.dataset.homeFilter;$$(".filter-chip").forEach(x=>x.classList.toggle("selected",x.dataset.filter===state.filter));setView("discover");renderCatalog();}));
- $$$(".filter-chip").forEach(b=>b.addEventListener("click",()=>{
+ $$(".filter-chip").forEach(b=>b.addEventListener("click",()=>{
   state.filter=b.dataset.filter;
-  $$$(".filter-chip").forEach(x=>x.classList.toggle("selected",x===b));
+  $$(".filter-chip").forEach(x=>x.classList.toggle("selected",x===b));
   renderCatalog();
  }));
 

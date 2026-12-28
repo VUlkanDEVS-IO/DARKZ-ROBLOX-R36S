@@ -17,3 +17,11 @@ test("auth close button stays visible and closes the mandatory login overlay",()
  assert.match(css,/login-required \.modal-close\{display:grid/);assert.match(app,/if\(id==="auth-dialog"\)\{const gate=\$\("#login-worlds"\);if\(gate\)gate\.hidden=true/);assert.match(app,/\$\$\("\[data-close-dialog\]"\)/);
  assert.doesNotMatch(app,/on\("#auth-dialog","cancel",e=>\{if\(!\$\("#login-worlds"\)\.hidden\)e\.preventDefault\(\);\}\)/);
 });
+
+test("initialization binds all controls after catalog filter handlers",()=>{
+ const init=app.slice(app.indexOf("function init(){"));
+ assert.doesNotMatch(init,/\$\$\$\(/);
+ assert.ok(init.includes('on("#auth-dialog","cancel"'),"auth modal event must be bound during initialization");
+ assert.match(init,/\$\$\("\.filter-chip"\)/);
+ assert.match(init,/\$\$\("\[data-close-dialog\]"\)/);
+});
