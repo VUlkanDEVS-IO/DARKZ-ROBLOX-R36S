@@ -295,15 +295,144 @@ function updateStudioPreview(){
  $("#export-summary").textContent=(p.title||"Projeto sem título")+"\nCategoria: "+p.category+"\nStatus: Em desenvolvimento\nAlvo: R36S · 640×480 · ARM64\n"+(p.description||"Adicione uma descrição no passo 1.");
 }
 function goStudioStep(n){
- const step=Math.max(0,Math.min(4,n));
- if(step>0&&!$("#studio-title").value.trim()){notify("Dê um nome ao projeto no passo 1.",true);state.studioStep=0;return;}
- if(step>0&&!$("#studio-description").value.trim()){notify("Adicione uma descrição curta no passo 1.",true);state.studioStep=0;return;}
- state.studioStep=step;
-
- $("#status-details").addEventListener("click",()=>notify(ONLINE?"API DARKZ configurada.":"Login, perfil, favoritos e projetos desta prévia ficam neste navegador. Sincronização online ainda depende do backend DARK LOGIN."));
- document.addEventListener("keydown",e=>{if(e.key==="/"&&!["INPUT","TEXTAREA"].includes(document.activeElement.tagName)){e.preventDefault();setView("discover");$("#catalog-search").focus();}});
- if(ONLINE){$("#connection-status").classList.add("connected");$("#connection-message").textContent="DARK LOGIN conectado · perfil, catálogo e projetos sincronizados.";}else{$("#connection-message").textContent="Prévia local · perfil, favoritos e projetos são salvos neste navegador.";}
- renderCatalog();renderAuth();loadCatalogFromServer();restoreSession().then(()=>{if(state.profile){$("#login-worlds").hidden=true;setView("home");if(ONLINE)loadServerCollections();}else{$("#login-worlds").hidden=false;setView("home");openAuth("login");}});
+ state.studioStep=Math.max(0,Math.min(4,n));
 }
+function init(){
+ const on=(selector,event,handler)=>$(selector)?.addEventListener(event,handler);
+
+ $$("[data-view-target]").forEach(b=>b.addEventListener("click",()=>{
+  const target=b.dataset.viewTarget;
+  if((target==="profile"||target==="library")&&!state.profile)openAuth("signup");
+  else setView(target);
+ }));
+ on("#login-open","click",()=>openAuth("login"));
+ on("#signup-open","click",()=>openAuth("signup"));
+ on("#profile-signup","click",()=>openAuth("signup"));
+ on("#auth-form","submit",submitAuth);
+ on("#profile-form","submit",saveProfile);
+ on("#edit-profile-open","click",editProfile);
+ on("#logout-button","click",logout);
+
+ on("#account-trigger","click",()=>{
+  const menu=$("#account-dropdown");
+  if(!menu)return;
+  menu.hidden=!menu.hidden;
+  $("#account-trigger")?.setAttribute("aria-expanded",String(!menu.hidden));
+ });
+ document.addEventListener("click",e=>{
+  if(!e.target?.closest?.(".account-menu"))$("#account-dropdown").hidden=true;
+ });
+ on("#search-shortcut","click",()=>{
+  setView("discover");
+  setTimeout(()=>$("#catalog-search")?.focus(),50);
+ });
+ on("#top-search","keydown",e=>{
+  if(e.key==="Enter"){
+   setView("discover");
+   $("#catalog-search").value=$("#top-search").value;
+   renderCatalog();
+   $("#catalog-search").focus();
+  }
+ });
+ on("#catalog-search","input",renderCatalog);
+ $$(".filter-chip").forEach(b=>b.addEventListener("click",()=>{
+  state.filter=b.dataset.filter;
+  $$(".filter-chip").forEach(x=>x.classList.toggle("selected",x===b));
+  renderCatalog();
+ }));
+
+ on("#game-favorite","click",async()=>{
+  if(!state.selectedGame)return;
+  if(!state.profile){openAuth("signup");return;}
+  const id=state.selectedGame.slug||state.selectedGame.id;
+  const isFav=favorites().includes(id);
+  try{
+   if(ONLINE){
+    await api("/api/catalog/"+encodeURIComponent(id)+"/favorite",{method:isFav?"DELETE":"POST"});
+    state.remoteFavorites=isFav?favorites().filter(x=>x!==id):favorites().concat(id);
+   }else{
+    const ids=favorites();
+    saveFavorites(isFav?ids.filter(x=>x!==id):ids.concat(id));
+   }
+   $("#game-favorite").textContent=favorites().includes(id)?"★ Favoritado":"☆ Favoritar";
+   renderProfileCollections();
+  }catch(err){notify(err.message||"Não foi possível alterar os favoritos.",true);}
+ });
+ on("#game-create-similar","click",()=>{
+  if(!state.selectedGame)return;
+  closeDialog("game-dialog");
+  window.location.href="./studio.html";
+ });
+
+ $$("[data-close-dialog]").forEach(b=>b.addEventListener("click",()=>closeDialog(b.dataset.closeDialog)));
+ on("#auth-dialog","cancel",e=>{if(!$("#login-worlds").hidden)e.preventDefault();});
+
+ on("#avatar-file","change",e=>{
+  const file=e.target.files?.[0];
+  if(!file)return;
+  state.avatarChanged=true;
+  if(!["image/png","image/jpeg","image/webp"].includes(file.type)){
+   notify("Escolha PNG, JPG ou WebP.",true);e.target.value="";return;
+  }
+  if(file.size>MAX_AVATAR){
+   notify("A foto precisa ter no máximo 700 KB.",true);e.target.value="";return;
+  }
+  state.avatarFile=file;state.avatarPreset="";
+  $$(".avatar-preset").forEach(b=>b.classList.remove("selected"));
+  const reader=new FileReader();
+  reader.onload=()=>{
+   state.avatarPreview=String(reader.result||"");
+   avatar($("#edit-avatar-preview"),{...state.profile,avatarUrl:state.avatarPreview,avatarPreset:"",avatarColor:state.avatarColor},"avatar-editor");
+  };
+  reader.readAsDataURL(file);
+ });
+ $$(".avatar-preset").forEach(b=>b.addEventListener("click",()=>{
+  state.avatarPreset=b.dataset.preset;state.avatarPreview="";state.avatarFile=null;state.avatarChanged=true;
+  $("#avatar-file").value="";
+  $$(".avatar-preset").forEach(x=>x.classList.toggle("selected",x===b));
+  avatar($("#edit-avatar-preview"),{...state.profile,avatarPreset:state.avatarPreset,avatarUrl:"",avatarColor:state.avatarColor},"avatar-editor");
+ }));
+ $$(".color-choice").forEach(b=>b.addEventListener("click",()=>{
+  state.avatarColor=b.dataset.avatarColor;
+  $$(".color-choice").forEach(x=>x.classList.toggle("selected",x===b));
+  avatar($("#edit-avatar-preview"),{...state.profile,avatarPreset:state.avatarPreset,avatarUrl:state.avatarPreview,avatarColor:state.avatarColor},"avatar-editor");
+ }));
+ $$(".profile-tab").forEach(b=>b.addEventListener("click",()=>switchProfileTab(b.dataset.profileTab)));
+ $$("[data-auth-mode]").forEach(b=>b.addEventListener("click",e=>{
+  e.preventDefault();state.mode=b.dataset.authMode;renderAuth();
+ }));
+
+ on("#status-details","click",()=>notify(ONLINE
+  ?"API DARKZ configurada."
+  :"Login, perfil, favoritos e projetos desta prévia ficam neste navegador. Sincronização online ainda depende do backend DARK LOGIN."));
+ document.addEventListener("keydown",e=>{
+  if(e.key==="/"&&!["INPUT","TEXTAREA"].includes(document.activeElement?.tagName)){
+   e.preventDefault();setView("discover");$("#catalog-search")?.focus();
+  }
+ });
+
+ if(ONLINE){
+  $("#connection-status")?.classList.add("connected");
+  $("#connection-message").textContent="DARK LOGIN conectado · perfil, catálogo e projetos sincronizados.";
+ }else{
+  $("#connection-message").textContent="Prévia local · perfil, favoritos e projetos são salvos neste navegador.";
+ }
+ renderCatalog();
+ renderAuth();
+ void loadCatalogFromServer();
+ restoreSession().then(()=>{
+  if(state.profile){
+   $("#login-worlds").hidden=true;setView("home");
+   if(ONLINE)loadServerCollections();
+  }else{
+   $("#login-worlds").hidden=false;setView("home");openAuth("login");
+  }
+ }).catch(err=>{
+  console.error("Falha ao inicializar a sessão DARKZ:",err);
+  $("#login-worlds").hidden=false;setView("home");openAuth("login");
+  notify("Não foi possível restaurar a sessão. Entre novamente.",true);
+ });
+}
+
 document.addEventListener("DOMContentLoaded",init);
 })();
