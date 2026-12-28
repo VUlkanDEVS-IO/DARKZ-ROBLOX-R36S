@@ -181,7 +181,7 @@ async function submitAuth(e){
  const birthDate=$("#auth-birth-date").value;
  const gender=$("#auth-gender").value||"";
  if(state.mode==="signup"&&(!birthDate||!calculateAge(birthDate)||birthDate>new Date().toISOString().slice(0,10))){
-  notify("Informe uma data de nascimento v?lida.",true);return;
+  notify("Informe uma data de nascimento válida.",true);return;
  }
  if((!ONLINE||state.mode==="signup")&&!/^[A-Za-z0-9_]{3,20}$/.test(username)){
   notify("Use de 3 a 20 caracteres: letras, números ou _.",true);return;
