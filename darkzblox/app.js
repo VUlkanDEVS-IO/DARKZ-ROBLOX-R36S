@@ -1,4 +1,4 @@
-﻿(function () {
+(function () {
 "use strict";
 const cfg=window.DARKZ_CONFIG||{};
 const API=String(cfg.API_BASE_URL||"").replace(/\/$/,"");
@@ -128,11 +128,11 @@ function renderAccount(){
  renderProfile();
 }
 function setView(name){
- const allowed=["home","discover","friends","creators","profile","library","darkbux"],target=allowed.includes(name)?name:"home";
+ const allowed=["home","discover","friends","creators","avatar","profile","library","darkbux"],target=allowed.includes(name)?name:"home";
  $$(".view").forEach(el=>{const on=el.id==="view-"+target;el.hidden=!on;el.classList.toggle("active",on);});
  $$(".nav-link,.side-link").forEach(el=>el.classList.toggle("active",el.dataset.viewTarget===target));
  if($("#account-dropdown"))$("#account-dropdown").hidden=true;
- if(target==="discover")renderCatalog();if(target==="profile")renderProfile();if(target==="darkbux")void refreshDarkbux();
+ if(target==="discover")renderCatalog();if(target==="profile")renderProfile();if(target==="avatar"){const userpic=$("#avatar-editor-userpic");if(userpic&&state.profile)avatar(userpic,{...state.profile,avatarPreset:state.profile.avatarPreset||"bacon"},"avatar-tiny");const name=$("#avatar-editor-username");if(name)name.textContent=state.profile?.displayName||state.profile?.username||"Jogador";window.darkzAvatarEditor?.activate();}else window.darkzAvatarEditor?.deactivate();if(target==="darkbux")void refreshDarkbux();
  if(location.hash!=="#"+target)history.replaceState(null,"","#"+target);
  window.scrollTo({top:0,behavior:"smooth"});
 }

@@ -1,11 +1,11 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#191B1D"><meta name="description" content="DARKZBLOX — descubra experiências e acompanhe criadores.">
 <title>DARKZBLOX — Descubra. Crie. Jogue.</title>
-<link rel="icon" href="./favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="./styles.css?v=dark8">
-<script src="./config.js?v=darkz-api2"></script><script src="./app.js?v=dark21" defer></script>
+<link rel="icon" href="./favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="./styles.css?v=dark9">
+<script src="./config.js?v=darkz-api2"></script><script src="./app.js?v=dark22" defer></script><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js"}}</script><script type="module" src="./avatar-editor.js?v=avatar001"></script>
 <link rel="stylesheet" href="./studio-launch.css?v=studio001">
 </head>
 <body>
@@ -31,7 +31,7 @@
 <div class="account-menu" id="account-menu" hidden><button class="account-trigger" id="account-trigger" aria-expanded="false"><span class="avatar avatar-small" id="header-avatar"></span><span id="header-display-name">Jogador</span><span>⌄</span></button><div class="account-dropdown" id="account-dropdown" hidden><button data-view-target="profile">Meu perfil</button><button data-view-target="library">Minha biblioteca</button><button id="logout-button" class="danger">Sair</button></div></div>
 </div>
 </header>
-<aside class="sidebar" aria-label="Navega&#231;&#227;o"><div class="sidebar-section"><span class="sidebar-label">MENU</span><button class="side-link active" data-view-target="home"><span class="side-icon">&#8962;</span><span data-i18n="home">In&#237;cio</span></button><button class="side-link" data-view-target="discover"><span class="side-icon">&#9635;</span><span data-i18n="store">Loja</span></button><button class="side-link" data-view-target="profile"><span class="side-icon">&#9673;</span><span data-i18n="avatar">Avatar</span></button><button class="side-link" data-view-target="library"><span class="side-icon">&#9636;</span><span data-i18n="inventory">Invent&#225;rio</span></button></div><div class="sidebar-section"><span class="sidebar-label">COMUNIDADE</span><button class="side-link" data-view-target="friends"><span class="side-icon">&#9827;</span><span data-i18n="friends">Amigos</span></button><button class="side-link" data-view-target="darkbux"><span class="side-icon darkbux-nav-icon">D</span><span>DARKBUX</span></button></div><div class="sidebar-section"><span class="sidebar-label">CRIAR</span><button class="side-link" data-view-target="creators"><span class="side-icon">&#10022;</span><span data-i18n="create">Criar</span></button></div><div class="sidebar-foot">DARKZBLOX <span>PREVIEW</span></div></aside>
+<aside class="sidebar" aria-label="Navega&#231;&#227;o"><div class="sidebar-section"><span class="sidebar-label">MENU</span><button class="side-link active" data-view-target="home"><span class="side-icon">&#8962;</span><span data-i18n="home">In&#237;cio</span></button><button class="side-link" data-view-target="discover"><span class="side-icon">&#9635;</span><span data-i18n="store">Loja</span></button><button class="side-link" data-view-target="avatar"><span class="side-icon">&#9673;</span><span data-i18n="avatar">Avatar</span></button><button class="side-link" data-view-target="library"><span class="side-icon">&#9636;</span><span data-i18n="inventory">Invent&#225;rio</span></button></div><div class="sidebar-section"><span class="sidebar-label">COMUNIDADE</span><button class="side-link" data-view-target="friends"><span class="side-icon">&#9827;</span><span data-i18n="friends">Amigos</span></button><button class="side-link" data-view-target="darkbux"><span class="side-icon darkbux-nav-icon">D</span><span>DARKBUX</span></button></div><div class="sidebar-section"><span class="sidebar-label">CRIAR</span><button class="side-link" data-view-target="creators"><span class="side-icon">&#10022;</span><span data-i18n="create">Criar</span></button></div><div class="sidebar-foot">DARKZBLOX <span>PREVIEW</span></div></aside>
 <main class="page-wrap">
 <div class="status-row" id="connection-status"><i>●</i><span id="connection-message">Prévia local · conecte a API DARKZ para ativar contas online e sincronização.</span><button class="text-button" id="status-details">Saiba mais</button></div>
 
@@ -54,6 +54,24 @@
 <section class="view" id="view-creators" hidden>
 <div class="view-heading"><div><span class="eyebrow">DARKZ CREATOR HUB</span><h1>DARKZ Studio</h1><p>Crie mundos 3D, construa mapas e programe scripts Luau de servidor e cliente.</p></div><span class="status-pill">EDITOR 3D</span></div>
 <div class="studio-launch-card"><div class="studio-launch-visual"><div class="launch-grid"></div><div class="launch-cube"></div><span>WORLD EDITOR · LUAU</span></div><div class="studio-launch-copy"><span class="eyebrow">FERRAMENTAS DE CRIAÇÃO</span><h2>Seu mundo começa aqui.</h2><p>Editor 3D com Workspace, Explorer, propriedades, requisitos de servidor e cliente, scripts Luau e publicação de pacotes.</p><div class="studio-launch-features"><span>◆ Cena 3D editável</span><span>⌘ Scripts Luau</span><span>⇧ Cliente + Servidor</span></div><a class="button button-green button-large" href="./studio.html">Abrir DARKZ Studio <span>↗</span></a></div></div>
+</section>
+
+<section class="view avatar-editor-view" id="view-avatar" hidden>
+<div class="avatar-editor-heading"><div><span class="eyebrow">DARKZ AVATAR STUDIO</span><h1>Avatar</h1><p>Monte seu visual e veja o personagem em 3D.</p></div><div class="avatar-editor-user"><span class="avatar avatar-tiny" id="avatar-editor-userpic"></span><strong id="avatar-editor-username">Jogador</strong></div></div>
+<div class="avatar-editor-layout">
+<aside class="avatar-shop-panel"><div class="avatar-shop-heading"><div><span class="eyebrow">PERSONALIZA&#199;&#195;O</span><h2>Loja de acess&#243;rios</h2></div><span class="avatar-shop-count">1 ITEM</span></div>
+<div class="avatar-shop-search"><span>&#8981;</span><input id="avatar-item-search" type="search" placeholder="Buscar acess&#243;rios..." aria-label="Buscar acess&#243;rios"></div>
+<div class="avatar-category-list" id="avatar-category-list"><button class="active" data-avatar-category="all">Todos</button><button data-avatar-category="hair">Cabelo</button><button data-avatar-category="hats">Chap&#233;us</button><button data-avatar-category="face">Rosto</button><button data-avatar-category="back">Costas</button></div>
+<div class="avatar-item-grid" id="avatar-item-grid"><button class="avatar-item-card is-equipped" id="avatar-bacon-item" type="button"><span class="avatar-item-thumb"><span class="bacon-item-art">B</span><i>&#10003;</i></span><span class="avatar-item-name">Bacon Hair</span><span class="avatar-item-meta"><b>GR&#193;TIS</b><small id="avatar-equipped-label">Equipado</small></span></button></div>
+<div class="avatar-category-empty" id="avatar-category-empty" hidden>Mais acess&#243;rios ser&#227;o adicionados ao cat&#225;logo DARKZ.</div>
+<div class="avatar-shop-footer"><span>CAT&#193;LOGO DARKZ</span><small>Novos itens em breve</small></div>
+</aside>
+<section class="avatar-stage-panel"><div class="avatar-stage-top"><div><span class="eyebrow">PR&#201;-VISUALIZA&#199;&#195;O</span><strong>Seu personagem</strong></div><span class="avatar-live-pill"><i></i> AO VIVO</span></div>
+<div class="avatar-canvas-wrap" id="avatar-canvas-wrap"><div class="avatar-stage-status" id="avatar-stage-status">Preparando personagem 3D...</div></div>
+<div class="avatar-stage-controls"><button type="button" id="avatar-rotate-left" aria-label="Girar para a esquerda">&#8634;</button><button type="button" id="avatar-reset-view">Centralizar</button><button type="button" id="avatar-rotate-right" aria-label="Girar para a direita">&#8635;</button></div>
+<div class="avatar-stage-caption"><span><b>BACON HAIR</b><small>PERSONAGEM PADR&#195;O</small></span><span class="avatar-stage-tag">RIG 3D</span></div>
+</section>
+</div>
 </section>
 
 <section class="view" id="view-profile" hidden>
