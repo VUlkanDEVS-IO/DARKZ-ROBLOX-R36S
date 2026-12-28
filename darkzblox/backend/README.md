@@ -8,7 +8,9 @@ The existing DARK LOGIN Worker was extended in place; it continues to use the ex
 
 - **Cloudflare Worker:** `darkz-hrz-store-auth` — account registration, login, bearer sessions, profile, catalog, favorites and creator projects.
 - **Cloudflare D1:** `darkz-hrz-store-auth` — users/sessions plus experiences, favorites and creator projects.
-- **GitHub Pages:** static frontend only; it calls the Worker API.
+- **Cloudflare Pages:** static frontend at `https://darkzblox-r36s.pages.dev` (project `darkzblox-r36s`), published from `darkzblox/` in `DARKZ-ROBLOX-R36S`. This is currently a Direct Upload project, so deployments are manual until the Cloudflare GitHub integration is repaired.
+- **Legacy GitHub Pages:** the previous `https://vulkandevs-io.github.io` origin remains allowed by the auth Worker for backward compatibility.
+- **Cloudflare Worker:** `darkz-game-runtime` provides game tickets and WebSocket rooms; its browser-origin allowlist still needs the new Pages origin before live browser multiplayer is enabled.
 - **R2:** not enabled for this Cloudflare account yet. Binary game-package upload is not active; the package endpoint returns HTTP 503 until R2 is enabled and a bucket is bound.
 
 ## Routes
