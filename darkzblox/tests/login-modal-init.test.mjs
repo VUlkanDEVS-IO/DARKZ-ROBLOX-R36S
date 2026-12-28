@@ -35,3 +35,12 @@ test("API persists demographics privately and permits the Pages main deployment 
   assert.match(worker, /birth_date,gender\) VALUES/);
   assert.doesNotMatch(worker.slice(0, worker.indexOf("async function auth")), /birth_date:u\.birth_date|gender:u\.gender/);
 });
+
+test("keeps the login landing screen hidden while a saved session is being validated", () => {
+  assert.match(html, /id="login-worlds"[^>]*hidden/);
+  const init = app.slice(app.indexOf("function init(){"));
+  const restore = init.indexOf("restoreSession().then");
+  assert.ok(restore > 0);
+  assert.ok(init.slice(0, restore).includes("renderCatalog();"));
+  assert.ok(init.slice(restore).includes('$("#login-worlds").hidden=false'));
+});
