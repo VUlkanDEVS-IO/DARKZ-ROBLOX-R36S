@@ -7,7 +7,7 @@ import {FBXLoader} from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm
 import {STLLoader} from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/STLLoader.js";
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const API=String(window.DARKZ_CONFIG?.API_BASE_URL||"").replace(/\/$/,""),TOKEN_KEY=window.DARKZ_CONFIG?.API_TOKEN_STORAGE_KEY||"darkzblox.api.access.v1";
-const token=()=>sessionStorage.getItem(TOKEN_KEY);
+const token=()=>{const current=localStorage.getItem(TOKEN_KEY);if(current)return current;const legacy=sessionStorage.getItem(TOKEN_KEY);if(legacy){localStorage.setItem(TOKEN_KEY,legacy);sessionStorage.removeItem(TOKEN_KEY);return legacy;}return null;};
 const state={scene:null,camera:null,renderer:null,orbit:null,gizmo:null,objects:[],selected:null,scripts:[],active:null,assets:[],assetFiles:[],projectId:null,project:null,dirty:false,playing:false,sim:null,editor:null,physics:{gravity:-19,solverIterations:12},runtime:null,runtimeGeneration:0,keys:new Set(),last:performance.now(),frames:0,fpsAt:performance.now()};
 function toast(s){const e=$("#toast");e.textContent=s;e.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("show"),2600)}
 function log(s){$("#console").textContent+=($("#console").textContent?"\n":"")+String(s)}

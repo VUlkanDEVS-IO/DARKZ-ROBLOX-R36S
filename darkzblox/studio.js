@@ -3,7 +3,7 @@
 const $ = s => document.querySelector(s), $$ = s => Array.from(document.querySelectorAll(s));
 const API = String(window.DARKZ_CONFIG?.API_BASE_URL || "").replace(/\/$/, "");
 const TOKEN_KEY = window.DARKZ_CONFIG?.API_TOKEN_STORAGE_KEY || "darkzblox.api.access.v1";
-const token = () => sessionStorage.getItem(TOKEN_KEY);
+const token = () => { const current = localStorage.getItem(TOKEN_KEY); if (current) return current; const legacy = sessionStorage.getItem(TOKEN_KEY); if (legacy) { localStorage.setItem(TOKEN_KEY, legacy); sessionStorage.removeItem(TOKEN_KEY); return legacy; } return null; };
 const state = {gl:null,program:null,objects:[],selected:null,scripts:[],activeScript:null,mode:"translate",camera:{yaw:.72,pitch:.58,radius:60,target:[0,0,0]},drag:null,projectId:null,project:null,dirty:false,raf:0};
 function toast(message){const e=$("#studio-toast");e.textContent=message;e.classList.add("show");clearTimeout(toast.timer);toast.timer=setTimeout(()=>e.classList.remove("show"),3300)}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
