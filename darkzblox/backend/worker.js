@@ -274,8 +274,11 @@ if(p==="/api/profile/update"&&r.method==="POST"){
   const bio=has("bio")?clean(b.bio,180):String(a.u.bio||"");
   const note=has("profile_note")?clean(b.profile_note,80):String(a.u.profile_note||"");
   const privateNote=has("private_note")?cleanNote(b.private_note,1000):String(a.u.private_note||"");
-   const avatarColor=has("avatar_color")?String(b.avatar_color||"#d8d1ff"):String(a.u.avatar_color||"#d8d1ff");
-   if(!/^#[0-9a-fA-F]{6}$/.test(avatarColor))return J({error:"Cor de avatar inválida."},400);
+  const avatarColor=has("avatar_color")?String(b.avatar_color||"#d8d1ff"):String(a.u.avatar_color||"#d8d1ff");
+  if(!/^#[0-9a-fA-F]{6}$/.test(avatarColor))return J({error:"Cor de avatar inválida."},400);
+  const avatar=has("avatar")?String(b.avatar||""):String(a.u.avatar||"");
+  if(avatar&&(!/^data:image\/webp;base64,[A-Za-z0-9+/]+=*$/.test(avatar)||avatar.length>180000))return J({error:"A foto precisa ser WEBP e ter até 135 KB."},400);
+  if(avatar){try{const raw=atob(avatar.slice(avatar.indexOf(",")+1));if(raw.length<16||raw.slice(0,4)!=="RIFF"||raw.slice(8,12)!=="WEBP")return J({error:"Arquivo WEBP inválido."},400);}catch{return J({error:"Arquivo de foto inválido."},400);}}
   const language=has("preferred_language")?String(b.preferred_language||"pt-BR"):String(a.u.preferred_language||"pt-BR");
   if(display&&!/^[\p{L}\p{N}][\p{L}\p{N} _.-]{1,31}$/u.test(display))return J({error:"Nome de exibição: use 2 a 32 letras, números, espaços, ponto, hífen ou _."},400);
   if(!["pt-BR","en-US","es-ES"].includes(language))return J({error:"Idioma inválido."},400);
@@ -285,8 +288,8 @@ if(p==="/api/profile/update"&&r.method==="POST"){
   }
   const now=Math.floor(Date.now()/1000);
   try{
-    await e.DB.prepare("UPDATE users SET username=?,display_name=?,bio=?,profile_note=?,private_note=?,preferred_language=?,avatar_preset=?,avatar_color=?,updated_at=? WHERE id=?")
-      .bind(username,display,bio,note,privateNote,language,preset,avatarColor,now,a.u.id).run();
+    await e.DB.prepare("UPDATE users SET username=?,display_name=?,bio=?,profile_note=?,private_note=?,preferred_language=?,avatar_preset=?,avatar_color=?,avatar=?,updated_at=? WHERE id=?")
+      .bind(username,display,bio,note,privateNote,language,preset,avatarColor,avatar,now,a.u.id).run();
   }catch(err){
     if(String(err).includes("DISPLAY_NAME_TAKEN")||String(err).includes("UNIQUE"))return J({error:"Esse nome já está sendo usado por outra conta."},409);
     throw err;

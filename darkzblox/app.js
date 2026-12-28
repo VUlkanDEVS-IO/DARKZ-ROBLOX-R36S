@@ -291,12 +291,14 @@ async function saveProfile(e){
  try{
   let avatarUrl=state.profile.avatarUrl||"";
   if(ONLINE){
+   const payload={username,display_name:displayName,bio,profile_note:profileNote,avatar_preset:state.avatarPreset,avatar_color:state.avatarColor};
    if(state.avatarChanged){
-    if(state.avatarPreset){await api("/api/profile/avatar",{method:"POST",body:JSON.stringify({avatar:""})});avatarUrl="";}
-    else if(state.avatarPreview){avatarUrl=await imageAsWebp(state.avatarPreview);await api("/api/profile/avatar",{method:"POST",body:JSON.stringify({avatar:avatarUrl})});}
+    avatarUrl=state.avatarPreview?await imageAsWebp(state.avatarPreview):"";
+    payload.avatar=avatarUrl;
    }
-   const result=await api("/api/profile/update",{method:"POST",body:JSON.stringify({username,display_name:displayName,bio,profile_note:profileNote,avatar_preset:state.avatarPreset,avatar_color:state.avatarColor})});
-   state.profile={...normalizeUser(result.user),avatarUrl:avatarUrl||normalizeUser(result.user).avatarUrl,avatarColor:state.avatarColor,profileNote,demo:false};
+   const result=await api("/api/profile/update",{method:"POST",body:JSON.stringify(payload)});
+   state.profile={...normalizeUser(result.user),avatarColor:state.avatarColor,profileNote,demo:false};
+   if(state.avatarChanged&&!state.profile.avatarUrl&&avatarUrl)throw new Error("O servidor salvou o perfil, mas não devolveu a foto. Recarregue a página para conferir.");
   }else{
    avatarUrl=state.avatarPreview||"";
    state.profile={...state.profile,username,displayName,bio,profileNote,avatarColor:state.avatarColor,avatarPreset:state.avatarPreset,avatarUrl,demo:true};
