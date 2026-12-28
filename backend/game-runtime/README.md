@@ -2,6 +2,16 @@
 
 This is a separate Cloudflare Worker from the DARK LOGIN API. It binds to the existing D1 database and owns one SQLite-backed Durable Object per `project_id:room_id`.
 
+## Browser origins
+
+The API CORS layer and WebSocket handshake accept these exact browser origins:
+
+- `https://darkzblox-r36s.pages.dev` (production Pages site)
+- `https://a4a5073d.darkzblox-r36s.pages.dev` (current deployment alias)
+- `https://vulkandevs-io.github.io` (legacy site retained for compatibility)
+
+For HTTP responses, the Worker echoes the requesting origin only when it is in this allowlist. WebSocket connections use the same exact-origin allowlist. Do not replace it with a wildcard.
+
 ## Authentication and connection flow
 
 1. The client calls `POST /api/games/:slug/rooms/:roomId/ticket` with its DARK LOGIN bearer token.
