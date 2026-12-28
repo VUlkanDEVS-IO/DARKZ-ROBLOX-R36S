@@ -640,7 +640,7 @@ if(p==="/api/studio/projects"&&r.method==="POST"){
   if(manifestText.length>1800000)return J({error:"A estrutura do projeto excede 1,8 MB. Mova arquivos grandes para Assets."},413);
   await e.DB.prepare("INSERT INTO creator_projects(id,user_id,title,category,description,prompt,status,listed,manifest_json,version,created_at,updated_at) VALUES(?,?,?,?,?,?,'Em desenvolvimento',?,?,?,?,?)")
     .bind(id,a.u.id,title,category,description,prompt,listed?1:0,manifestText,"0.1.0",now,now).run();
-  const reward=await e.DB.prepare("INSERT OR IGNORE INTO events(user_id,event_type,event_ref,created_at) VALUES(?,?,?,?)").bind(a.u.id,"project_created",id,now).run();
+  const reward=await e.DB.prepare("INSERT OR IGNORE INTO events(user_id,event_type,event_ref,created_at) VALUES(?,?,?,?)").bind(a.u.id,"project_created","first-project-v1",now).run();
   if(reward.meta?.changes)await e.DB.prepare("UPDATE users SET xp=xp+250,dark_points=dark_points+50,level=1+CAST((xp+250)/250 AS INTEGER),updated_at=? WHERE id=?").bind(now,a.u.id).run();
   const row=await e.DB.prepare("SELECT p.*,COALESCE(x.is_playable,0) AS is_playable FROM creator_projects p LEFT JOIN experiences x ON x.project_id=p.id WHERE p.id=? AND p.user_id=?").bind(id,a.u.id).first();
   if(listed)await syncProjectCatalog(e,row,a.u);

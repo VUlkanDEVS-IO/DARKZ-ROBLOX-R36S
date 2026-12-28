@@ -29,6 +29,6 @@ test("DARKBUX rewards are idempotent and attached to real account actions", asyn
   assert.match(worker, /profile_created:100/);
   assert.match(worker, /avatar_customized:75/);
   assert.match(worker, /favorite_added:50/);
-  assert.match(worker, /"project_created",id,now/);
+  assert.match(worker, /"project_created","first-project-v1",now/);
   assert.match(worker, /dark_points=dark_points\+50/);
 });
