@@ -70,7 +70,7 @@ async function loadServerCollections(){
 }
 
 function allGames(){return Array.isArray(state.catalogItems)?state.catalogItems:GAMES.concat(userGames());}
-function artMarkup(g,detail=false){const art=g.art==="art-doors"&&detail?"art-doors-detail":(g.art||"art-custom");return '<div class="game-art '+escapeHTML(art)+'"><b>'+escapeHTML(g.mark||g.title)+'</b><small>'+escapeHTML(g.sub||"DARKZ ORIGINAL")+'</small></div>';}
+function artMarkup(g,detail=false){const art=g.art==="art-doors"&&detail?"art-doors-detail":(g.art||"art-custom");return '<div class="game-art '+escapeHTML(art)+'" aria-hidden="true"></div>';}
 function cardMarkup(g){return '<button type="button" class="game-card" data-game-id="'+escapeHTML(g.id)+'">'+artMarkup(g)+'<span class="game-card-title">'+escapeHTML(g.title)+'</span><span class="game-card-creator">'+escapeHTML(g.creator||"@"+(state.profile?.username||"criador"))+' · '+escapeHTML(g.category)+'</span><span class="status-pill">'+escapeHTML(g.status)+'</span></button>';}
 function bindGameCards(){$$("[data-game-id]").forEach(b=>b.addEventListener("click",()=>openGame(b.dataset.gameId)));}
 function renderCatalog(){
