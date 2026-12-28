@@ -1,3 +1,4 @@
+const ALLOWED_ORIGINS=new Set(["https://vulkandevs-io.github.io","https://darkzblox-r36s.pages.dev","https://a4a5073d.darkzblox-r36s.pages.dev"]);
 const C={"Access-Control-Allow-Origin":"https://vulkandevs-io.github.io","Access-Control-Allow-Headers":"Authorization,Content-Type","Access-Control-Allow-Methods":"GET,POST,PATCH,PUT,DELETE,OPTIONS","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"};
 const J=(x,s=200)=>new Response(JSON.stringify(x),{status:s,headers:{...C,"Content-Type":"application/json"}});
 const E=new TextEncoder(),B=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_"),U=s=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")+"=".repeat((4-s.length%4)%4)),c=>c.charCodeAt(0)),R=n=>{let b=new Uint8Array(n);crypto.getRandomValues(b);return b};
@@ -170,7 +171,7 @@ async function syncProjectCatalog(env,project,user){
     "Projeto criado no DARKZ Studio Web para R36S; assets e código devem ser originais.",project.id,user.id,project.created_at,project.updated_at).run();
 }
 
-export default{async fetch(r,e){
+async function handleRequest(r,e){
 if(r.method==="OPTIONS")return new Response(null,{status:204,headers:C});
 let p=new URL(r.url).pathname;
 try{
@@ -653,4 +654,13 @@ if(projectRoute){
 
 return J({error:"Rota não encontrada."},404);
 }catch(x){return J({error:"Erro interno.",detail:String(x).slice(0,160)},500)}
+}
+export default{async fetch(r,e){
+  const response=await handleRequest(r,e);
+  const origin=r.headers.get("Origin")||"";
+  if(!ALLOWED_ORIGINS.has(origin))return response;
+  const headers=new Headers(response.headers);
+  headers.set("Access-Control-Allow-Origin",origin);
+  headers.set("Vary","Origin");
+  return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
 }};
