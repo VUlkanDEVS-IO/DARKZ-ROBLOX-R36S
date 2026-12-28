@@ -21,7 +21,11 @@ const GAMES=[
 ];
 function parse(v){try{return v?JSON.parse(v):null;}catch(_){return null;}}
 function demoProfile(){return parse(localStorage.getItem(PROFILE_KEY));}
-function saveDemo(p){localStorage.setItem(PROFILE_KEY,JSON.stringify(p));sessionStorage.setItem(SESSION_KEY,"1");}
+function saveDemo(p){localStorage.setItem(PROFILE_KEY,JSON.stringify(p));localStorage.setItem(SESSION_KEY,"1");}
+function authToken(){const current=localStorage.getItem(TOKEN_KEY);if(current)return current;const legacy=sessionStorage.getItem(TOKEN_KEY);if(legacy){localStorage.setItem(TOKEN_KEY,legacy);sessionStorage.removeItem(TOKEN_KEY);return legacy;}return null;}
+function setAuthToken(token){localStorage.setItem(TOKEN_KEY,token);sessionStorage.removeItem(TOKEN_KEY);}
+function clearAuthToken(){localStorage.removeItem(TOKEN_KEY);sessionStorage.removeItem(TOKEN_KEY);}
+function calculateAge(value){if(!value)return "";const d=new Date(value+"T00:00:00");if(Number.isNaN(d.getTime()))return "";const now=new Date();let age=now.getFullYear()-d.getFullYear();if(now.getMonth()<d.getMonth()||(now.getMonth()===d.getMonth()&&now.getDate()<d.getDate()))age--;return age>=0?String(age):"";}
 function userGames(){return parse(localStorage.getItem(USER_GAMES_KEY))||[];}
 function saveUserGames(a){localStorage.setItem(USER_GAMES_KEY,JSON.stringify(a));}
 function favorites(){return Array.isArray(state.remoteFavorites)?state.remoteFavorites:(parse(localStorage.getItem(FAV_KEY))||[]);}
@@ -39,7 +43,7 @@ function avatar(el,p,cls){
 function notify(msg,error){const el=$("#toast");if(!el)return;el.textContent=msg;el.className="toast show"+(error?" toast-error":"");clearTimeout(state.toastTimer);state.toastTimer=setTimeout(()=>el.classList.remove("show"),3600);}
 function showDialog(el){if(!el||el.open)return;if(el.showModal)el.showModal();else el.setAttribute("open","");}
 function closeDialog(id){const el=document.getElementById(id);if(el?.close)el.close();else el?.removeAttribute("open");}
-function api(path,options={}){if(!ONLINE)return Promise.reject(new Error("A API DARKZ não está configurada."));const headers=new Headers(options.headers||{});if(!(options.body instanceof FormData))headers.set("Content-Type","application/json");const token=sessionStorage.getItem(TOKEN_KEY);if(token)headers.set("Authorization","Bearer "+token);return fetch(API+path,{...options,headers}).then(async r=>{const data=r.status===204?{}:await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.message||data.error||"Erro da API ("+r.status+")");return data;});}
+function api(path,options={}){if(!ONLINE)return Promise.reject(new Error("A API DARKZ não está configurada."));const headers=new Headers(options.headers||{});if(!(options.body instanceof FormData))headers.set("Content-Type","application/json");const token=authToken();if(token)headers.set("Authorization","Bearer "+token);return fetch(API+path,{...options,headers}).then(async r=>{const data=r.status===204?{}:await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.message||data.error||"Erro da API ("+r.status+")");return data;});}
 async function passwordHash(password,saltHex){if(!window.crypto?.subtle)throw new Error("Este navegador não oferece hash seguro para a senha local. Use um navegador atualizado em HTTPS.");const toHex=a=>Array.from(a).map(x=>x.toString(16).padStart(2,"0")).join("");const fromHex=s=>new Uint8Array((s.match(/.{2}/g)||[]).map(x=>parseInt(x,16)));const salt=saltHex?fromHex(saltHex):crypto.getRandomValues(new Uint8Array(16));const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:120000,hash:"SHA-256"},key,256);return toHex(salt)+"$"+toHex(new Uint8Array(bits));}
 
 function mapCatalogItem(x){
@@ -137,6 +141,9 @@ function renderAuth(){
   :"<strong>Login local</strong><span>Este modo salva os dados neste navegador; não é uma conta na nuvem.</span>";
  $("#auth-username-field").hidden=false;
  $("#auth-display-field").hidden=!signup;
+ $("#auth-birth-field").hidden=!signup;
+ $("#auth-age-field").hidden=!signup;
+ $("#auth-gender-field").hidden=!signup;
  $("#auth-email-field").hidden=true;
  $("#auth-password-field").hidden=false;
  $("#auth-password").disabled=false;
@@ -146,6 +153,10 @@ function renderAuth(){
  $("#auth-username").placeholder=signup?"Escolha um nome de usuário":"Seu nome de usuário";
  $("#auth-username-field span").textContent="Usuário";
  $("#auth-display-name").required=false;
+ $("#auth-birth-date").required=signup;
+ $("#auth-birth-date").max=new Date().toISOString().slice(0,10);
+ $("#auth-age").value=calculateAge($("#auth-birth-date").value);
+ $("#auth-gender").value="";
  $("#auth-email").required=false;
  $("#auth-submit").textContent=signup?"Criar conta":"Entrar";
  $("#auth-legal").textContent=ONLINE
@@ -159,6 +170,11 @@ async function submitAuth(e){
  const username=$("#auth-username").value.trim();
  const displayName=$("#auth-display-name").value.trim()||username;
  const password=$("#auth-password").value;
+ const birthDate=$("#auth-birth-date").value;
+ const gender=$("#auth-gender").value||"";
+ if(state.mode==="signup"&&(!birthDate||!calculateAge(birthDate)||birthDate>new Date().toISOString().slice(0,10))){
+  notify("Informe uma data de nascimento v?lida.",true);return;
+ }
  if((!ONLINE||state.mode==="signup")&&!/^[A-Za-z0-9_]{3,20}$/.test(username)){
   notify("Use de 3 a 20 caracteres: letras, números ou _.",true);return;
  }
@@ -167,9 +183,9 @@ async function submitAuth(e){
  try{
   if(ONLINE){
    const signup=state.mode==="signup";
-   const result=await api(signup?"/api/auth/register":"/api/auth/login",{method:"POST",body:JSON.stringify({username,password})});
+   const result=await api(signup?"/api/auth/register":"/api/auth/login",{method:"POST",body:JSON.stringify({username,password,display_name:displayName,birth_date:birthDate,gender})});
    if(!result.token||!result.user)throw new Error("DARK LOGIN não retornou token e usuário.");
-   sessionStorage.setItem(TOKEN_KEY,result.token);
+   setAuthToken(result.token);
    state.profile=normalizeUser(result.user);
    if(signup){
     const profile=await api("/api/profile/update",{method:"POST",body:JSON.stringify({username,display_name:displayName,bio:"",avatar_preset:"shadow"})});
@@ -180,7 +196,7 @@ async function submitAuth(e){
    const old=demoProfile();
    if(old&&old.username.toLowerCase()===username.toLowerCase())throw new Error("Esse usuário já existe neste navegador. Entre ou escolha outro nome.");
    state.profile={id:"local-"+(crypto.randomUUID?crypto.randomUUID():Date.now()),username,displayName,bio:"",
-    avatarColor:"#393B3D",avatarPreset:"shadow",avatarUrl:"",demo:true,passwordHash:await passwordHash(password)};
+    avatarColor:"#393B3D",avatarPreset:"shadow",avatarUrl:"",birthDate,age:Number(calculateAge(birthDate)),gender,demo:true,passwordHash:await passwordHash(password)};
    saveDemo(state.profile);
   }else{
    const saved=demoProfile();
@@ -188,7 +204,7 @@ async function submitAuth(e){
    if(!saved.passwordHash)throw new Error("Esta conta local antiga não tem credencial configurada. Crie outra conta local.");
    const stored=saved.passwordHash.split("$"),computed=await passwordHash(password,stored[0]);
    if(computed!==saved.passwordHash)throw new Error("Usuário ou senha incorretos.");
-   state.profile={...saved,demo:true};sessionStorage.setItem(SESSION_KEY,"1");
+   state.profile={...saved,demo:true};localStorage.setItem(SESSION_KEY,"1");
   }
   closeDialog("auth-dialog");$("#login-worlds").hidden=true;
   $("#auth-dialog").classList.remove("login-required");
@@ -199,19 +215,19 @@ async function submitAuth(e){
 }
 
 async function restoreSession(){
- if(ONLINE&&sessionStorage.getItem(TOKEN_KEY)){
+ if(ONLINE&&authToken()){
   try{
    const r=await api("/api/auth/me");
    if(!r.authenticated||!r.user)throw new Error("Sessão inválida.");
    state.profile=normalizeUser(r.user);
    await loadServerCollections();
-  }catch(_){sessionStorage.removeItem(TOKEN_KEY);state.profile=null;}
- }else if(!ONLINE&&sessionStorage.getItem(SESSION_KEY)==="1")state.profile=demoProfile();
+  }catch(_){clearAuthToken();state.profile=null;}
+ }else if(!ONLINE&&localStorage.getItem(SESSION_KEY)==="1")state.profile=demoProfile();
  renderAccount();
 }
 async function logout(){
- try{if(ONLINE&&sessionStorage.getItem(TOKEN_KEY))await api("/api/auth/logout",{method:"POST",body:"{}"});}catch(_){}
- sessionStorage.removeItem(TOKEN_KEY);sessionStorage.removeItem(SESSION_KEY);
+ try{if(ONLINE&&authToken())await api("/api/auth/logout",{method:"POST",body:"{}"});}catch(_){}
+ clearAuthToken();localStorage.removeItem(SESSION_KEY);sessionStorage.removeItem(SESSION_KEY);
  state.profile=null;state.remoteFavorites=null;state.remoteProjects=null;
  renderAccount();$("#login-worlds").hidden=false;setView("home");openAuth("login");
  notify("Sessão encerrada neste dispositivo.");
@@ -366,6 +382,7 @@ function init(){
 
  $$("[data-close-dialog]").forEach(b=>b.addEventListener("click",()=>closeDialog(b.dataset.closeDialog)));
  on("#auth-dialog","cancel",e=>{if(!$("#login-worlds").hidden)e.preventDefault();});
+ on("#auth-birth-date","input",()=>{$("#auth-age").value=calculateAge($("#auth-birth-date").value);});
 
  on("#avatar-file","change",e=>{
   const file=e.target.files?.[0];
@@ -418,8 +435,6 @@ function init(){
   $("#connection-message").textContent="Prévia local · perfil, favoritos e projetos são salvos neste navegador.";
  }
  renderCatalog();
- renderAuth();
- openAuth("login");
  void loadCatalogFromServer();
  restoreSession().then(()=>{
   if(state.profile){
