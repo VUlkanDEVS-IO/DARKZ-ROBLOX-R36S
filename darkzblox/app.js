@@ -66,7 +66,7 @@ async function loadServerCollections(){
 }
 
 function allGames(){return Array.isArray(state.catalogItems)?state.catalogItems:GAMES.concat(userGames());}
-function artMarkup(g){return '<div class="game-art '+escapeHTML(g.art||"art-custom")+'"><b>'+escapeHTML(g.mark||g.title)+'</b><small>'+escapeHTML(g.sub||"DARKZ ORIGINAL")+'</small></div>';}
+function artMarkup(g,detail=false){const art=g.art==="art-doors"&&detail?"art-doors-detail":(g.art||"art-custom");return '<div class="game-art '+escapeHTML(art)+'"><b>'+escapeHTML(g.mark||g.title)+'</b><small>'+escapeHTML(g.sub||"DARKZ ORIGINAL")+'</small></div>';}
 function cardMarkup(g){return '<button type="button" class="game-card" data-game-id="'+escapeHTML(g.id)+'">'+artMarkup(g)+'<span class="game-card-title">'+escapeHTML(g.title)+'</span><span class="game-card-creator">'+escapeHTML(g.creator||"@"+(state.profile?.username||"criador"))+' · '+escapeHTML(g.category)+'</span><span class="status-pill">'+escapeHTML(g.status)+'</span></button>';}
 function bindGameCards(){$$("[data-game-id]").forEach(b=>b.addEventListener("click",()=>openGame(b.dataset.gameId)));}
 function renderCatalog(){
@@ -97,7 +97,7 @@ function renderProfileCollections(){
 
 function openGame(id){
  const g=allGames().find(x=>x.id===id);if(!g)return;state.selectedGame=g;
- $("#game-detail-art").innerHTML=artMarkup(g);$("#game-detail-title").textContent=g.title;$("#game-detail-creator").textContent=(g.creator||"Criado no Studio")+" · "+g.category;$("#game-detail-description").textContent=g.description;$("#game-detail-status").textContent=g.status;
+ $("#game-detail-art").innerHTML=artMarkup(g,true);$("#game-detail-title").textContent=g.title;$("#game-detail-creator").textContent=(g.creator||"Criado no Studio")+" · "+g.category;$("#game-detail-description").textContent=g.description;$("#game-detail-status").textContent=g.status;
  $("#game-detail-tags").innerHTML=(g.tags||g.filters||[]).map(t=>"<span>"+escapeHTML(t)+"</span>").join("");
  $("#game-favorite").textContent=favorites().includes(id)?"★ Favoritado":"☆ Favoritar";
  showDialog($("#game-dialog"));
