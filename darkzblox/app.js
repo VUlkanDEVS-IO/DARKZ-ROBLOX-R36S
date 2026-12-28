@@ -9,6 +9,7 @@ const TOKEN_KEY=cfg.API_TOKEN_STORAGE_KEY||"darkzblox.api.access.v1";
 const USER_GAMES_KEY="darkzblox.user.games.v1";
 const FAV_KEY="darkzblox.favorites.v1";
 const RECENT_KEY="darkzblox.recent.games.v1";
+const PREFS_KEY="darkzblox.preferences.v1";
 const MAX_AVATAR=Number(cfg.MAX_LOCAL_AVATAR_BYTES||716800);
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const state={profile:null,mode:"login",avatarFile:null,avatarPreview:"",avatarPreset:"",avatarColor:"#d8d1ff",selectedGame:null,filter:"all",studioStep:0,studioIdea:null,catalogItems:null,remoteFavorites:null,remoteProjects:null,friends:[],avatarChanged:false,toastTimer:0};
@@ -42,13 +43,14 @@ function avatar(el,p,cls){
  if(!el)return;
  el.className="avatar "+(cls||"")+(p?.avatarPreset?" preset-"+p.avatarPreset:"");
  el.style.backgroundColor=p?.avatarColor||"#d8d1ff";el.replaceChildren();
+ if(p?.avatarPreset==="bacon"){el.classList.add("avatar-bacon");el.innerHTML="<span class=\"bacon-figure\"><i class=\"bacon-hair\"></i><i class=\"bacon-head\"><b></b></i><i class=\"bacon-body\"></i><i class=\"bacon-arm left\"></i><i class=\"bacon-arm right\"></i><i class=\"bacon-leg left\"></i><i class=\"bacon-leg right\"></i></span>";return;}
  if(p?.avatarPreset){const span=document.createElement("span");span.textContent=({shadow:"S",ember:"E",frost:"F",void:"D"})[p.avatarPreset]||initials(p);el.append(span);return;}
  if(p?.avatarUrl){const img=document.createElement("img");img.src=p.avatarUrl;img.alt="Foto de perfil";img.loading="lazy";img.onerror=()=>{el.replaceChildren();const span=document.createElement("span");span.textContent=initials(p);el.append(span);};el.append(img);}
  else{const span=document.createElement("span");span.textContent=initials(p);el.append(span);}
 }
 function notify(msg,error){const el=$("#toast");if(!el)return;el.textContent=msg;el.className="toast show"+(error?" toast-error":"");clearTimeout(state.toastTimer);state.toastTimer=setTimeout(()=>el.classList.remove("show"),3600);}
 function showDialog(el){if(!el||el.open)return;if(el.showModal)el.showModal();else el.setAttribute("open","");}
-function closeDialog(id){const el=document.getElementById(id);if(el?.close)el.close();else el?.removeAttribute("open");}
+function closeDialog(id){const el=document.getElementById(id);if(el?.close)el.close();else el?.removeAttribute("open");if(id==="auth-dialog"){const gate=$("#login-worlds");if(gate)gate.hidden=true;el?.classList.remove("login-required");}}
 function api(path,options={}){if(!ONLINE)return Promise.reject(new Error("A API DARKZ não está configurada."));const headers=new Headers(options.headers||{});if(!(options.body instanceof FormData))headers.set("Content-Type","application/json");const token=authToken();if(token)headers.set("Authorization","Bearer "+token);return fetch(API+path,{...options,headers}).then(async r=>{const data=r.status===204?{}:await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.message||data.error||"Erro da API ("+r.status+")");return data;});}
 async function passwordHash(password,saltHex){if(!window.crypto?.subtle)throw new Error("Este navegador não oferece hash seguro para a senha local. Use um navegador atualizado em HTTPS.");const toHex=a=>Array.from(a).map(x=>x.toString(16).padStart(2,"0")).join("");const fromHex=s=>new Uint8Array((s.match(/.{2}/g)||[]).map(x=>parseInt(x,16)));const salt=saltHex?fromHex(saltHex):crypto.getRandomValues(new Uint8Array(16));const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:120000,hash:"SHA-256"},key,256);return toHex(salt)+"$"+toHex(new Uint8Array(bits));}
 
@@ -319,8 +321,18 @@ function updateStudioPreview(){
 function goStudioStep(n){
  state.studioStep=Math.max(0,Math.min(4,n));
 }
+function readPrefs(){return parse(localStorage.getItem(PREFS_KEY))||{language:"auto",theme:"auto"};}
+function savePrefs(p){localStorage.setItem(PREFS_KEY,JSON.stringify(p));}
+const I18N={en:{settingsTitle:"Settings",settingsIntro:"Customize your experience.",languageLabel:"Language",themeLabel:"Theme",settingsHint:"Your preferences are saved on this device.",done:"Done",home:"Home",discover:"Discover",market:"Marketplace",create:"Create",start:"Home",profile:"Profile",messages:"Messages",friends:"Friends",avatar:"Avatar",inventory:"Inventory",groups:"Groups",welcome:"Choose an experience to explore or continue building your world.",findFriends:"Find friends",community:"YOUR COMMUNITY",categories:"Categories",featured:"Featured experiences",explore:"Explore catalog",privacy:"Privacy"},"pt-BR":{settingsTitle:"Configurações",settingsIntro:"Personalize sua experiência.",languageLabel:"Idioma",themeLabel:"Tema",settingsHint:"Suas preferências ficam salvas neste dispositivo.",done:"Concluído",home:"Início",discover:"Descobrir",market:"Mercado",create:"Criar",start:"Início",profile:"Perfil",messages:"Mensagens",friends:"Amigos",avatar:"Avatar",inventory:"Inventário",groups:"Grupos",welcome:"Escolha uma experiência para explorar ou continue criando seu mundo.",findFriends:"Encontrar amigos",community:"SUA COMUNIDADE",categories:"Categorias",featured:"Experiências em destaque",explore:"Explorar catálogo",privacy:"Privacidade"}};
+function applyLanguage(){const pref=readPrefs().language||"auto";const lang=pref==="auto"?((navigator.language||"en").toLowerCase().startsWith("pt")?"pt-BR":"en"):pref;document.documentElement.lang=lang;const d=I18N[lang]||I18N.en;$$('[data-i18n]').forEach(el=>{const k=el.dataset.i18n;if(d[k])el.textContent=d[k];});const nav=$$('.main-nav .nav-link');[d.home,d.discover,d.market,d.create,"Studio 3D"].forEach((v,i)=>{if(nav[i])nav[i].textContent=v;});const side=$$('.sidebar .side-link');[d.start,d.profile,d.messages,d.friends,d.avatar,d.inventory,d.groups].forEach((v,i)=>{if(side[i])side[i].lastChild.textContent=v;});const welcome=$(".welcome-row p");if(welcome)welcome.textContent=d.welcome;const find=$(".welcome-row [data-view-target='friends']");if(find)find.textContent=d.findFriends;const social=$("#home-friends-title");if(social)social.textContent=d.friends;const cat=$(".home-category-section h2");if(cat)cat.textContent=d.categories;const featured=$(".home-catalog-grid")?.previousElementSibling?.querySelector("h2");if(featured)featured.textContent=d.featured;}
+function applyTheme(){const theme=readPrefs().theme||"auto";document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme==="auto"?"dark":theme;}
+function initPreferences(){const p=readPrefs();const lang=p.language||"auto";$("#language-select").value=lang;$("#theme-select").value=p.theme||"auto";applyTheme();applyLanguage();}
 function init(){
  const on=(selector,event,handler)=>$(selector)?.addEventListener(event,handler);
+ initPreferences();
+ on("#settings-open","click",()=>showDialog($("#settings-dialog")));
+ on("#language-select","change",e=>{const p=readPrefs();p.language=e.target.value;savePrefs(p);applyLanguage();});
+ on("#theme-select","change",e=>{const p=readPrefs();p.theme=e.target.value;savePrefs(p);applyTheme();});
 
  $$("[data-view-target]").forEach(b=>b.addEventListener("click",()=>{
   const target=b.dataset.viewTarget;
@@ -388,7 +400,8 @@ function init(){
  });
 
  $$("[data-close-dialog]").forEach(b=>b.addEventListener("click",()=>closeDialog(b.dataset.closeDialog)));
- on("#auth-dialog","cancel",e=>{if(!$("#login-worlds").hidden)e.preventDefault();});
+ on("#auth-dialog","click",e=>{if(e.target===$("#auth-dialog")&&e.offsetY<0)closeDialog("auth-dialog");});
+ on("#auth-dialog","cancel",()=>{const gate=$("#login-worlds");if(gate)gate.hidden=true;$("#auth-dialog")?.classList.remove("login-required");});
  on("#auth-birth-date","input",()=>{$("#auth-age").value=calculateAge($("#auth-birth-date").value);});
 
  on("#avatar-file","change",e=>{
