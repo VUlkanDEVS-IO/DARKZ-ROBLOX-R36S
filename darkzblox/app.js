@@ -1,4 +1,4 @@
-(function () {
+﻿(function () {
 "use strict";
 const cfg=window.DARKZ_CONFIG||{};
 const API=String(cfg.API_BASE_URL||"").replace(/\/$/,"");
@@ -10,9 +10,10 @@ const USER_GAMES_KEY="darkzblox.user.games.v1";
 const FAV_KEY="darkzblox.favorites.v1";
 const RECENT_KEY="darkzblox.recent.games.v1";
 const PREFS_KEY="darkzblox.preferences.v1";
+const DARKBUX_KEY="darkzblox.darkbux.v1";
 const MAX_AVATAR=Number(cfg.MAX_LOCAL_AVATAR_BYTES||716800);
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
-const state={profile:null,mode:"login",avatarFile:null,avatarPreview:"",avatarPreset:"",avatarColor:"#d8d1ff",selectedGame:null,filter:"all",studioStep:0,studioIdea:null,catalogItems:null,remoteFavorites:null,remoteProjects:null,friends:[],avatarChanged:false,toastTimer:0};
+const state={profile:null,mode:"login",avatarFile:null,avatarPreview:"",avatarPreset:"",avatarColor:"#d8d1ff",selectedGame:null,filter:"all",studioStep:0,studioIdea:null,catalogItems:null,remoteFavorites:null,remoteProjects:null,friends:[],achievementEvents:{},avatarChanged:false,toastTimer:0};
 const GAMES=[
 {id:"darkdoors",title:"DARKDOORS",creator:"@DarkzStudio",status:"Em desenvolvimento",category:"Terror / Sobrevivência",filters:["Terror"],description:"Abra portas numeradas em um hotel escuro, sobreviva a entidades e esconda-se antes que as luzes pisquem.",tags:["Terror","Sobrevivência","Exploração"],art:"art-doors",mark:"DARKDOORS",sub:"HOTEL SOMBRIO"},
 {id:"zsaken",title:"ZSAKEN",creator:"@ShadowCore",status:"Em desenvolvimento",category:"Sobrevivência / Assimetria",filters:[],description:"Sobreviva a caçadores implacáveis em mapas sombrios usando habilidades, furtividade e trabalho em equipe.",tags:["Sobrevivência","Assimetria","Equipe"],art:"art-zsaken",mark:"ZSAKEN",sub:"CAÇADA SOMBRIA"},
@@ -61,7 +62,7 @@ function mapCatalogItem(x){
 function normalizeUser(u){
  const p=u||{};
  return {...p,displayName:p.display_name||p.displayName||p.username||"",username:p.username||"",bio:p.bio||"",
- avatarUrl:p.avatar||p.avatarUrl||"",avatarPreset:p.avatar_preset||p.avatarPreset||"",avatarColor:p.avatarColor||"#393B3D",demo:false};
+ avatarUrl:p.avatar||p.avatarUrl||"",avatarPreset:p.avatar_preset||p.avatarPreset||"",avatarColor:p.avatarColor||"#393B3D",darkPoints:Number(p.dark_points??p.darkPoints??0),xp:Number(p.xp||0),level:Number(p.level||1),demo:false};
 }
 async function loadCatalogFromServer(){
  if(!ONLINE)return;
@@ -116,21 +117,22 @@ function openGame(id){
 }
 function renderProfile(){
  const signed=!!state.profile;$("#profile-guest").hidden=signed;$("#profile-content").hidden=!signed;if(!signed)return;
- const p=state.profile;avatar($("#profile-avatar"),p,"avatar-profile");$("#profile-display-name").textContent=p.displayName||p.username;$("#profile-username").textContent="@"+p.username;$("#profile-bio").textContent=p.bio||"Adicione uma bio curta.";$("#profile-about-bio").textContent=p.bio||"Adicione uma bio curta em Editar Perfil.";$("#profile-sync-state").textContent=p.demo?"Perfil salvo neste navegador":"Conta DARKZ conectada.";
+ const p=state.profile;const visibleAvatar=(!p.avatarPreset||p.avatarPreset==="shadow")&&!p.avatarUrl?{...p,avatarPreset:"bacon"}:p;avatar($("#profile-avatar"),visibleAvatar,"avatar-profile");$("#profile-display-name").textContent=p.displayName||p.username;$("#profile-username").textContent="@"+p.username;$("#profile-bio").textContent=p.bio||"Adicione uma bio curta.";$("#profile-about-bio").textContent=p.bio||"Adicione uma bio curta em Editar Perfil.";$("#profile-sync-state").textContent=p.demo?"Perfil salvo neste navegador":"Conta DARKZ conectada.";
  renderProfileCollections();
 }
 function renderAccount(){
  const signed=!!state.profile;$("#guest-actions").hidden=signed;$("#account-menu").hidden=!signed;
- if(signed){avatar($("#header-avatar"),state.profile,"avatar-small");$("#header-display-name").textContent=state.profile.displayName||state.profile.username;}
+ if(signed){const visibleAvatar=(!state.profile.avatarPreset||state.profile.avatarPreset==="shadow")&&!state.profile.avatarUrl?{...state.profile,avatarPreset:"bacon"}:state.profile;avatar($("#header-avatar"),visibleAvatar,"avatar-small");$("#header-display-name").textContent=state.profile.displayName||state.profile.username;}
+ const wallet=$("#darkbux-balance-top");if(wallet)wallet.textContent=String(darkbuxBalance());
  const welcome=$("#welcome-name");if(welcome)welcome.textContent=signed?(state.profile.displayName||state.profile.username):"jogador";
  renderProfile();
 }
 function setView(name){
- const allowed=["home","discover","friends","creators","profile","library"],target=allowed.includes(name)?name:"home";
+ const allowed=["home","discover","friends","creators","profile","library","darkbux"],target=allowed.includes(name)?name:"home";
  $$(".view").forEach(el=>{const on=el.id==="view-"+target;el.hidden=!on;el.classList.toggle("active",on);});
  $$(".nav-link,.side-link").forEach(el=>el.classList.toggle("active",el.dataset.viewTarget===target));
  if($("#account-dropdown"))$("#account-dropdown").hidden=true;
- if(target==="discover")renderCatalog();if(target==="profile")renderProfile();
+ if(target==="discover")renderCatalog();if(target==="profile")renderProfile();if(target==="darkbux")void refreshDarkbux();
  if(location.hash!=="#"+target)history.replaceState(null,"","#"+target);
  window.scrollTo({top:0,behavior:"smooth"});
 }
@@ -196,16 +198,18 @@ async function submitAuth(e){
    setAuthToken(result.token);
    state.profile=normalizeUser(result.user);
    if(signup){
-    const profile=await api("/api/profile/update",{method:"POST",body:JSON.stringify({username,display_name:displayName,bio:"",avatar_preset:"shadow"})});
+    const profile=await api("/api/profile/update",{method:"POST",body:JSON.stringify({username,display_name:displayName,bio:"",avatar_preset:"bacon"})});
     state.profile=normalizeUser(profile.user);
    }
+   await awardDarkbux("profile_created","welcome-v1");
    await loadServerCollections();
   }else if(state.mode==="signup"){
    const old=demoProfile();
    if(old&&old.username.toLowerCase()===username.toLowerCase())throw new Error("Esse usuário já existe neste navegador. Entre ou escolha outro nome.");
    state.profile={id:"local-"+(crypto.randomUUID?crypto.randomUUID():Date.now()),username,displayName,bio:"",
-    avatarColor:"#393B3D",avatarPreset:"shadow",avatarUrl:"",birthDate,age:Number(calculateAge(birthDate)),gender,demo:true,passwordHash:await passwordHash(password)};
+    avatarColor:"#393B3D",avatarPreset:"bacon",avatarUrl:"",birthDate,age:Number(calculateAge(birthDate)),gender,demo:true,passwordHash:await passwordHash(password)};
    saveDemo(state.profile);
+   await awardDarkbux("profile_created","welcome-v1");
   }else{
    const saved=demoProfile();
    if(!saved||saved.username.toLowerCase()!==username.toLowerCase())throw new Error("Usuário local não encontrado. Crie uma conta primeiro.");
@@ -247,11 +251,11 @@ function editProfile(){
  $("#edit-username").value=state.profile.username||"";
  $("#edit-bio").value=state.profile.bio||"";
  state.avatarFile=null;state.avatarPreview=state.profile.avatarUrl||"";
- state.avatarPreset=state.profile.avatarPreset||"";state.avatarColor=state.profile.avatarColor||"#393B3D";
+ state.avatarPreset=(!state.profile.avatarPreset||state.profile.avatarPreset==="shadow")&&!state.profile.avatarUrl?"bacon":(state.profile.avatarPreset||"");state.avatarColor=state.profile.avatarColor||"#393B3D";
  state.avatarChanged=false;
  $$(".color-choice").forEach(b=>b.classList.toggle("selected",b.dataset.avatarColor===state.avatarColor));
  $$(".avatar-preset").forEach(b=>b.classList.toggle("selected",b.dataset.preset===state.avatarPreset));
- avatar($("#edit-avatar-preview"),state.profile,"avatar-editor");
+ avatar($("#edit-avatar-preview"),{...state.profile,avatarPreset:state.avatarPreset,avatarUrl:state.avatarPreview,avatarColor:state.avatarColor},"avatar-editor");
  $("#avatar-file").value="";showDialog($("#profile-dialog"));
 }
 function imageAsWebp(dataUrl){
@@ -300,6 +304,7 @@ async function saveProfile(e){
    state.profile={...state.profile,username,displayName,bio,avatarColor:state.avatarColor,avatarPreset:state.avatarPreset,avatarUrl,demo:true};
    localStorage.setItem(PROFILE_KEY,JSON.stringify(state.profile));
   }
+  if(state.avatarChanged)await awardDarkbux("avatar_customized","first-avatar-v1");
   state.avatarChanged=false;closeDialog("profile-dialog");renderAccount();notify("Perfil atualizado.");
  }catch(err){notify(err.message||"Não foi possível salvar o perfil.",true);}
  finally{button.disabled=false;}
@@ -321,16 +326,53 @@ function updateStudioPreview(){
 function goStudioStep(n){
  state.studioStep=Math.max(0,Math.min(4,n));
 }
+function localDarkbux(){const all=parse(localStorage.getItem(DARKBUX_KEY))||{};const key=String(state.profile?.username||"guest").toLowerCase();return all[key]||{points:0,events:{}};}
+function darkbuxBalance(){return state.profile?Number(state.profile.darkPoints??localDarkbux().points??0):0;}
+async function awardDarkbux(type,ref){
+ if(!state.profile)return false;
+ try{
+  if(ONLINE&&!state.profile.demo&&authToken()){
+   const result=await api("/api/profile/event",{method:"POST",body:JSON.stringify({type,ref})});
+   if(result.user)state.profile={...state.profile,darkPoints:Number(result.user.dark_points||0),xp:Number(result.user.xp||0),level:Number(result.user.level||1)};
+   await refreshDarkbux(true);
+  }else{
+   const all=parse(localStorage.getItem(DARKBUX_KEY))||{},key=String(state.profile.username||"guest").toLowerCase(),wallet=all[key]||{points:0,events:{}};
+   const id=type+":"+String(ref||type);if(!wallet.events[id]){const rewards={profile_created:20,avatar_customized:15,favorite_added:10,favorite_collection:20,project_created:50};wallet.events[id]=true;wallet.points+=rewards[type]||0;all[key]=wallet;localStorage.setItem(DARKBUX_KEY,JSON.stringify(all));}
+   state.profile.darkPoints=wallet.points;state.achievementEvents=Object.keys(wallet.events).reduce((a,k)=>{const t=k.split(":")[0];a[t]=(a[t]||0)+1;return a;},{});
+  }
+  renderWallet();return true;
+ }catch(error){console.warn("DARKBUX reward:",error);return false;}
+}
+function renderWallet(){
+ const balance=darkbuxBalance(),top=$("#darkbux-balance-top"),main=$("#darkbux-balance");if(top)top.textContent=String(balance);if(main)main.textContent=String(balance);
+ const events=state.achievementEvents||{},favCount=Number(events.favorite_added||0),items=[
+  {id:"profile_created",title:"Primeiros passos",desc:"Crie sua conta DARKZ.",reward:20,done:Number(events.profile_created||0)>0},
+  {id:"avatar_customized",title:"Seu estilo",desc:"Personalize seu avatar.",reward:15,done:Number(events.avatar_customized||0)>0},
+  {id:"favorite_added",title:"Explorador",desc:"Favorite sua primeira experi\u00eancia.",reward:10,done:favCount>0},
+  {id:"favorite_collection",title:"Colecionador",desc:"Favorite cinco experi\u00eancias.",reward:20,done:Number(events.favorite_collection||0)>0},
+  {id:"project_created",title:"Criador",desc:"Crie seu primeiro projeto no Studio.",reward:50,done:Number(events.project_created||0)>0}
+ ];
+ const grid=$("#achievement-grid");if(grid)grid.innerHTML=items.map(x=>'<article class="achievement-card '+(x.done?"is-complete":"")+'"><span class="achievement-icon">'+(x.done?"&#10003;":"&#9733;")+'</span><div><b>'+x.title+'</b><p>'+x.desc+'</p></div><strong>'+(x.done?"CONCLU\u00cdDA":"+"+x.reward+" D")+'</strong></article>').join("");
+ const progress=$("#darkbux-progress");if(progress)progress.textContent=items.filter(x=>x.done).length+" de "+items.length+" conclu\u00eddas";
+ const note=$("#darkbux-storage-note");if(note)note.textContent=ONLINE&&state.profile&&!state.profile.demo?"Saldo e conquistas sincronizados pela sua conta DARK LOGIN.":"Modo local: saldo e conquistas ficam salvos neste navegador.";
+}
+async function refreshDarkbux(fetchRemote=true){
+ if(!state.profile){renderWallet();return;}
+ if(ONLINE&&!state.profile.demo&&fetchRemote){try{const result=await api("/api/profile");if(result.user)state.profile={...state.profile,darkPoints:Number(result.user.dark_points||0),xp:Number(result.user.xp||0),level:Number(result.user.level||1)};state.achievementEvents=Object.fromEntries((result.events||[]).map(x=>[x.event_type,Number(x.total||0)]));}catch(_){}}
+ else if(!ONLINE||state.profile.demo){const wallet=localDarkbux();state.profile.darkPoints=wallet.points;state.achievementEvents=Object.keys(wallet.events||{}).reduce((a,k)=>{const t=k.split(":")[0];a[t]=(a[t]||0)+1;return a;},{});}
+ renderWallet();
+}
 function readPrefs(){return parse(localStorage.getItem(PREFS_KEY))||{language:"auto",theme:"auto"};}
 function savePrefs(p){localStorage.setItem(PREFS_KEY,JSON.stringify(p));}
-const I18N={en:{settingsTitle:"Settings",settingsIntro:"Customize your experience.",languageLabel:"Language",themeLabel:"Theme",settingsHint:"Your preferences are saved on this device.",done:"Done",home:"Home",discover:"Discover",market:"Marketplace",create:"Create",start:"Home",profile:"Profile",messages:"Messages",friends:"Friends",avatar:"Avatar",inventory:"Inventory",groups:"Groups",welcome:"Choose an experience to explore or continue building your world.",findFriends:"Find friends",community:"YOUR COMMUNITY",categories:"Categories",featured:"Featured experiences",explore:"Explore catalog",privacy:"Privacy"},"pt-BR":{settingsTitle:"Configurações",settingsIntro:"Personalize sua experiência.",languageLabel:"Idioma",themeLabel:"Tema",settingsHint:"Suas preferências ficam salvas neste dispositivo.",done:"Concluído",home:"Início",discover:"Descobrir",market:"Mercado",create:"Criar",start:"Início",profile:"Perfil",messages:"Mensagens",friends:"Amigos",avatar:"Avatar",inventory:"Inventário",groups:"Grupos",welcome:"Escolha uma experiência para explorar ou continue criando seu mundo.",findFriends:"Encontrar amigos",community:"SUA COMUNIDADE",categories:"Categorias",featured:"Experiências em destaque",explore:"Explorar catálogo",privacy:"Privacidade"}};
-function applyLanguage(){const pref=readPrefs().language||"auto";const lang=pref==="auto"?((navigator.language||"en").toLowerCase().startsWith("pt")?"pt-BR":"en"):pref;document.documentElement.lang=lang;const d=I18N[lang]||I18N.en;$$('[data-i18n]').forEach(el=>{const k=el.dataset.i18n;if(d[k])el.textContent=d[k];});const nav=$$('.main-nav .nav-link');[d.home,d.discover,d.market,d.create,"Studio 3D"].forEach((v,i)=>{if(nav[i])nav[i].textContent=v;});const side=$$('.sidebar .side-link');[d.start,d.profile,d.messages,d.friends,d.avatar,d.inventory,d.groups].forEach((v,i)=>{if(side[i])side[i].lastChild.textContent=v;});const welcome=$(".welcome-row p");if(welcome)welcome.textContent=d.welcome;const find=$(".welcome-row [data-view-target='friends']");if(find)find.textContent=d.findFriends;const social=$("#home-friends-title");if(social)social.textContent=d.friends;const cat=$(".home-category-section h2");if(cat)cat.textContent=d.categories;const featured=$(".home-catalog-grid")?.previousElementSibling?.querySelector("h2");if(featured)featured.textContent=d.featured;}
+const I18N={en:{settingsTitle:"Settings",settingsIntro:"Customize your experience.",languageLabel:"Language",themeLabel:"Theme",settingsHint:"Your preferences are saved on this device.",done:"Done",home:"Home",discover:"Discover",market:"Marketplace",create:"Create",start:"Home",profile:"Profile",messages:"Messages",friends:"Friends",avatar:"Avatar",inventory:"Inventory",groups:"Groups",welcome:"Choose an experience to explore or continue building your world.",findFriends:"Find friends",community:"YOUR COMMUNITY",categories:"Categories",featured:"Featured experiences",explore:"Explore catalog",privacy:"Privacy",store:"Store"},"pt-BR":{settingsTitle:"Configurações",settingsIntro:"Personalize sua experiência.",languageLabel:"Idioma",themeLabel:"Tema",settingsHint:"Suas preferências ficam salvas neste dispositivo.",done:"Concluído",home:"Início",discover:"Descobrir",market:"Mercado",create:"Criar",start:"Início",profile:"Perfil",messages:"Mensagens",friends:"Amigos",avatar:"Avatar",inventory:"Inventário",groups:"Grupos",welcome:"Escolha uma experiência para explorar ou continue criando seu mundo.",findFriends:"Encontrar amigos",community:"SUA COMUNIDADE",categories:"Categorias",featured:"Experiências em destaque",explore:"Explorar catálogo",privacy:"Privacidade",store:"Loja"}};
+function applyLanguage(){const pref=readPrefs().language||"auto";const lang=pref==="auto"?((navigator.language||"en").toLowerCase().startsWith("pt")?"pt-BR":"en"):pref;document.documentElement.lang=lang;const d=I18N[lang]||I18N.en;$$('[data-i18n]').forEach(el=>{const k=el.dataset.i18n;if(d[k])el.textContent=d[k];});const nav=$$('.main-nav .nav-link');[d.home,d.discover,d.market,d.create,"Studio 3D"].forEach((v,i)=>{if(nav[i])nav[i].textContent=v;});const side=$$('.sidebar .side-link [data-i18n]');side.forEach(el=>{if(d[el.dataset.i18n])el.textContent=d[el.dataset.i18n];});const welcome=$(".welcome-row p");if(welcome)welcome.textContent=d.welcome;const find=$(".welcome-row [data-view-target='friends']");if(find)find.textContent=d.findFriends;const social=$("#home-friends-title");if(social)social.textContent=d.friends;const cat=$(".home-category-section h2");if(cat)cat.textContent=d.categories;const featured=$(".home-catalog-grid")?.previousElementSibling?.querySelector("h2");if(featured)featured.textContent=d.featured;}
 function applyTheme(){const theme=readPrefs().theme||"auto";document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme==="auto"?"dark":theme;}
 function initPreferences(){const p=readPrefs();const lang=p.language||"auto";$("#language-select").value=lang;$("#theme-select").value=p.theme||"auto";applyTheme();applyLanguage();}
 function init(){
  const on=(selector,event,handler)=>$(selector)?.addEventListener(event,handler);
  initPreferences();
  on("#settings-open","click",()=>showDialog($("#settings-dialog")));
+ on("#darkbux-top","click",()=>setView("darkbux"));
  on("#language-select","change",e=>{const p=readPrefs();p.language=e.target.value;savePrefs(p);applyLanguage();});
  on("#theme-select","change",e=>{const p=readPrefs();p.theme=e.target.value;savePrefs(p);applyTheme();});
 
@@ -390,6 +432,7 @@ function init(){
     saveFavorites(isFav?ids.filter(x=>x!==id):ids.concat(id));
    }
    $("#game-favorite").textContent=favorites().includes(id)?"★ Favoritado":"☆ Favoritar";
+   if(!isFav){await awardDarkbux("favorite_added",id);if(favorites().length>=5)await awardDarkbux("favorite_collection","five-favorites-v1");}
    renderProfileCollections();
   }catch(err){notify(err.message||"Não foi possível alterar os favoritos.",true);}
  });
@@ -456,12 +499,15 @@ function init(){
  }
  renderCatalog();
  void loadCatalogFromServer();
- restoreSession().then(()=>{
+ renderWallet();
+ restoreSession().then(async()=>{
   if(state.profile){
    closeDialog("auth-dialog");
    $("#auth-dialog").classList.remove("login-required");
    $("#login-worlds").hidden=true;setView("home");
    if(ONLINE){loadServerCollections();loadHomeFriends();}
+   await awardDarkbux("profile_created","welcome-v1");
+   await refreshDarkbux();
   }else{
    $("#login-worlds").hidden=false;setView("home");openAuth("login");
   }
