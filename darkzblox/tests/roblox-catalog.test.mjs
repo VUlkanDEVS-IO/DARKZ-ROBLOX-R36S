@@ -21,7 +21,7 @@ test('all unconnected metrics remain explicitly zero and no Roblox stats API is 
  assert.ok(app.includes("<b>0</b>"));assert.ok(!app.includes('/api/roblox/experiences'));
 });
 test('likes and dislikes are account-bound, toggleable, and persisted in D1',()=>{
- assert.ok(app.includes('data-reaction="like"')||app.includes("data-reaction=\\\"like\\\""));
+ assert.ok(app.includes('data-reaction=\"like\"')); assert.ok(app.includes('data-reaction=\"dislike\"'));
  assert.ok(app.includes('saveExperienceReaction'));
  assert.ok(worker.includes('experienceReactionRoute=p.match')); assert.ok(worker.includes('reactions$/i'));
  assert.ok(worker.includes('INSERT INTO experience_reactions'));
