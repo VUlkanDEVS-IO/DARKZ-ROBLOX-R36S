@@ -592,6 +592,20 @@ if(p==="/api/moderation/logs"&&r.method==="GET"){
   return J({logs:x.results||[]});
 }
 
+if(p==="/api/roblox/experiences"&&r.method==="GET"){
+  const allowed=new Set([2440500124,6331902150,994732206,1686885941,66654135,703124385]);
+  const requested=String(new URL(r.url).searchParams.get("ids")||"").split(",").map(Number).filter(id=>allowed.has(id)).slice(0,6);
+  if(!requested.length)return J({items:[]});
+  const ids=requested.join(",");
+  const [gamesResponse,votesResponse]=await Promise.all([
+    fetch("https://games.roblox.com/v1/games?universeIds="+ids,{cf:{cacheTtl:90,cacheEverything:true}}),
+    fetch("https://games.roblox.com/v1/games/votes?universeIds="+ids,{cf:{cacheTtl:90,cacheEverything:true}})
+  ]);
+  if(!gamesResponse.ok||!votesResponse.ok)return J({error:"Dados públicos do Roblox temporariamente indisponíveis."},502);
+  const games=(await gamesResponse.json()).data||[],votes=(await votesResponse.json()).data||[];
+  const byVotes=new Map(votes.map(v=>[Number(v.id),v]));
+  return J({items:games.map(g=>{const v=byVotes.get(Number(g.id))||{};return {id:Number(g.id),name:g.name,description:g.description,creator:g.creator?.name||"Roblox Creator",playing:Number(g.playing||0),visits:Number(g.visits||0),favoritedCount:Number(g.favoritedCount||0),upVotes:Number(v.upVotes||0),downVotes:Number(v.downVotes||0),updated:g.updated||null,rootPlaceId:Number(g.rootPlaceId||0),genre:g.genre_l1||g.genre||"",subgenre:g.genre_l2||""};})});
+}
 if(p==="/api/catalog"&&r.method==="GET"){
   const queryUrl=new URL(r.url),q=String(queryUrl.searchParams.get("q")||"").trim().slice(0,80),category=String(queryUrl.searchParams.get("category")||"all").trim().slice(0,32);
   const rows=await e.DB.prepare(

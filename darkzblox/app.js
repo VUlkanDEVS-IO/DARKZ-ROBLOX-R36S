@@ -13,14 +13,14 @@ const PREFS_KEY="darkzblox.preferences.v1";
 const DARKBUX_KEY="darkzblox.darkbux.v1";
 const MAX_AVATAR=Number(cfg.MAX_LOCAL_AVATAR_BYTES||716800);
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
-const state={profile:null,mode:"login",avatarFile:null,avatarPreview:"",avatarPreset:"",avatarColor:"#d8d1ff",selectedGame:null,filter:"all",studioStep:0,studioIdea:null,catalogItems:null,remoteFavorites:null,remoteProjects:null,friends:[],achievementEvents:{},avatarChanged:false,toastTimer:0};
+const state={robloxStats:{},profile:null,mode:"login",avatarFile:null,avatarPreview:"",avatarPreset:"",avatarColor:"#d8d1ff",selectedGame:null,filter:"all",studioStep:0,studioIdea:null,catalogItems:null,remoteFavorites:null,remoteProjects:null,friends:[],achievementEvents:{},avatarChanged:false,toastTimer:0};
 const GAMES=[
-{id:"darkdoors",title:"DARKDOORS",creator:"@DarkzStudio",status:"Em desenvolvimento",category:"Terror / Sobrevivência",filters:["Terror"],description:"Abra portas numeradas em um hotel escuro, sobreviva a entidades e esconda-se antes que as luzes pisquem.",tags:["Terror","Sobrevivência","Exploração"],art:"art-doors",mark:"DARKDOORS",sub:"HOTEL SOMBRIO"},
-{id:"zsaken",title:"ZSAKEN",creator:"@ShadowCore",status:"Em desenvolvimento",category:"Sobrevivência / Assimetria",filters:[],description:"Sobreviva a caçadores implacáveis em mapas sombrios usando habilidades, furtividade e trabalho em equipe.",tags:["Sobrevivência","Assimetria","Equipe"],art:"art-zsaken",mark:"ZSAKEN",sub:"CAÇADA SOMBRIA"},
-{id:"darkz-fruits",title:"DARKBLOX FRUITS",creator:"@OceanForge",status:"Em breve",category:"Aventura / RPG",filters:["Aventura"],description:"Navegue por ilhas, enfrente chefes e domine poderes misteriosos para subir de nível.",tags:["Aventura","RPG","Ilhas"],art:"art-fruits",mark:"DARKBLOX",sub:"FRUITS"},
-{id:"darkbrookhaven",title:"DARKBROOKHAVEN",creator:"@CityCraftAI",status:"Futuro lançamento",category:"Roleplay / Vida",filters:["Roleplay"],description:"Explore a cidade, escolha casas e veículos e crie histórias com outros jogadores.",tags:["Roleplay","Cidade","Vida"],art:"art-brook",mark:"DARKBROOK",sub:"CITY LIFE"},
-{id:"shadow-murder",title:"SHADOW MURDER",creator:"@NightBlade",status:"Em breve",category:"Mistério / Ação",filters:["Mistério"],description:"Descubra quem é o assassino antes que seja tarde ou proteja os inocentes em rodadas rápidas.",tags:["Mistério","Ação","Rodadas"],art:"art-murder",mark:"SHADOW",sub:"MURDER"},
-{id:"dark-tower",title:"DARK TOWER",creator:"@ObbyLab",status:"Futuro lançamento",category:"Obby / Parkour",filters:["Obby"],description:"Escale torres cheias de obstáculos e armadilhas sem checkpoints antes que o tempo acabe.",tags:["Obby","Parkour","Desafio"],art:"art-tower",mark:"DARK TOWER",sub:"NO CHECKPOINTS"}
+{id:"darkdoors",slug:"darkdoors",title:"DOORS",creator:"LSPLASH",status:"Experiência Roblox",category:"Sobrevivência / Terror",filters:["Terror"],description:"Um jogo de terror sobre portas. Entre sem guia e aprenda com cada tentativa. Atenção: há sons altos e luzes piscando. Fones de ouvido são recomendados.",tags:["Terror","Sobrevivência","Escape"],cover:"doors-hotel-official.png",universeId:2440500124,placeId:6516141723,robloxUrl:"https://www.roblox.com/games/6516141723/DOORS"},
+{id:"zsaken",slug:"zsaken",title:"Forsaken",creator:"Forsaken Dev Team",status:"Experiência Roblox",category:"Sobrevivência / 1 vs All",filters:["Terror"],description:"Bem-vindo à sua prisão eterna. Sobreviventes protegem a equipe, cumprem objetivos e tentam resistir até o tempo acabar. Assassinos precisam eliminar todos. O jogo está em beta e contém luzes piscando e áudio alto.",tags:["Terror","Sobrevivência","Assimétrico"],cover:"forsaken.png",universeId:6331902150,placeId:18687417158,robloxUrl:"https://www.roblox.com/games/18687417158/Forsaken"},
+{id:"darkz-fruits",slug:"darkblox-fruits",title:"Blox Fruits",creator:"Gamer Robot Inc",status:"Experiência Roblox",category:"RPG / Aventura",filters:["Aventura"],description:"Torne-se um mestre espadachim ou um poderoso usuário de Blox Fruits. Treine, enfrente inimigos e chefes, navegue pelo oceano e descubra segredos escondidos.",tags:["RPG","Aventura","Ação"],cover:"blox-fruits.png",universeId:994732206,placeId:2753915549,robloxUrl:"https://www.roblox.com/games/2753915549/Blox-Fruits"},
+{id:"darkbrookhaven",slug:"darkbrookhaven",title:"Brookhaven 🏡RP",creator:"Brookhaven by Voldex",status:"Experiência Roblox",category:"Roleplay / Vida",filters:["Roleplay"],description:"Construa sua vida em uma cidade, tenha casas, dirija carros, faça roleplay com amigos e explore um mundo aberto. Escolha sua casa, descubra lugares e crie sua própria história.",tags:["Roleplay","Cidade","Social"],cover:"brookhaven.png",universeId:1686885941,placeId:4924922222,robloxUrl:"https://www.roblox.com/games/4924922222/Brookhaven-RP"},
+{id:"shadow-murder",slug:"shadow-murder",title:"Murder Mystery 2",creator:"Nikilis",status:"Experiência Roblox",category:"Mistério / Sobrevivência",filters:["Mistério"],description:"Você consegue resolver o mistério e sobreviver a cada rodada? Inocentes correm e se escondem, o Xerife tenta descobrir quem é o Assassino e o Assassino tenta eliminar todos.",tags:["Mistério","Rodadas","Sobrevivência"],cover:"murder-mystery-2.png",universeId:66654135,placeId:142823291,robloxUrl:"https://www.roblox.com/games/142823291/Murder-Mystery-2"},
+{id:"dark-tower",slug:"dark-tower",title:"Tower of Hell",creator:"YXceptional Studios",status:"Experiência Roblox",category:"Obby / Parkour",filters:["Obby"],description:"Corra até o topo de um obby gerado aleatoriamente e sem checkpoints. Cada torre é um desafio: suba com cuidado, desvie dos obstáculos e chegue primeiro ao final.",tags:["Obby","Parkour","Desafio"],cover:"tower-of-hell.png",universeId:703124385,placeId:1962086868,robloxUrl:"https://www.roblox.com/games/1962086868/Tower-of-Hell"}
 ];
 function parse(v){try{return v?JSON.parse(v):null;}catch(_){return null;}}
 function demoProfile(){return parse(localStorage.getItem(PROFILE_KEY));}
@@ -56,8 +56,8 @@ function api(path,options={}){if(!ONLINE)return Promise.reject(new Error("A API 
 async function passwordHash(password,saltHex){if(!window.crypto?.subtle)throw new Error("Este navegador não oferece hash seguro para a senha local. Use um navegador atualizado em HTTPS.");const toHex=a=>Array.from(a).map(x=>x.toString(16).padStart(2,"0")).join("");const fromHex=s=>new Uint8Array((s.match(/.{2}/g)||[]).map(x=>parseInt(x,16)));const salt=saltHex?fromHex(saltHex):crypto.getRandomValues(new Uint8Array(16));const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:120000,hash:"SHA-256"},key,256);return toHex(salt)+"$"+toHex(new Uint8Array(bits));}
 
 function mapCatalogItem(x){
- const map={"darkdoors":"art-doors","zsaken":"art-zsaken","darkblox-fruits":"art-fruits","darkbrookhaven":"art-brook","shadow-murder":"art-murder","dark-tower":"art-tower"};
- return {...x,id:x.slug,slug:x.slug,art:map[x.slug]||"art-custom",mark:x.title,sub:"DARKZ ORIGINAL"};
+ const reference=GAMES.find(g=>g.slug===x.slug||g.id===x.slug);
+ return reference?{...x,...reference,id:x.slug,slug:x.slug,status:"Experiência Roblox",playable:false}:{...x,id:x.slug,slug:x.slug,art:"art-custom",mark:x.title,sub:"DARKZ ORIGINAL"};
 }
 function normalizeUser(u){
  const p=u||{};
@@ -78,9 +78,9 @@ async function loadServerCollections(){
  }catch(err){notify("Falha ao sincronizar perfil: "+err.message,true);}
 }
 
-function allGames(){return Array.isArray(state.catalogItems)?state.catalogItems:GAMES.concat(userGames());}
-function artMarkup(g,detail=false){const art=g.art==="art-doors"&&detail?"art-doors-detail":(g.art||"art-custom");return '<div class="game-art '+escapeHTML(art)+'" aria-hidden="true"></div>';}
-function cardMarkup(g){return '<button type="button" class="game-card" data-game-id="'+escapeHTML(g.id)+'">'+artMarkup(g)+'<span class="game-card-title">'+escapeHTML(g.title)+'</span><span class="game-card-creator">'+escapeHTML(g.creator||"@"+(state.profile?.username||"criador"))+' · '+escapeHTML(g.category)+'</span><span class="status-pill">'+escapeHTML(g.status)+'</span></button>';}
+function allGames(){const own=Array.isArray(state.catalogItems)?state.catalogItems.filter(g=>!GAMES.some(r=>r.slug===g.slug||r.id===g.slug)):[];return GAMES.concat(own,userGames());}
+function artMarkup(g,detail=false){if(g.cover)return '<div class="game-art game-art-image'+(detail?' detail':'')+'" aria-hidden="true"><img src="./assets/games/'+escapeHTML(g.cover)+'" alt="" loading="lazy"></div>';const art=g.art||"art-custom";return '<div class="game-art '+escapeHTML(art)+'" aria-hidden="true"></div>';}
+function cardMarkup(g){const st=state.robloxStats[g.universeId]||{};const rating=st.upVotes&&st.downVotes?Math.round(st.upVotes/(st.upVotes+st.downVotes)*100):null;return '<button type="button" class="game-card" data-game-id="'+escapeHTML(g.id)+'">'+artMarkup(g)+'<span class="game-card-title">'+escapeHTML(g.title)+'</span><span class="game-card-creator">'+escapeHTML(g.creator||"Criador DARKZ")+' ? '+escapeHTML(g.category)+'</span><span class="game-card-live">'+(st.playing!=null?'<span>? '+Number(st.playing).toLocaleString('pt-BR')+' jogando</span>':'<span>Roblox</span>')+(rating!=null?'<span>?? '+rating+'%</span>':'')+'</span></button>';}
 function bindGameCards(){$$("[data-game-id]").forEach(b=>b.addEventListener("click",()=>openGame(b.dataset.gameId)));}
 function renderCatalog(){
  const q=($("#catalog-search")?.value||"").trim().toLowerCase();
@@ -108,13 +108,10 @@ function renderProfileCollections(){
  $$("[data-studio-project-id]").forEach(b=>b.addEventListener("click",()=>openSavedProject(b.dataset.studioProjectId)));
 }
 
-function openGame(id){
- const g=allGames().find(x=>x.id===id);if(!g)return;state.selectedGame=g;saveRecentGame(id);
- $("#game-detail-art").innerHTML=artMarkup(g,true);$("#game-detail-title").textContent=g.title;$("#game-detail-creator").textContent=(g.creator||"Criado no Studio")+" · "+g.category;$("#game-detail-description").textContent=g.description;$("#game-detail-status").textContent=g.status;
- $("#game-detail-tags").innerHTML=(g.tags||g.filters||[]).map(t=>"<span>"+escapeHTML(t)+"</span>").join("");
- $("#game-favorite").textContent=favorites().includes(id)?"★ Favoritado":"☆ Favoritar";
- showDialog($("#game-dialog"));
-}
+function renderRobloxStats(g){const box=$("#game-detail-stats");if(!box)return;const s=state.robloxStats[g.universeId]||{};const pct=s.upVotes&&s.downVotes?Math.round(s.upVotes/(s.upVotes+s.downVotes)*100):null;const fmt=n=>Number(n||0).toLocaleString('pt-BR');box.innerHTML='<div class="game-stat"><b>'+(s.playing!=null?fmt(s.playing):'?')+'</b><span>Jogando agora</span></div><div class="game-stat"><b>'+(s.visits!=null?fmt(s.visits):'?')+'</b><span>Visitas</span></div><div class="game-stat"><b>'+(s.upVotes!=null?fmt(s.upVotes):'?')+'</b><span>Likes</span></div><div class="game-stat"><b>'+(s.downVotes!=null?fmt(s.downVotes):'?')+'</b><span>Dislikes</span></div><div class="game-stat"><b>'+(pct!=null?pct+'%':'?')+'</b><span>Aprovação</span></div><div class="game-stat"><b>'+(s.favoritedCount!=null?fmt(s.favoritedCount):'?')+'</b><span>Favoritos</span></div><p class="game-rating-note">Classificação etária: consulte a classificação atual na página oficial do Roblox. '+(s.updated?'<span>Dados atualizados '+new Date(s.updated).toLocaleString('pt-BR')+'</span>':'')+'</p>'}
+async function loadRobloxCatalogStats(){try{const ids=GAMES.map(g=>g.universeId).join(',');const data=await api('/api/roblox/experiences?ids='+encodeURIComponent(ids));for(const item of data.items||[])state.robloxStats[item.id]=item;renderCatalog();}catch(_){/* Stats remain unavailable rather than fabricated. */}}
+async function refreshRobloxStats(g){if(!g?.universeId)return;try{const data=await api('/api/roblox/experiences?ids='+encodeURIComponent(g.universeId));for(const item of data.items||[])state.robloxStats[item.id]=item;renderRobloxStats(g);renderCatalog();}catch(_){renderRobloxStats(g);}}
+function openGame(id){const g=allGames().find(x=>x.id===id);if(!g)return;state.selectedGame=g;saveRecentGame(id);$("#game-detail-art").innerHTML=artMarkup(g,true);$("#game-detail-title").textContent=g.title;$("#game-detail-creator").textContent=(g.creator||"Criado no Studio")+" ? "+g.category;$("#game-detail-description").textContent=g.description;$("#game-detail-status").textContent=g.status;$("#game-detail-tags").innerHTML=(g.tags||g.filters||[]).map(t=>"<span>"+escapeHTML(t)+"</span>").join("");const play=$("#game-open-roblox");if(play){play.href=g.robloxUrl||'https://www.roblox.com';play.hidden=!g.robloxUrl;}$("#game-favorite").textContent=favorites().includes(id)?"? Favoritado":"? Favoritar";renderRobloxStats(g);showDialog($("#game-dialog"));void refreshRobloxStats(g);}
 function renderProfile(){
  const signed=!!state.profile;$("#profile-guest").hidden=signed;$("#profile-content").hidden=!signed;if(!signed)return;
  const p=state.profile;const visibleAvatar=(!p.avatarPreset||p.avatarPreset==="shadow")&&!p.avatarUrl?{...p,avatarPreset:"bacon"}:p;avatar($("#profile-avatar"),visibleAvatar,"avatar-profile");$("#profile-display-name").textContent=p.displayName||p.username;$("#profile-username").textContent="@"+p.username;$("#profile-bio").textContent=p.bio||"Adicione uma bio curta.";$("#profile-about-bio").textContent=p.bio||"Adicione uma bio curta em Editar Perfil.";$("#profile-sync-state").textContent=p.demo?"Perfil salvo neste navegador":"Conta DARKZ conectada.";
@@ -498,7 +495,7 @@ function init(){
   $("#connection-message").textContent="Prévia local · perfil, favoritos e projetos são salvos neste navegador.";
  }
  renderCatalog();
- void loadCatalogFromServer();
+ void loadCatalogFromServer();void loadRobloxCatalogStats();
  renderWallet();
  restoreSession().then(async()=>{
   if(state.profile){
