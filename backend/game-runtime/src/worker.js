@@ -9,6 +9,11 @@ import {
 } from "./room-core.mjs";
 
 const ORIGIN = "https://vulkandevs-io.github.io";
+const ALLOWED_ORIGINS = new Set([
+  "https://vulkandevs-io.github.io",
+  "https://darkzblox-r36s.pages.dev",
+  "https://a4a5073d.darkzblox-r36s.pages.dev",
+]);
 const CORS = {
   "Access-Control-Allow-Origin": ORIGIN,
   "Access-Control-Allow-Headers": "Authorization,Content-Type",
@@ -74,8 +79,7 @@ function webSocketUrl(request, slug, roomId, ticket) {
   return url.toString();
 }
 
-export default {
-  async fetch(request, env) {
+async function handleRuntimeRequest(request, env) {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
     if ((url.pathname === "/" || url.pathname === "/health") && request.method === "GET") {
@@ -103,7 +107,7 @@ export default {
     if (connectRoute && request.method === "GET") {
       if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return json({ error: "WebSocket upgrade obrigatório." }, 426);
       const origin = request.headers.get("Origin");
-      if (origin && origin !== ORIGIN) return json({ error: "Origem não permitida." }, 403);
+      if (origin && !ALLOWED_ORIGINS.has(origin)) return json({ error: "Origem não permitida." }, 403);
       const [, slug, roomId] = connectRoute;
       const ticket = url.searchParams.get("ticket") || "";
       if (!/^[a-f0-9]{64}$/.test(ticket)) return json({ error: "Ticket inválido." }, 401);
@@ -133,6 +137,21 @@ export default {
     }
 
     return json({ error: "Rota não encontrada." }, 404);
+}
+
+export default {
+  async fetch(request, env) {
+    const response = await handleRuntimeRequest(request, env);
+    const origin = request.headers.get("Origin") || "";
+    if (response.status === 101 || !ALLOWED_ORIGINS.has(origin)) return response;
+    const headers = new Headers(response.headers);
+    headers.set("Access-Control-Allow-Origin", origin);
+    headers.set("Vary", "Origin");
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
   },
 };
 
