@@ -1,0 +1,39 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "darkz-hrz-store-auth",
+  "main": "worker.js",
+  "account_id": "ebd5a189c1334412eb872d5cedda2614",
+  "compatibility_date": "2026-12-26",
+  "compatibility_flags": [],
+  "workers_dev": true,
+  "minify": true,
+
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "persist": true,
+      "invocation_logs": true
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.1,
+      "persist": true
+    }
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "darkz-hrz-store-auth",
+      "database_id": "022b15fe-4817-4a10-aca6-8b2f5cb9535c"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "GAMES_KV",
+      "id": "4e3cb6d96a774a2d9f6ae15653987436"
+    }
+  ]
+}
