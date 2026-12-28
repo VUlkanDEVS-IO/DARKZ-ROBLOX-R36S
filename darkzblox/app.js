@@ -8,9 +8,10 @@ const SESSION_KEY=cfg.DEMO_SESSION_STORAGE_KEY||"darkzblox.demo.session.v1";
 const TOKEN_KEY=cfg.API_TOKEN_STORAGE_KEY||"darkzblox.api.access.v1";
 const USER_GAMES_KEY="darkzblox.user.games.v1";
 const FAV_KEY="darkzblox.favorites.v1";
+const RECENT_KEY="darkzblox.recent.games.v1";
 const MAX_AVATAR=Number(cfg.MAX_LOCAL_AVATAR_BYTES||716800);
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
-const state={profile:null,mode:"login",avatarFile:null,avatarPreview:"",avatarPreset:"",avatarColor:"#d8d1ff",selectedGame:null,filter:"all",studioStep:0,studioIdea:null,catalogItems:null,remoteFavorites:null,remoteProjects:null,avatarChanged:false,toastTimer:0};
+const state={profile:null,mode:"login",avatarFile:null,avatarPreview:"",avatarPreset:"",avatarColor:"#d8d1ff",selectedGame:null,filter:"all",studioStep:0,studioIdea:null,catalogItems:null,remoteFavorites:null,remoteProjects:null,friends:[],avatarChanged:false,toastTimer:0};
 const GAMES=[
 {id:"darkdoors",title:"DARKDOORS",creator:"@DarkzStudio",status:"Em desenvolvimento",category:"Terror / Sobrevivência",filters:["Terror"],description:"Abra portas numeradas em um hotel escuro, sobreviva a entidades e esconda-se antes que as luzes pisquem.",tags:["Terror","Sobrevivência","Exploração"],art:"art-doors",mark:"DARKDOORS",sub:"HOTEL SOMBRIO"},
 {id:"zsaken",title:"ZSAKEN",creator:"@ShadowCore",status:"Em desenvolvimento",category:"Sobrevivência / Assimetria",filters:[],description:"Sobreviva a caçadores implacáveis em mapas sombrios usando habilidades, furtividade e trabalho em equipe.",tags:["Sobrevivência","Assimetria","Equipe"],art:"art-zsaken",mark:"ZSAKEN",sub:"CAÇADA SOMBRIA"},
@@ -30,6 +31,11 @@ function userGames(){return parse(localStorage.getItem(USER_GAMES_KEY))||[];}
 function saveUserGames(a){localStorage.setItem(USER_GAMES_KEY,JSON.stringify(a));}
 function favorites(){return Array.isArray(state.remoteFavorites)?state.remoteFavorites:(parse(localStorage.getItem(FAV_KEY))||[]);}
 function saveFavorites(a){localStorage.setItem(FAV_KEY,JSON.stringify(a));}
+function recentGames(){return parse(localStorage.getItem(RECENT_KEY))||[];}
+function saveRecentGame(id){const ids=[id,...recentGames().filter(x=>x!==id)].slice(0,8);localStorage.setItem(RECENT_KEY,JSON.stringify(ids));renderContinue();}
+function renderContinue(){const section=$("#home-continue-section"),grid=$("#home-continue-grid");if(!section||!grid)return;const items=recentGames().map(id=>allGames().find(g=>g.id===id)).filter(Boolean);section.hidden=!items.length;grid.innerHTML=items.map(cardMarkup).join("");bindGameCards();}
+function renderHomeFriends(){const rail=$("#home-friends-rail");if(!rail)return;rail.replaceChildren();if(!state.profile||!ONLINE||!state.friends.length){const empty=document.createElement("div");empty.className="friends-empty";const icon=document.createElement("span");icon.className="friends-empty-icon";icon.textContent="+";const message=document.createElement("span");message.textContent=!state.profile?"Entre para encontrar seus amigos":!ONLINE?"Amigos aparecem quando a conta online estiver conectada.":"Voc\u00ea ainda n\u00e3o tem amigos. Encontre jogadores para come\u00e7ar!";empty.append(icon,message);if(state.profile&&ONLINE){const cta=document.createElement("button");cta.type="button";cta.className="button button-outline";cta.textContent="Encontrar amigos";cta.addEventListener("click",()=>setView("friends"));empty.append(cta);}rail.append(empty);return;}state.friends.forEach(friend=>{const button=document.createElement("button");button.type="button";button.className="friend-bubble";button.title=friend.display_name||friend.username;const pic=document.createElement("span");pic.className="friend-avatar";avatar(pic,{username:friend.username,displayName:friend.display_name,avatarUrl:friend.avatar||""},"friend-avatar-inner");const seen=Number(friend.last_seen_at||0);const online=seen>0&&(Date.now()/1000-seen)<300;const dot=document.createElement("i");dot.className="friend-presence"+(online?" is-online":"");dot.setAttribute("aria-label",online?"Ativo recentemente":"Offline");pic.append(dot);const name=document.createElement("span");name.className="friend-name";name.textContent=friend.display_name||friend.username;button.append(pic,name);button.addEventListener("click",()=>setView("friends"));rail.append(button);});}
+async function loadHomeFriends(){if(!state.profile||!ONLINE){state.friends=[];renderHomeFriends();return;}try{const result=await api("/api/friends");state.friends=result.friends||[];renderHomeFriends();}catch(_){state.friends=[];renderHomeFriends();}}
 function escapeHTML(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function initials(p){return ((p&&(p.displayName||p.username))||"DZ").trim().split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase()||"DZ";}
 function avatar(el,p,cls){
@@ -100,7 +106,7 @@ function renderProfileCollections(){
 }
 
 function openGame(id){
- const g=allGames().find(x=>x.id===id);if(!g)return;state.selectedGame=g;
+ const g=allGames().find(x=>x.id===id);if(!g)return;state.selectedGame=g;saveRecentGame(id);
  $("#game-detail-art").innerHTML=artMarkup(g,true);$("#game-detail-title").textContent=g.title;$("#game-detail-creator").textContent=(g.creator||"Criado no Studio")+" · "+g.category;$("#game-detail-description").textContent=g.description;$("#game-detail-status").textContent=g.status;
  $("#game-detail-tags").innerHTML=(g.tags||g.filters||[]).map(t=>"<span>"+escapeHTML(t)+"</span>").join("");
  $("#game-favorite").textContent=favorites().includes(id)?"★ Favoritado":"☆ Favoritar";
@@ -351,9 +357,10 @@ function init(){
   }
  });
  on("#catalog-search","input",renderCatalog);
- $$(".filter-chip").forEach(b=>b.addEventListener("click",()=>{
+ $$("[data-home-filter]").forEach(b=>b.addEventListener("click",()=>{state.filter=b.dataset.homeFilter;$$(".filter-chip").forEach(x=>x.classList.toggle("selected",x.dataset.filter===state.filter));setView("discover");renderCatalog();}));
+ $$$(".filter-chip").forEach(b=>b.addEventListener("click",()=>{
   state.filter=b.dataset.filter;
-  $$(".filter-chip").forEach(x=>x.classList.toggle("selected",x===b));
+  $$$(".filter-chip").forEach(x=>x.classList.toggle("selected",x===b));
   renderCatalog();
  }));
 
@@ -441,7 +448,7 @@ function init(){
    closeDialog("auth-dialog");
    $("#auth-dialog").classList.remove("login-required");
    $("#login-worlds").hidden=true;setView("home");
-   if(ONLINE)loadServerCollections();
+   if(ONLINE){loadServerCollections();loadHomeFriends();}
   }else{
    $("#login-worlds").hidden=false;setView("home");openAuth("login");
   }
