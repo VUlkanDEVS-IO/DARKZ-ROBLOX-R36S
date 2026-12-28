@@ -44,10 +44,11 @@ function avatar(el,p,cls){
  if(!el)return;
  el.className="avatar "+(cls||"")+(p?.avatarPreset?" preset-"+p.avatarPreset:"");
  el.style.backgroundColor=p?.avatarColor||"#d8d1ff";el.replaceChildren();
+ // Uma foto enviada sempre vence qualquer preset antigo ou dessincronizado.
+ if(p?.avatarUrl){const img=document.createElement("img");img.src=p.avatarUrl;img.alt="Foto de perfil";img.loading="eager";img.decoding="async";img.onerror=()=>{el.replaceChildren();const span=document.createElement("span");span.textContent=initials(p);el.append(span);};el.append(img);return;}
  if(p?.avatarPreset==="bacon"){el.classList.add("avatar-bacon");el.innerHTML="<span class=\"bacon-figure\"><i class=\"bacon-hair\"></i><i class=\"bacon-head\"><b></b></i><i class=\"bacon-body\"></i><i class=\"bacon-arm left\"></i><i class=\"bacon-arm right\"></i><i class=\"bacon-leg left\"></i><i class=\"bacon-leg right\"></i></span>";return;}
  if(p?.avatarPreset){const span=document.createElement("span");span.textContent=({shadow:"S",ember:"E",frost:"F",void:"D"})[p.avatarPreset]||initials(p);el.append(span);return;}
- if(p?.avatarUrl){const img=document.createElement("img");img.src=p.avatarUrl;img.alt="Foto de perfil";img.loading="lazy";img.onerror=()=>{el.replaceChildren();const span=document.createElement("span");span.textContent=initials(p);el.append(span);};el.append(img);}
- else{const span=document.createElement("span");span.textContent=initials(p);el.append(span);}
+ const span=document.createElement("span");span.textContent=initials(p);el.append(span);
 }
 function notify(msg,error){const el=$("#toast");if(!el)return;el.textContent=msg;el.className="toast show"+(error?" toast-error":"");clearTimeout(state.toastTimer);state.toastTimer=setTimeout(()=>el.classList.remove("show"),3600);}
 function showDialog(el){if(!el||el.open)return;if(el.showModal)el.showModal();else el.setAttribute("open","");}

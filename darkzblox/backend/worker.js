@@ -268,7 +268,7 @@ if(p==="/api/profile/update"&&r.method==="POST"){
   const has=(key)=>Object.prototype.hasOwnProperty.call(b,key);
   const username=has("username")?clean(b.username,20):String(a.u.username||"");
   if(!/^[A-Za-z0-9_]{3,20}$/.test(username))return J({error:"Nome de usuário inválido."},400);
-  const preset=has("avatar_preset")?String(b.avatar_preset||""):String(a.u.avatar_preset||"");
+  const preset=has("avatar")&&String(b.avatar||"")?"":(has("avatar_preset")?String(b.avatar_preset||""):String(a.u.avatar_preset||""));
   if(!["","shadow","ember","frost","void","bacon"].includes(preset))return J({error:"Avatar predefinido inválido."},400);
   const display=has("display_name")?clean(b.display_name,32):String(a.u.display_name||"");
   const bio=has("bio")?clean(b.bio,180):String(a.u.bio||"");

@@ -20,3 +20,12 @@ test("profile update validates and persists the uploaded WebP avatar atomically"
  assert.match(route,/avatar=\?,updated_at=\?/);
  assert.match(route,/PUB\(updated\)/);
 });
+
+test("uploaded photo always takes display priority over stale avatar presets",()=>{
+ const renderer=app.slice(app.indexOf("function avatar("),app.indexOf("function notify("));
+ assert.ok(renderer.indexOf("if(p?.avatarUrl)")<renderer.indexOf('if(p?.avatarPreset==="bacon")'));
+ assert.match(renderer,/img\.loading="eager"/);
+});
+test("server clears any old preset when a non-empty photo is uploaded",()=>{
+ assert.match(worker,/has\("avatar"\)&&String\(b\.avatar\|\|\"\"\)\?\"\"/);
+});
