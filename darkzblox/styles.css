@@ -79,3 +79,7 @@
 @media(max-width:620px){.game-detail-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.game-detail-copy{min-width:0}}
 
 .game-art-image{aspect-ratio:16/9}.game-detail-art .game-art-image.detail{width:100%;height:100%;aspect-ratio:auto}.game-detail-art .game-art-image.detail img{width:100%;height:100%;object-fit:cover}
+
+/* Persistent community reactions */
+.experience-reaction-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:10px 0 4px}.reaction-button{min-height:42px;border:1px solid #41484b;border-radius:9px;background:#222729;color:#f4f6f6;font:600 12px inherit;padding:8px 10px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px}.reaction-button strong{font-size:12px;color:#b9ff39}.reaction-button:hover,.reaction-button.is-selected{border-color:#a7e52f;background:#29351d}.reaction-button:disabled{opacity:.6;cursor:wait}.game-detail-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.game-rating-note{grid-column:1/-1}
+@media(max-width:480px){.experience-reaction-actions{grid-template-columns:1fr 1fr}.game-detail-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}

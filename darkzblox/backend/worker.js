@@ -592,20 +592,31 @@ if(p==="/api/moderation/logs"&&r.method==="GET"){
   return J({logs:x.results||[]});
 }
 
-if(p==="/api/roblox/experiences"&&r.method==="GET"){
-  const allowed=new Set([2440500124,6331902150,994732206,1686885941,66654135,703124385]);
-  const requested=String(new URL(r.url).searchParams.get("ids")||"").split(",").map(Number).filter(id=>allowed.has(id)).slice(0,6);
-  if(!requested.length)return J({items:[]});
-  const ids=requested.join(",");
-  const [gamesResponse,votesResponse]=await Promise.all([
-    fetch("https://games.roblox.com/v1/games?universeIds="+ids,{cf:{cacheTtl:90,cacheEverything:true}}),
-    fetch("https://games.roblox.com/v1/games/votes?universeIds="+ids,{cf:{cacheTtl:90,cacheEverything:true}})
+const experienceReactionRoute=p.match(/^\/api\/experiences\/([a-z0-9-]+)\/reactions$/i);
+if(experienceReactionRoute&&(r.method==="GET"||r.method==="POST")){
+  const slug=experienceReactionRoute[1];
+  const allowed=new Set(["darkdoors","zsaken","darkblox-fruits","darkbrookhaven","shadow-murder","dark-tower"]);
+  if(!allowed.has(slug))return J({error:"Experiência não encontrada."},404);
+  if(r.method==="GET"){
+    const [counts,mine]=await Promise.all([
+      e.DB.prepare("SELECT SUM(CASE WHEN reaction='like' THEN 1 ELSE 0 END) AS likes,SUM(CASE WHEN reaction='dislike' THEN 1 ELSE 0 END) AS dislikes FROM experience_reactions WHERE experience_slug=?").bind(slug).first(),
+      a?e.DB.prepare("SELECT reaction FROM experience_reactions WHERE experience_slug=? AND user_id=?").bind(slug,a.u.id).first():Promise.resolve(null)
+    ]);
+    return J({likes:Number(counts?.likes||0),dislikes:Number(counts?.dislikes||0),myReaction:mine?.reaction||null});
+  }
+  if(!a)return J({error:"Entre na sua conta DARKZ para avaliar esta experiência."},401);
+  const body=await r.json().catch(()=>({})),reaction=String(body.reaction||"");
+  if(!["like","dislike"].includes(reaction))return J({error:"Avaliação inválida."},400);
+  const current=await e.DB.prepare("SELECT reaction FROM experience_reactions WHERE experience_slug=? AND user_id=?").bind(slug,a.u.id).first();
+  if(current?.reaction===reaction){await e.DB.prepare("DELETE FROM experience_reactions WHERE experience_slug=? AND user_id=?").bind(slug,a.u.id).run();}
+  else{await e.DB.prepare("INSERT INTO experience_reactions(experience_slug,user_id,reaction,created_at,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(experience_slug,user_id) DO UPDATE SET reaction=excluded.reaction,updated_at=excluded.updated_at").bind(slug,a.u.id,reaction,Math.floor(Date.now()/1000),Math.floor(Date.now()/1000)).run();}
+  const [counts,mine]=await Promise.all([
+    e.DB.prepare("SELECT SUM(CASE WHEN reaction='like' THEN 1 ELSE 0 END) AS likes,SUM(CASE WHEN reaction='dislike' THEN 1 ELSE 0 END) AS dislikes FROM experience_reactions WHERE experience_slug=?").bind(slug).first(),
+    e.DB.prepare("SELECT reaction FROM experience_reactions WHERE experience_slug=? AND user_id=?").bind(slug,a.u.id).first()
   ]);
-  if(!gamesResponse.ok||!votesResponse.ok)return J({error:"Dados públicos do Roblox temporariamente indisponíveis."},502);
-  const games=(await gamesResponse.json()).data||[],votes=(await votesResponse.json()).data||[];
-  const byVotes=new Map(votes.map(v=>[Number(v.id),v]));
-  return J({items:games.map(g=>{const v=byVotes.get(Number(g.id))||{};return {id:Number(g.id),name:g.name,description:g.description,creator:g.creator?.name||"Roblox Creator",playing:Number(g.playing||0),visits:Number(g.visits||0),favoritedCount:Number(g.favoritedCount||0),upVotes:Number(v.upVotes||0),downVotes:Number(v.downVotes||0),updated:g.updated||null,rootPlaceId:Number(g.rootPlaceId||0),genre:g.genre_l1||g.genre||"",subgenre:g.genre_l2||""};})});
+  return J({ok:true,likes:Number(counts?.likes||0),dislikes:Number(counts?.dislikes||0),myReaction:mine?.reaction||null});
 }
+
 if(p==="/api/catalog"&&r.method==="GET"){
   const queryUrl=new URL(r.url),q=String(queryUrl.searchParams.get("q")||"").trim().slice(0,80),category=String(queryUrl.searchParams.get("category")||"all").trim().slice(0,32);
   const rows=await e.DB.prepare(
