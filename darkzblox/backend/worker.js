@@ -15,7 +15,7 @@ const J=(x,s=200)=>new Response(JSON.stringify(x),{status:s,headers:{...C,"Conte
 const E=new TextEncoder(),B=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_"),U=s=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")+"=".repeat((4-s.length%4)%4)),c=>c.charCodeAt(0)),R=n=>{let b=new Uint8Array(n);crypto.getRandomValues(b);return b};
 const H=async s=>B(await crypto.subtle.digest("SHA-256",E.encode(s))),P=async(p,s)=>{let k=await crypto.subtle.importKey("raw",E.encode(p),"PBKDF2",false,["deriveBits"]);return B(await crypto.subtle.deriveBits({name:"PBKDF2",salt:s,iterations:100000,hash:"SHA-256"},k,256))};
 async function rateLimit(env,key,limit,windowSeconds){const now=Math.floor(Date.now()/1000),windowStart=Math.floor(now/windowSeconds)*windowSeconds;const result=await env.DB.prepare("INSERT INTO rate_limits(rate_key,window_start,hits) VALUES(?,?,1) ON CONFLICT(rate_key) DO UPDATE SET window_start=excluded.window_start,hits=CASE WHEN rate_limits.window_start=excluded.window_start THEN rate_limits.hits+1 ELSE 1 END RETURNING hits").bind(key,windowStart).first();return Number(result?.hits||0)>limit;}
-const PUB=u=>({id:u.id,username:u.username,display_name:u.display_name||"",bio:u.bio||"",profile_note:u.profile_note||"",preferred_language:u.preferred_language||"pt-BR",dark_points:u.dark_points,xp:u.xp,level:u.level,created_at:u.created_at,role:u.role||"user",avatar:u.avatar||"",avatar_preset:u.avatar_preset||"",last_seen_at:u.last_seen_at||0});
+const PUB=u=>({id:u.id,username:u.username,display_name:u.display_name||"",bio:u.bio||"",profile_note:u.profile_note||"",preferred_language:u.preferred_language||"pt-BR",dark_points:u.dark_points,xp:u.xp,level:u.level,created_at:u.created_at,role:u.role||"user",avatar:u.avatar||"",avatar_preset:u.avatar_preset||"",avatar_color:u.avatar_color||"#d8d1ff",last_seen_at:u.last_seen_at||0});
 async function auth(r,e){let t=(r.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");if(!t)return null;let th=await H(t),u=await e.DB.prepare("SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?").bind(th,Math.floor(Date.now()/1000)).first();if(u){const now=Math.floor(Date.now()/1000);if(Number(u.last_seen_at||0)<now-30){await e.DB.prepare("UPDATE users SET last_seen_at=? WHERE id=? AND last_seen_at<?").bind(now,u.id,now-30).run();u.last_seen_at=now;}}return u?{u,th}:null}
 async function issue(e,id){let t=B(R(32)),n=Math.floor(Date.now()/1000);await e.DB.prepare("INSERT INTO sessions(token_hash,user_id,expires_at,created_at) VALUES(?,?,?,?)").bind(await H(t),id,n+2592000,n).run();return t}
 
@@ -269,13 +269,15 @@ if(p==="/api/profile/update"&&r.method==="POST"){
   const username=has("username")?clean(b.username,20):String(a.u.username||"");
   if(!/^[A-Za-z0-9_]{3,20}$/.test(username))return J({error:"Nome de usuário inválido."},400);
   const preset=has("avatar_preset")?String(b.avatar_preset||""):String(a.u.avatar_preset||"");
-  if(!["","shadow","ember","frost","void"].includes(preset))return J({error:"Avatar predefinido inválido."},400);
-  const display=has("display_name")?clean(b.display_name,24):String(a.u.display_name||"");
+  if(!["","shadow","ember","frost","void","bacon"].includes(preset))return J({error:"Avatar predefinido inválido."},400);
+  const display=has("display_name")?clean(b.display_name,32):String(a.u.display_name||"");
   const bio=has("bio")?clean(b.bio,180):String(a.u.bio||"");
   const note=has("profile_note")?clean(b.profile_note,80):String(a.u.profile_note||"");
   const privateNote=has("private_note")?cleanNote(b.private_note,1000):String(a.u.private_note||"");
+   const avatarColor=has("avatar_color")?String(b.avatar_color||"#d8d1ff"):String(a.u.avatar_color||"#d8d1ff");
+   if(!/^#[0-9a-fA-F]{6}$/.test(avatarColor))return J({error:"Cor de avatar inválida."},400);
   const language=has("preferred_language")?String(b.preferred_language||"pt-BR"):String(a.u.preferred_language||"pt-BR");
-  if(display&&!/^[\p{L}\p{N}][\p{L}\p{N} _.-]{1,23}$/u.test(display))return J({error:"Nome de exibição: use 2 a 24 letras, números, espaços, ponto, hífen ou _."},400);
+  if(display&&!/^[\p{L}\p{N}][\p{L}\p{N} _.-]{1,31}$/u.test(display))return J({error:"Nome de exibição: use 2 a 32 letras, números, espaços, ponto, hífen ou _."},400);
   if(!["pt-BR","en-US","es-ES"].includes(language))return J({error:"Idioma inválido."},400);
   if(display){
     const taken=await e.DB.prepare("SELECT id FROM users WHERE id<>? AND (username=? COLLATE NOCASE OR display_name=? COLLATE NOCASE) LIMIT 1").bind(a.u.id,display,display).first();
@@ -283,8 +285,8 @@ if(p==="/api/profile/update"&&r.method==="POST"){
   }
   const now=Math.floor(Date.now()/1000);
   try{
-    await e.DB.prepare("UPDATE users SET username=?,display_name=?,bio=?,profile_note=?,private_note=?,preferred_language=?,avatar_preset=?,updated_at=? WHERE id=?")
-      .bind(username,display,bio,note,privateNote,language,preset,now,a.u.id).run();
+    await e.DB.prepare("UPDATE users SET username=?,display_name=?,bio=?,profile_note=?,private_note=?,preferred_language=?,avatar_preset=?,avatar_color=?,updated_at=? WHERE id=?")
+      .bind(username,display,bio,note,privateNote,language,preset,avatarColor,now,a.u.id).run();
   }catch(err){
     if(String(err).includes("DISPLAY_NAME_TAKEN")||String(err).includes("UNIQUE"))return J({error:"Esse nome já está sendo usado por outra conta."},409);
     throw err;
@@ -303,7 +305,7 @@ if(p==="/api/profile/public"&&r.method==="GET"){
 if(p==="/api/profile/avatar"&&r.method==="POST"){
   if(!a)return J({error:"Faça login."},401);
   const b=await r.json(),avatar=String(b.avatar||"");
-  if(avatar && (!/^data:image\/webp;base64,[A-Za-z0-9+/]+=*$/.test(avatar)||avatar.length>90000))return J({error:"A foto precisa ser WEBP e ter até 64 KB."},400);
+  if(avatar && (!/^data:image\/webp;base64,[A-Za-z0-9+/]+=*$/.test(avatar)||avatar.length>180000))return J({error:"A foto precisa ser WEBP e ter até 64 KB."},400);
   if(avatar){
     try{const raw=atob(avatar.slice(avatar.indexOf(",")+1));if(raw.length<16||raw.slice(0,4)!=="RIFF"||raw.slice(8,12)!=="WEBP")return J({error:"Arquivo WEBP inválido."},400);}catch{return J({error:"Arquivo de foto inválido."},400);}
   }

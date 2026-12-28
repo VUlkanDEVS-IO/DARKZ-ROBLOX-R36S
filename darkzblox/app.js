@@ -62,7 +62,7 @@ function mapCatalogItem(x){
 function normalizeUser(u){
  const p=u||{};
  return {...p,displayName:p.display_name||p.displayName||p.username||"",username:p.username||"",bio:p.bio||"",
- avatarUrl:p.avatar||p.avatarUrl||"",avatarPreset:p.avatar_preset||p.avatarPreset||"",avatarColor:p.avatarColor||"#393B3D",darkPoints:Number(p.dark_points??p.darkPoints??0),xp:Number(p.xp||0),level:Number(p.level||1),demo:false};
+ avatarUrl:p.avatar||p.avatarUrl||"",avatarPreset:p.avatar_preset||p.avatarPreset||"",avatarColor:p.avatar_color||p.avatarColor||"#393B3D",profileNote:p.profile_note||p.profileNote||"",darkPoints:Number(p.dark_points??p.darkPoints??0),xp:Number(p.xp||0),level:Number(p.level||1),demo:false};
 }
 async function loadCatalogFromServer(){
  if(!ONLINE)return;
@@ -114,7 +114,7 @@ async function saveExperienceReaction(kind){const g=state.selectedGame;if(!g?.sl
 function openGame(id){const g=allGames().find(x=>x.id===id);if(!g)return;state.selectedGame=g;saveRecentGame(id);$("#game-detail-art").innerHTML=artMarkup(g,true);$("#game-detail-title").textContent=g.title;$("#game-detail-creator").textContent=(g.creator||"Criado no Studio")+" · "+g.category;$("#game-detail-description").textContent=g.description;$("#game-detail-status").textContent=g.status;$("#game-detail-tags").innerHTML=(g.tags||g.filters||[]).map(t=>"<span>"+escapeHTML(t)+"</span>").join("");const play=$("#game-open-roblox");if(play){play.href=g.robloxUrl||'https://www.roblox.com';play.hidden=!g.robloxUrl;}$("#game-favorite").textContent=favorites().includes(id)?"♥ Favoritado":"♡ Favoritar";renderExperienceReactions(g);showDialog($("#game-dialog"));void loadExperienceReactions(g);}
 function renderProfile(){
  const signed=!!state.profile;$("#profile-guest").hidden=signed;$("#profile-content").hidden=!signed;if(!signed)return;
- const p=state.profile;const visibleAvatar=(!p.avatarPreset||p.avatarPreset==="shadow")&&!p.avatarUrl?{...p,avatarPreset:"bacon"}:p;avatar($("#profile-avatar"),visibleAvatar,"avatar-profile");$("#profile-display-name").textContent=p.displayName||p.username;$("#profile-username").textContent="@"+p.username;$("#profile-bio").textContent=p.bio||"Adicione uma bio curta.";$("#profile-about-bio").textContent=p.bio||"Adicione uma bio curta em Editar Perfil.";$("#profile-sync-state").textContent=p.demo?"Perfil salvo neste navegador":"Conta DARKZ conectada.";
+ const p=state.profile;const visibleAvatar=(!p.avatarPreset||p.avatarPreset==="shadow")&&!p.avatarUrl?{...p,avatarPreset:"bacon"}:p;avatar($("#profile-avatar"),visibleAvatar,"avatar-profile");$("#profile-display-name").textContent=p.displayName||p.username;$("#profile-username").textContent="@"+p.username;$("#profile-bio").textContent=p.bio||"Adicione uma bio curta.";$("#profile-about-bio").textContent=p.bio||"Adicione uma bio curta em Editar Perfil.";const profileStatus=$("#profile-status");if(profileStatus){profileStatus.textContent=p.profileNote||"";profileStatus.hidden=!p.profileNote;}$("#profile-sync-state").textContent=p.demo?"Perfil salvo neste navegador":"Conta DARKZ conectada.";
  renderProfileCollections();
 }
 function renderAccount(){
@@ -247,19 +247,20 @@ function editProfile(){
  $("#edit-display-name").value=state.profile.displayName||"";
  $("#edit-username").value=state.profile.username||"";
  $("#edit-bio").value=state.profile.bio||"";
+ $("#edit-profile-note").value=state.profile.profileNote||"";
  state.avatarFile=null;state.avatarPreview=state.profile.avatarUrl||"";
  state.avatarPreset=(!state.profile.avatarPreset||state.profile.avatarPreset==="shadow")&&!state.profile.avatarUrl?"bacon":(state.profile.avatarPreset||"");state.avatarColor=state.profile.avatarColor||"#393B3D";
  state.avatarChanged=false;
  $$(".color-choice").forEach(b=>b.classList.toggle("selected",b.dataset.avatarColor===state.avatarColor));
  $$(".avatar-preset").forEach(b=>b.classList.toggle("selected",b.dataset.preset===state.avatarPreset));
  avatar($("#edit-avatar-preview"),{...state.profile,avatarPreset:state.avatarPreset,avatarUrl:state.avatarPreview,avatarColor:state.avatarColor},"avatar-editor");
- $("#avatar-file").value="";showDialog($("#profile-dialog"));
+ $("#avatar-file").value="";$("#profile-form button[type=submit]").disabled=false;showDialog($("#profile-dialog"));
 }
 function imageAsWebp(dataUrl){
  return new Promise((resolve,reject)=>{
   const img=new Image();
   img.onload=()=>{
-   const scale=Math.min(1,128/Math.max(img.width,img.height));
+   const scale=Math.min(1,256/Math.max(img.width,img.height));
    const canvas=document.createElement("canvas");
    canvas.width=Math.max(1,Math.round(img.width*scale));
    canvas.height=Math.max(1,Math.round(img.height*scale));
@@ -269,8 +270,8 @@ function imageAsWebp(dataUrl){
     const reader=new FileReader();
     reader.onload=()=>{
      const value=String(reader.result||"");
-     if(value.length>90000&&quality>.34)attempt(quality-.12);
-     else if(value.length>90000)reject(new Error("A foto convertida excede o limite do servidor."));
+     if(value.length>180000&&quality>.34)attempt(quality-.12);
+     else if(value.length>180000)reject(new Error("A foto convertida excede o limite do servidor."));
      else resolve(value);
     };
     reader.onerror=()=>reject(new Error("Falha ao ler a imagem convertida."));
@@ -284,7 +285,7 @@ function imageAsWebp(dataUrl){
 }
 async function saveProfile(e){
  e.preventDefault();if(!state.profile)return;
- const username=$("#edit-username").value.trim(),displayName=$("#edit-display-name").value.trim(),bio=$("#edit-bio").value.trim();
+ const username=$("#edit-username").value.trim(),displayName=$("#edit-display-name").value.trim(),bio=$("#edit-bio").value.trim(),profileNote=$("#edit-profile-note").value.trim();
  if(!/^[A-Za-z0-9_]{3,20}$/.test(username)||!displayName){notify("Confira o nome de usuário e o nome de exibição.",true);return;}
  const button=$("#profile-form button[type=submit]");button.disabled=true;
  try{
@@ -294,11 +295,11 @@ async function saveProfile(e){
     if(state.avatarPreset){await api("/api/profile/avatar",{method:"POST",body:JSON.stringify({avatar:""})});avatarUrl="";}
     else if(state.avatarPreview){avatarUrl=await imageAsWebp(state.avatarPreview);await api("/api/profile/avatar",{method:"POST",body:JSON.stringify({avatar:avatarUrl})});}
    }
-   const result=await api("/api/profile/update",{method:"POST",body:JSON.stringify({username,display_name:displayName,bio,avatar_preset:state.avatarPreset})});
-   state.profile={...normalizeUser(result.user),avatarUrl:avatarUrl||normalizeUser(result.user).avatarUrl,demo:false};
+   const result=await api("/api/profile/update",{method:"POST",body:JSON.stringify({username,display_name:displayName,bio,profile_note:profileNote,avatar_preset:state.avatarPreset,avatar_color:state.avatarColor})});
+   state.profile={...normalizeUser(result.user),avatarUrl:avatarUrl||normalizeUser(result.user).avatarUrl,avatarColor:state.avatarColor,profileNote,demo:false};
   }else{
    avatarUrl=state.avatarPreview||"";
-   state.profile={...state.profile,username,displayName,bio,avatarColor:state.avatarColor,avatarPreset:state.avatarPreset,avatarUrl,demo:true};
+   state.profile={...state.profile,username,displayName,bio,profileNote,avatarColor:state.avatarColor,avatarPreset:state.avatarPreset,avatarUrl,demo:true};
    localStorage.setItem(PROFILE_KEY,JSON.stringify(state.profile));
   }
   if(state.avatarChanged)await awardDarkbux("avatar_customized","first-avatar-v1");
@@ -448,23 +449,25 @@ function init(){
  on("#avatar-file","change",e=>{
   const file=e.target.files?.[0];
   if(!file)return;
-  state.avatarChanged=true;
   if(!["image/png","image/jpeg","image/webp"].includes(file.type)){
    notify("Escolha PNG, JPG ou WebP.",true);e.target.value="";return;
   }
   if(file.size>MAX_AVATAR){
    notify("A foto precisa ter no máximo 700 KB.",true);e.target.value="";return;
   }
+  const saveButton=$("#profile-form button[type=submit]");saveButton.disabled=true;state.avatarChanged=true;
   state.avatarFile=file;state.avatarPreset="";
   $$(".avatar-preset").forEach(b=>b.classList.remove("selected"));
   const reader=new FileReader();
   reader.onload=()=>{
    state.avatarPreview=String(reader.result||"");
    avatar($("#edit-avatar-preview"),{...state.profile,avatarUrl:state.avatarPreview,avatarPreset:"",avatarColor:state.avatarColor},"avatar-editor");
+   saveButton.disabled=false;
   };
+  reader.onerror=()=>{saveButton.disabled=false;notify("Não foi possível ler a foto selecionada.",true);};
   reader.readAsDataURL(file);
  });
- $$(".avatar-preset").forEach(b=>b.addEventListener("click",()=>{
+  $$(".avatar-preset").forEach(b=>b.addEventListener("click",()=>{
   state.avatarPreset=b.dataset.preset;state.avatarPreview="";state.avatarFile=null;state.avatarChanged=true;
   $("#avatar-file").value="";
   $$(".avatar-preset").forEach(x=>x.classList.toggle("selected",x===b));
