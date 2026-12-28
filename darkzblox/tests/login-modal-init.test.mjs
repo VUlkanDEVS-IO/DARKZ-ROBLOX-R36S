@@ -8,7 +8,7 @@ const root = path.resolve(import.meta.dirname, "..");
 const html = await readFile(path.join(root, "index.html"), "utf8");
 const app = await readFile(path.join(root, "app.js"), "utf8");
 
-test("first visit opens the login dialog after DOMContentLoaded", async () => {
+test("opens login synchronously before session restoration finishes", async () => {
   const knownIds = new Set([...html.matchAll(/id="([^"]+)"/g)].map((match) => match[1]));
   const elements = new Map();
   const listeners = new Map();
@@ -83,6 +83,7 @@ test("first visit opens the login dialog after DOMContentLoaded", async () => {
   const onReady = listeners.get("DOMContentLoaded");
   assert.equal(typeof onReady, "function", "app.js must register its initializer");
   onReady();
+  assert.equal(elements.get("auth-dialog")?.showModalCalls, 1);
   await new Promise((resolve) => setImmediate(resolve));
 
   assert.equal(elements.get("auth-dialog")?.showModalCalls, 1);

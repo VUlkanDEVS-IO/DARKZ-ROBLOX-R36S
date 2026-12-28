@@ -37,7 +37,7 @@ function avatar(el,p,cls){
  else{const span=document.createElement("span");span.textContent=initials(p);el.append(span);}
 }
 function notify(msg,error){const el=$("#toast");if(!el)return;el.textContent=msg;el.className="toast show"+(error?" toast-error":"");clearTimeout(state.toastTimer);state.toastTimer=setTimeout(()=>el.classList.remove("show"),3600);}
-function showDialog(el){if(el?.showModal)el.showModal();else el?.setAttribute("open","");}
+function showDialog(el){if(!el||el.open)return;if(el.showModal)el.showModal();else el.setAttribute("open","");}
 function closeDialog(id){const el=document.getElementById(id);if(el?.close)el.close();else el?.removeAttribute("open");}
 function api(path,options={}){if(!ONLINE)return Promise.reject(new Error("A API DARKZ não está configurada."));const headers=new Headers(options.headers||{});if(!(options.body instanceof FormData))headers.set("Content-Type","application/json");const token=sessionStorage.getItem(TOKEN_KEY);if(token)headers.set("Authorization","Bearer "+token);return fetch(API+path,{...options,headers}).then(async r=>{const data=r.status===204?{}:await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.message||data.error||"Erro da API ("+r.status+")");return data;});}
 async function passwordHash(password,saltHex){if(!window.crypto?.subtle)throw new Error("Este navegador não oferece hash seguro para a senha local. Use um navegador atualizado em HTTPS.");const toHex=a=>Array.from(a).map(x=>x.toString(16).padStart(2,"0")).join("");const fromHex=s=>new Uint8Array((s.match(/.{2}/g)||[]).map(x=>parseInt(x,16)));const salt=saltHex?fromHex(saltHex):crypto.getRandomValues(new Uint8Array(16));const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:120000,hash:"SHA-256"},key,256);return toHex(salt)+"$"+toHex(new Uint8Array(bits));}
@@ -419,9 +419,12 @@ function init(){
  }
  renderCatalog();
  renderAuth();
+ openAuth("login");
  void loadCatalogFromServer();
  restoreSession().then(()=>{
   if(state.profile){
+   closeDialog("auth-dialog");
+   $("#auth-dialog").classList.remove("login-required");
    $("#login-worlds").hidden=true;setView("home");
    if(ONLINE)loadServerCollections();
   }else{
