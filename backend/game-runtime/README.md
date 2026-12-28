@@ -16,7 +16,7 @@ For HTTP responses, the Worker echoes the requesting origin only when it is in t
 
 1. The client calls `POST /api/games/:slug/rooms/:roomId/ticket` with its DARK LOGIN bearer token.
 2. The Worker validates the hashed DARK LOGIN session against `sessions` and rejects expired or banned accounts.
-3. It verifies the experience is listed, playable, published and has a stored `.DZXP` package.
+3. It verifies the experience is listed and playable, its project is listed, and its `package_key` points to a stored `.DZXP` package. Publication is represented by `listed` and `is_playable`; the `status` columns retain only the values allowed by the existing D1 CHECK constraints.
 4. It stores only a SHA-256 hash of a random, single-use, 60-second ticket in D1.
 5. The browser opens the returned WebSocket URL. The Worker atomically consumes the ticket and forwards the verified user identity to the room Durable Object.
 6. Each room is a separate Durable Object with hibernatable WebSockets, a maximum of eight connected players and persisted world state.
@@ -27,7 +27,9 @@ Clients may send only `ping`, `ready`, bounded movement input, chat, and named s
 
 ## Server-side Luau
 
-The Worker bundles `luau-web@1.5.1`; it is not loaded from the browser or a CDN at runtime. When a room starts, the Durable Object loads the project's `manifest.scripts`, filters only `kind: "server"` (or `ServerScriptService/`) scripts, and executes them inside a room-local Luau VM. The exposed `DARKZ` API is intentionally narrow:
+The Worker bundles `luau-web@1.5.1`; it is not loaded from the browser or a CDN at runtime. Its upstream Emscripten glue embeds WASM bytes and normally compiles them on first use, which Cloudflare Workers disallows. This repository therefore includes the exact upstream JSPI and Asyncify WASM binaries as statically imported `WebAssembly.Module` assets. `luau-engine-worker.mjs` chooses the same variant as `luau-web` based on runtime JSPI support and injects a precompiled module instance through the package's `instantiateWasm` hook. Node tests use the normal upstream loader; Cloudflare never invokes dynamic WASM compilation. The upstream package is MIT-licensed; see `THIRD_PARTY_NOTICES.md`.
+
+When a room starts, the Durable Object loads the project's `manifest.scripts`, filters only `kind: "server"` (or `ServerScriptService/`) scripts, and executes them inside a room-local Luau VM. The exposed `DARKZ` API is intentionally narrow:
 
 - `DARKZ.OnClientMessage(callback)`
 - `DARKZ.OnPlayerJoin(callback)` and `DARKZ.OnPlayerLeave(callback)`
@@ -67,4 +69,8 @@ The Worker is intentionally a separate service so the existing DARK LOGIN/auth A
 
 The Worker is deployed and its health endpoint responds at `https://darkz-game-runtime.enzolas140.workers.dev/health`. `workers.dev` is enabled, the D1 binding is connected, and the SQLite Durable Object namespace `DarkzGameRoom` has been created. The frontend branch now includes `GAME_API_BASE_URL` and a ticket-based WebSocket client SDK.
 
-**Current launch blocker:** the existing DARKZ catalog has no playable project package because R2 is not enabled on the Cloudflare account. The Worker intentionally rejects experiences without a published `.DZXP` package (`package_key`). R2 must be enabled in the Cloudflare Dashboard, then the `darkzblox-games` bucket must be created and bound as `GAMES_BUCKET` to the existing `darkz-hrz-store-auth` Worker before a real published game can join a room. The R2 enablement API currently returns Cloudflare error 10042 and explicitly requires the Dashboard.
+**Live integration test (2026-12-28):** passed with two temporary DARK LOGIN accounts and an isolated `DARKZBLOX QA 2P` project. The real production flow created the project, normalized its manifest ID, uploaded a valid compressed `.DZXP` ZIP to private Workers KV, published it, downloaded it byte-for-byte, issued two tickets, and connected both WebSocket clients to the same Durable Object room. The test verified both `welcome` messages, `player_joined`, Luau `OnPlayerJoin` → `qa_joined`, ready-state replication, chat replication, Luau `OnClientMessage` → `qa_echo` to both peers, ping/pong and authoritative movement state. The project/package and both temporary accounts were deleted afterward; a final D1 query returned zero test users, projects or experiences.
+
+**Storage:** Workers Free KV namespace `DARKZBLOX_GAMES_PACKAGES` is bound to the existing auth Worker as `GAMES_KV`. Packages are private and capped at 25 MiB each. R2 was not activated and no R2 subscription was created.
+
+**Verified build:** seven runtime tests pass, including real Luau execution and a dedicated precompiled-WASM test. Package validation tests pass separately in the auth backend. The runtime is still an early authoritative multiplayer preview, not full Roblox compatibility or a native R36S client. The Workers Free 10 ms CPU limit remains a strict bound for server script invocations; arbitrary community scripts need further resource isolation and quotas before broad public access.

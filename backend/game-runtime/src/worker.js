@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { LuauState } from "luau-web";
+import { LuauState } from "./luau-engine.mjs";
 import {
   ROOM_LIMITS,
   applyAuthoritativeInput,
@@ -65,7 +65,7 @@ async function playableGame(env, slug) {
   return env.DB.prepare(
     "SELECT p.id AS project_id,p.user_id,p.manifest_json,p.package_key,p.status,p.listed,e.slug " +
     "FROM experiences e JOIN creator_projects p ON p.id=e.project_id " +
-    "WHERE e.slug=? AND e.is_listed=1 AND e.is_playable=1 AND p.listed=1 AND p.status='Publicado' AND p.package_key IS NOT NULL"
+    "WHERE e.slug=? AND e.is_listed=1 AND e.is_playable=1 AND p.listed=1 AND p.package_key<>''"
   ).bind(slug).first();
 }
 function validRoomId(value) {
@@ -191,7 +191,7 @@ export class DarkzGameRoom extends DurableObject {
     const [user, game] = await Promise.all([
       this.env.DB.prepare("SELECT id,username,is_banned FROM users WHERE id=?").bind(userId).first(),
       this.env.DB.prepare(
-        "SELECT p.id,p.manifest_json,p.status,p.listed,p.package_key,e.slug FROM creator_projects p JOIN experiences e ON e.project_id=p.id WHERE p.id=? AND e.is_listed=1 AND e.is_playable=1 AND p.listed=1 AND p.status='Publicado' AND p.package_key IS NOT NULL"
+        "SELECT p.id,p.manifest_json,p.status,p.listed,p.package_key,e.slug FROM creator_projects p JOIN experiences e ON e.project_id=p.id WHERE p.id=? AND e.is_listed=1 AND e.is_playable=1 AND p.listed=1 AND p.package_key<>''"
       ).bind(projectId).first(),
     ]);
     if (!user || user.is_banned || user.username !== username || !game || game.slug !== slug) return new Response("Room access denied", { status: 403 });
