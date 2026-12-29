@@ -178,7 +178,7 @@ test("two players keep independent authoritative movement and replication snapsh
   assert.ok(aliceState.position.z > 0 && aliceState.position.x === 0);
   assert.ok(bobState.position.x > 0 && bobState.position.z === 0);
   assert.notStrictEqual(aliceState.position, bobState.position);
-  assert.notEqual(aliceState.velocityZ, bobState.velocityX);
+  assert.equal(aliceState.velocityX, 0);\n  assert.equal(bobState.velocityZ, 0);\n  assert.ok(aliceState.velocityZ > 0 && bobState.velocityX > 0);
 });
 
 test("platform landing uses the character footprint rather than accepting edge grazes", () => {
