@@ -29,3 +29,17 @@ test("uploaded photo always takes display priority over stale avatar presets",()
 test("server clears any old preset when a non-empty photo is uploaded",()=>{
  assert.match(worker,/has\("avatar"\)&&String\(b\.avatar\|\|\"\"\)\?\"\"/);
 });
+
+test("photo picker has one explicit reader and previews profile and header avatars",()=>{
+ const start=app.indexOf('on("#avatar-upload-trigger","click"');
+ const end=app.indexOf('  $(".avatar-preset").forEach(b=>b.addEventListener',start);
+ const picker=app.slice(start,end);
+ assert.ok(start>=0);
+ assert.match(picker,/on\("#avatar-file","change"/);
+ assert.match(picker,/reader\.readAsDataURL\(file\)/);
+ assert.match(picker,/avatar\(\$\("#profile-avatar"\)/);
+ assert.match(picker,/avatar\(\$\("#header-avatar"\)/);
+ assert.match(picker,/reader\.onerror/);
+ assert.match(picker,/reader\.onabort/);
+ assert.equal((app.match(/on\("#avatar-file","change"/g)||[]).length,1);
+});

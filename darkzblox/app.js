@@ -449,27 +449,33 @@ function init(){
  on("#auth-dialog","cancel",()=>{const gate=$("#login-worlds");if(gate)gate.hidden=true;$("#auth-dialog")?.classList.remove("login-required");});
  on("#auth-birth-date","input",()=>{$("#auth-age").value=calculateAge($("#auth-birth-date").value);});
 
- on("#avatar-file","change",e=>{
-  const file=e.target.files?.[0];
-  if(!file)return;
-  if(!["image/png","image/jpeg","image/webp"].includes(file.type)){
-   notify("Escolha PNG, JPG ou WebP.",true);e.target.value="";return;
-  }
-  if(file.size>MAX_AVATAR){
-   notify("A foto precisa ter no máximo 700 KB.",true);e.target.value="";return;
-  }
-  const saveButton=$("#profile-form button[type=submit]");saveButton.disabled=true;state.avatarChanged=true;
-  state.avatarFile=file;state.avatarPreset="";
-  $$(".avatar-preset").forEach(b=>b.classList.remove("selected"));
-  const reader=new FileReader();
-  reader.onload=()=>{
-   state.avatarPreview=String(reader.result||"");
-   avatar($("#edit-avatar-preview"),{...state.profile,avatarUrl:state.avatarPreview,avatarPreset:"",avatarColor:state.avatarColor},"avatar-editor");
-   saveButton.disabled=false;
-  };
-  reader.onerror=()=>{saveButton.disabled=false;notify("Não foi possível ler a foto selecionada.",true);};
-  reader.readAsDataURL(file);
- });
+ on("#avatar-upload-trigger","click",()=>$("#avatar-file")?.click());
+on("#avatar-file","change",e=>{
+ const file=e.target.files?.[0];
+ if(!file)return;
+ const validType=["image/png","image/jpeg","image/webp"].includes(file.type)||/\.(png|jpe?g|webp)$/i.test(file.name);
+ if(!validType){notify("Choose a PNG, JPG or WebP image.",true);e.target.value="";return;}
+ if(file.size>MAX_AVATAR){notify("The image must be 700 KB or smaller.",true);e.target.value="";return;}
+ const saveButton=$("#profile-form button[type=submit]");
+ if(saveButton)saveButton.disabled=true;
+ state.avatarChanged=true;state.avatarFile=file;state.avatarPreset="";state.avatarPreview="";
+ $$(".avatar-preset").forEach(b=>b.classList.remove("selected"));
+ notify("Reading selected photo...");
+ const reader=new FileReader();
+ reader.onload=()=>{
+  state.avatarPreview=String(reader.result||"");
+  if(!state.avatarPreview.startsWith("data:image/")){if(saveButton)saveButton.disabled=false;notify("The selected image could not be opened.",true);return;}
+  const preview={...state.profile,avatarUrl:state.avatarPreview,avatarPreset:"",avatarColor:state.avatarColor};
+  avatar($("#edit-avatar-preview"),preview,"avatar-editor");
+  avatar($("#profile-avatar"),preview,"avatar-profile");
+  avatar($("#header-avatar"),preview,"avatar-small");
+  if(saveButton)saveButton.disabled=false;
+  notify("Photo loaded. Click Save changes to keep it on your profile.");
+ };
+ reader.onerror=()=>{if(saveButton)saveButton.disabled=false;notify("Could not read the selected photo.",true);};
+ reader.onabort=()=>{if(saveButton)saveButton.disabled=false;notify("Photo reading was cancelled.",true);};
+ reader.readAsDataURL(file);
+});
   $$(".avatar-preset").forEach(b=>b.addEventListener("click",()=>{
   state.avatarPreset=b.dataset.preset;state.avatarPreview="";state.avatarFile=null;state.avatarChanged=true;
   $("#avatar-file").value="";
