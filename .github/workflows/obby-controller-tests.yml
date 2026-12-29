@@ -41,4 +41,4 @@ jobs:
           node --input-type=module --check < darkzblox/obby.js
       - name: Test authoritative movement, collisions, animation and client controls
         run: |
-          node --test backend/game-runtime/test/obby-core.test.mjs darkzblox/tests/obby-experience.test.mjs
+          node --test backend/game-runtime/test/room-core.test.mjs backend/game-runtime/test/obby-core.test.mjs darkzblox/tests/obby-experience.test.mjs
