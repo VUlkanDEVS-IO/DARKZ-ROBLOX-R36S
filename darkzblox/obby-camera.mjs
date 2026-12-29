@@ -1,17 +1,26 @@
-export function cameraRelativeMovement(horizontal, forward, yaw) {
+export function cameraRelativeMovement(horizontal, forward, cameraForwardX, cameraForwardZ) {
   const x = Math.max(-1, Math.min(1, Number(horizontal) || 0));
   const z = Math.max(-1, Math.min(1, Number(forward) || 0));
-  const angle = Number(yaw) || 0;
-  const cosine = Math.cos(angle);
-  const sine = Math.sin(angle);
-  let worldX = -x * cosine - z * sine;
-  let worldZ = -x * sine + z * cosine;
+  const forwardLength = Math.hypot(Number(cameraForwardX) || 0, Number(cameraForwardZ) || 0);
+  const fx = forwardLength > 1e-6 ? cameraForwardX / forwardLength : 0;
+  const fz = forwardLength > 1e-6 ? cameraForwardZ / forwardLength : 1;
+  // Screen-right is perpendicular to camera-forward on the horizontal plane.
+  const rightX = -fz;
+  const rightZ = fx;
+  let worldX = rightX * x + fx * z;
+  let worldZ = rightZ * x + fz * z;
   const magnitude = Math.hypot(worldX, worldZ);
   if (magnitude > 1) {
     worldX /= magnitude;
     worldZ /= magnitude;
   }
   return { axisX:worldX, axisZ:worldZ };
+}
+
+export function characterFacingYaw(velocityX, velocityZ, deadzone = .12) {
+  const x = Number(velocityX) || 0;
+  const z = Number(velocityZ) || 0;
+  return Math.hypot(x, z) <= Math.max(0, Number(deadzone) || 0) ? null : Math.atan2(x, z);
 }
 export function clampCameraDistance(value) {
   const distance = Number(value);
