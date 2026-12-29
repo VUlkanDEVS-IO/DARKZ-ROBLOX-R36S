@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const files = ["index.html", "privacy.html", "app.js"];
+const files = ["index.html", "privacy.html", "app.js", "obby.html", "obby.js", "game-client.js"];
 
 test("DARKZBLOX user-facing files stay valid UTF-8 without mojibake", async () => {
   for (const file of files) {

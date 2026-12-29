@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { LuauState } from "./luau-engine.mjs";
+import { OBBY_SLUG, OBBY_PROJECT_ID, createObbyPlayer, applyObbyInput, publicObbyPlayer } from "./obby-core.mjs";
 import {
   ROOM_LIMITS,
   applyAuthoritativeInput,
@@ -93,7 +94,7 @@ async function handleRuntimeRequest(request, env) {
       if (!user) return json({ error: "Sessão DARK LOGIN inválida ou expirada." }, 401);
       const [, slug, roomId] = ticketRoute;
       if (!validRoomId(roomId)) return json({ error: "Sala inválida." }, 400);
-      const game = await playableGame(env, slug);
+      const game = slug.toLowerCase() === OBBY_SLUG ? { project_id: OBBY_PROJECT_ID, slug: OBBY_SLUG } : await playableGame(env, slug);
       if (!game) return json({ error: "Jogo não publicado, não executável ou sem pacote instalado." }, 404);
       await ensureTicketSchema(env);
       const ticket = randomTicket();
@@ -119,7 +120,7 @@ async function handleRuntimeRequest(request, env) {
       ).bind(await sha256(ticket), roomId, now).first();
       if (!consumed) return json({ error: "Ticket expirado, inválido ou já utilizado." }, 401);
       const [game, user] = await Promise.all([
-        playableGame(env, slug),
+        slug.toLowerCase() === OBBY_SLUG ? Promise.resolve({ project_id: OBBY_PROJECT_ID, slug: OBBY_SLUG }) : playableGame(env, slug),
         env.DB.prepare("SELECT id,username,is_banned FROM users WHERE id=?").bind(consumed.user_id).first(),
       ]);
       if (!game || game.project_id !== consumed.project_id || !user || user.is_banned) return json({ error: "Acesso à experiência revogado." }, 403);
@@ -191,11 +192,11 @@ export class DarkzGameRoom extends DurableObject {
     if (!userId || !/^[a-f0-9-]{36}$/i.test(projectId) || !validRoomId(roomId)) return new Response("Invalid room identity", { status: 400 });
     const [user, game] = await Promise.all([
       this.env.DB.prepare("SELECT id,username,is_banned FROM users WHERE id=?").bind(userId).first(),
-      this.env.DB.prepare(
+      slug === OBBY_SLUG ? Promise.resolve({ id: OBBY_PROJECT_ID, manifest_json: "{}", slug: OBBY_SLUG }) : this.env.DB.prepare(
         "SELECT p.id,p.manifest_json,p.status,p.listed,p.package_key,e.slug FROM creator_projects p JOIN experiences e ON e.project_id=p.id WHERE p.id=? AND e.is_listed=1 AND e.is_playable=1 AND p.listed=1 AND p.package_key<>''"
       ).bind(projectId).first(),
     ]);
-    if (!user || user.is_banned || user.username !== username || !game || game.slug !== slug) return new Response("Room access denied", { status: 403 });
+    if (!user || user.is_banned || user.username !== username || !game || game.slug !== slug || (slug === OBBY_SLUG && projectId !== OBBY_PROJECT_ID)) return new Response("Room access denied", { status: 403 });
     const storedGame = await this.ctx.storage.get("game");
     if (storedGame && storedGame.projectId !== projectId) return new Response("Room identity conflict", { status: 409 });
     await this.ctx.storage.put("game", { projectId, slug, roomId });
@@ -213,7 +214,7 @@ export class DarkzGameRoom extends DurableObject {
     if (this.players.size >= ROOM_LIMITS.maxPlayers) return new Response("Room is full", { status: 409 });
     const pair = new WebSocketPair();
     const client = pair[0], server = pair[1];
-    const player = {
+    const player = slug === OBBY_SLUG ? createObbyPlayer(userId, username) : {
       userId, username, ready: false,
       position: { x: 0, y: 0, z: 0 }, velocityY: 0,
       joinedAt: Date.now(), lastInputAt: Date.now(),
@@ -312,7 +313,7 @@ export class DarkzGameRoom extends DurableObject {
   }
 
   publicPlayer(player) {
-    return { id: player.userId, username: player.username, ready: !!player.ready, position: player.position };
+    return player.checkpoint !== undefined ? publicObbyPlayer(player) : { id: player.userId, username: player.username, ready: !!player.ready, position: player.position };
   }
   publicPlayers() {
     return [...this.players.values()].map(player => this.publicPlayer(player));
@@ -361,7 +362,8 @@ export class DarkzGameRoom extends DurableObject {
     }
     if (message.type === "input") {
       const input = message;
-      player.position = applyAuthoritativeInput(player, input, Date.now());
+      const roomGame = await this.ctx.storage.get("game");
+      player.position = roomGame?.slug === OBBY_SLUG ? applyObbyInput(player, input, Date.now()) : applyAuthoritativeInput(player, input, Date.now());
       socket.serializeAttachment(player);
       this.broadcast({ type: "state", players: this.publicPlayers() });
       return;
