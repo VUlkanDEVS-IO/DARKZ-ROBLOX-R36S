@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { cameraRelativeMovement, characterFacingYaw, clampCameraDistance, gamepadCameraDelta, isFirstPersonCamera, clampCameraPitch } from "../obby-camera.mjs";
+import { applyRadialDeadzone } from "../obby-controls.mjs";
 
 test("WASD moves along the camera horizontal forward/right axes", () => {
   const forward = cameraRelativeMovement(0, 1, 0, 1);
@@ -45,21 +46,23 @@ test("avatar AutoRotate faces the actual world movement vector and ignores near-
 });
 
 test("camera zoom supports bounded third person and first person", () => {
-  assert.equal(clampCameraDistance(-100), .5);
-  assert.equal(clampCameraDistance(100), 22);
-  assert.equal(clampCameraDistance(12.5), 12.5);
+  assert.equal(clampCameraDistance(-100), 3);
+  assert.equal(clampCameraDistance(100), 15);
+  assert.equal(clampCameraDistance(8), 8);
   assert.equal(isFirstPersonCamera(.5), true);
   assert.equal(isFirstPersonCamera(1), true);
   assert.equal(isFirstPersonCamera(3), false);
 });
 
 test("camera pitch cannot flip upside down", () => {
-  assert.ok(Math.abs(clampCameraPitch(-99) + Math.PI * 4 / 9) < 1e-9);
-  assert.ok(Math.abs(clampCameraPitch(99) - Math.PI * 4 / 9) < 1e-9);
+  assert.equal(clampCameraPitch(-99), .05);
+  assert.equal(clampCameraPitch(99), 1.25);
 });
 test("right gamepad stick orbits the camera with a dead zone and frame-rate scaling", () => {
-  const centered = gamepadCameraDelta(.1, -.1, 1 / 60);
-  assert.deepEqual(centered, { yaw:0, pitch:0 });
+  const centered = applyRadialDeadzone(.1, -.1, .15);
+  assert.deepEqual(centered, { horizontal:0, forward:0 });
+  const centeredDelta = gamepadCameraDelta(centered.horizontal, centered.forward, 1 / 60);
+  assert.deepEqual(centeredDelta, { yaw:0, pitch:0 });
   const look = gamepadCameraDelta(1, -1, 1 / 60);
   assert.ok(look.yaw < 0);
   assert.ok(look.pitch < 0);

@@ -15,7 +15,7 @@ As salas s?o identificadas por um c?digo na URL e executadas pelo Worker `darkz-
 
 - WASD / setas: mover.
 - Espa?o: pular.
-- Controle: anal?gico esquerdo + A/B para pular.
+- Controle: anal?gico esquerdo move; anal?gico direito orbita a c?mera; bot?o 0 (A/X) pula.
 - Tela touch: joystick virtual + bot?o PULAR.
 - Barra superior: menu, chat, jogadores e convite.
 
@@ -45,9 +45,9 @@ WASD / anal?gico esquerdo / joystick touch
 ```
 
 - W/S usam frente/tr?s da c?mera projetada no ch?o; A/D usam esquerda/direita da tela.
-- A c?mera acompanha a posi??o do personagem, mas caminhar n?o altera o ?ngulo dela.
-- O ?ngulo s? muda por gesto manual (arrastar com bot?o direito/toque) ou anal?gico direito.
+- A c?mera orbita em yaw/pitch ao redor do peito/cabe?a, com zoom de 3 a 15 unidades; o bot?o direito do mouse arrasta a ?rbita e a roda ajusta o zoom.
+- O ?ngulo tamb?m muda pelo anal?gico direito; os dois sticks usam deadzone radial de 0,15.
 - O avatar acompanha a dire??o real do deslocamento; mudar de dire??o n?o mant?m in?rcia lateral nem cria raio de curva.
 - A dire??o de WASD/anal?gico ? transformada pelo referencial horizontal da c?mera, como no PlayerModule do Roblox.
-- A c?mera Classic ? reconstru?da diretamente a partir do alvo e da dist?ncia; ela n?o fica atrasada em rela??o ao personagem.
+- playerContainer ? o piv? f?sico: o GLB ? centralizado em X/Z e apoiado em Y=0; posi??o e rota??o pertencem ao container, n?o ? malha.
 - A velocidade m?xima de caminhada segue o padr?o Humanoid WalkSpeed de 16 studs/s; a entrada de dire??o muda imediatamente, com acelera??o/frenagem curta.

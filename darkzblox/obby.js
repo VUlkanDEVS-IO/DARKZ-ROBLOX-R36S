@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/utils/SkeletonUtils.js";
-import { cameraRelativeMovement, characterFacingYaw, clampCameraDistance, isFirstPersonCamera } from "./obby-camera.mjs";
-import { applyRadialDeadzone } from "./obby-controls.mjs";
+import { cameraRelativeMovement, characterFacingYaw, clampCameraDistance, clampCameraPitch, isFirstPersonCamera, gamepadCameraDelta } from "./obby-camera.mjs?v=obby017";
+import { applyRadialDeadzone } from "./obby-controls.mjs?v=obby017";
 import { buildObbyWorld, updateObbyWorld } from "./obby-world.mjs";
 
 const $ = selector => document.querySelector(selector);
@@ -18,14 +18,14 @@ const state = {
   axisX:0, axisZ:0, movePointerActive:false, jumpQueued:false, lastSend:0, chatOpen:false, playersOpen:false,
   model:null, modelAnimations:[], modelFit:null, mixers:new Map(), chatBubbles:new Map(),
   friends:new Set(), incomingFriends:new Set(), outgoingFriends:new Set(),
-  toastTimer:0, pointerId:null
+  toastTimer:0, pointerId:null, activeGamepadIndex:null
 };
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x68b9ed);
 scene.fog = new THREE.Fog(0x68b9ed, 95, 230);
 const camera = new THREE.PerspectiveCamera(68, 1, .08, 260);
-const cameraRig = { yaw:0, pitch:.18, distance:8, targetDistance:8, firstPerson:false, altLock:false, dragging:false, pointerId:null, lastX:0, lastY:0 };
+const cameraRig = { yaw:0, pitch:.22, distance:8, targetDistance:8, firstPerson:false, altLock:false, dragging:false, pointerId:null, lastX:0, lastY:0 };
 camera.position.set(0, 4.2, 13.5);
 camera.lookAt(0, .8, 5);
 const lowPower = window.innerWidth <= 800 || (navigator.deviceMemory && navigator.deviceMemory <= 2);
@@ -110,7 +110,7 @@ async function loadBacon() {
   const scale = 2.18 / Math.max(size.y, .01);
   state.modelFit = {
     scale, height:size.y * scale,
-    position:new THREE.Vector3(-center.x * scale, -bounds.min.y * scale + .02, -center.z * scale)
+    position:new THREE.Vector3(-center.x * scale, -bounds.min.y * scale, -center.z * scale)
   };
   if (!state.model.children.length || !state.modelAnimations.length) {
     throw new Error("O Bacon Hair n\u00e3o carregou a malha ou a anima\u00e7\u00e3o.");
@@ -213,7 +213,9 @@ function makePlaceholder() {
 }
 
 function makePlayer(data) {
-  const root = new THREE.Group();
+  const playerContainer = new THREE.Group();
+  const root = playerContainer;
+  root.userData.playerContainer = playerContainer;
   const placeholder = makePlaceholder();
   root.add(placeholder);
   root.userData.placeholder = placeholder;
@@ -531,32 +533,44 @@ async function connect() {
   }
 }
 
+function activeGamepad() {
+  const pads = navigator.getGamepads?.() || [];
+  const pad = state.activeGamepadIndex == null
+    ? Array.from(pads).find(item => item && item.connected)
+    : pads[state.activeGamepadIndex];
+  if (pad?.connected) state.activeGamepadIndex = pad.index;
+  return pad?.connected ? pad : null;
+}
 function movement() {
   let x = (state.keys.has("KeyD") || state.keys.has("ArrowRight") ? 1 : 0)
         - (state.keys.has("KeyA") || state.keys.has("ArrowLeft") ? 1 : 0);
   let z = (state.keys.has("KeyW") || state.keys.has("ArrowUp") ? 1 : 0)
         - (state.keys.has("KeyS") || state.keys.has("ArrowDown") ? 1 : 0);
-  const pads = navigator.getGamepads?.() || [];
-  for (const pad of pads) {
-    if (!pad) continue;
-    const ax = pad.axes?.[0] || 0;
-    const az = pad.axes?.[1] || 0;
-    if (Math.abs(ax) > .12 || Math.abs(az) > .12) {
-      x = ax;
-      z = -az;
-    }
-    if (pad.buttons?.[0]?.pressed || pad.buttons?.[1]?.pressed) state.jumpQueued = true;
-    break;
+  const pad = activeGamepad();
+  if (pad) {
+    const padX = pad.axes?.[0] || 0;
+    const padZ = -(pad.axes?.[1] || 0);
+    if (Math.hypot(padX, padZ) > .15) { x = padX; z = padZ; }
+    if (pad.buttons?.[0]?.pressed) state.jumpQueued = true;
   }
   if (state.movePointerActive) {
     x = state.axisX;
     z = state.axisZ;
   }
-  const filtered = applyRadialDeadzone(x, z, .1);
-  // Match the DARKZ 3D reference: WASD is camera-relative, with normalized diagonals.
-  const cameraForwardX = -Math.sin(cameraRig.yaw);
-  const cameraForwardZ = -Math.cos(cameraRig.yaw);
-  return cameraRelativeMovement(filtered.horizontal, filtered.forward, cameraForwardX, cameraForwardZ);
+  const filtered = applyRadialDeadzone(x, z, .15);
+  const cameraForward = camera.getWorldDirection(new THREE.Vector3());
+  cameraForward.y = 0;
+  if (cameraForward.lengthSq() < 1e-8) cameraForward.set(-Math.sin(cameraRig.yaw), 0, -Math.cos(cameraRig.yaw));
+  cameraForward.normalize();
+  return cameraRelativeMovement(filtered.horizontal, filtered.forward, cameraForward.x, cameraForward.z);
+}
+function updateGamepadCamera(dt) {
+  const pad = activeGamepad();
+  if (!pad) return;
+  const filtered = applyRadialDeadzone(pad.axes?.[2] || 0, pad.axes?.[3] || 0, .15);
+  const delta = gamepadCameraDelta(filtered.horizontal, filtered.forward, dt);
+  cameraRig.yaw += delta.yaw;
+  cameraRig.pitch = clampCameraPitch(cameraRig.pitch + delta.pitch);
 }
 
 function sendInput(now) {
@@ -583,41 +597,40 @@ function updateCamera(player, dt) {
   const firstPerson = isFirstPersonCamera(cameraRig.distance);
   const focus = new THREE.Vector3(
     player.root.position.x,
-    player.root.position.y + (firstPerson ? 1.68 : 1.1),
+    player.root.position.y + (firstPerson ? 1.68 : 1.22),
     player.root.position.z
   );
-  const cosPitch = Math.cos(cameraRig.pitch);
+  const pitch = clampCameraPitch(cameraRig.pitch);
+  const horizontal = Math.cos(pitch) * cameraRig.distance;
   const cameraOffset = new THREE.Vector3(
-    Math.sin(cameraRig.yaw) * cameraRig.distance * cosPitch,
-    3 + Math.sin(cameraRig.pitch) * cameraRig.distance,
-    Math.cos(cameraRig.yaw) * cameraRig.distance * cosPitch
+    Math.sin(cameraRig.yaw) * horizontal,
+    Math.sin(pitch) * cameraRig.distance,
+    Math.cos(cameraRig.yaw) * horizontal
   );
-  const offset = cameraOffset.clone().normalize();
-  const forward = offset.clone().negate();
+  const offsetDirection = cameraOffset.clone().normalize();
   const localVisual = player.root.userData.visual;
   const localName = player.root.userData.nameLabel;
   if (localVisual) localVisual.visible = !firstPerson;
   if (localName) localName.hidden = firstPerson;
   if (firstPerson) {
     const eye = focus.clone().add(new THREE.Vector3(0, .06, 0));
-    // Roblox Classic camera: the camera frame is rebuilt from the subject every frame.
     camera.position.copy(eye);
-    camera.lookAt(eye.clone().add(forward));
+    camera.lookAt(eye.clone().add(offsetDirection.negate()));
     return;
   }
   const distance = clampCameraDistance(cameraRig.distance);
   let safeDistance = distance;
-  const ray = new THREE.Raycaster(focus, offset, 0, distance);
+  const ray = new THREE.Raycaster(focus, offsetDirection, 0, distance);
   const hits = ray.intersectObjects(world.children, true);
   if (hits.length) {
     const obstacle = hits.find(hit => hit.distance > .42);
     if (obstacle) safeDistance = Math.max(1.05, obstacle.distance - .35);
   }
   const desired = focus.clone().addScaledVector(cameraOffset, safeDistance / Math.max(cameraRig.distance, .5));
-  // Match the reference camera: smoothly follow the subject, then look at its focus point.
-  camera.position.lerp(desired, 1 - Math.exp(-7 * dt));
+  camera.position.lerp(desired, 1 - Math.exp(-10 * dt));
   camera.lookAt(focus);
 }
+
 function toggleFirstPerson() {
   cameraRig.firstPerson = !cameraRig.firstPerson;
   cameraRig.targetDistance = cameraRig.firstPerson ? .5 : 8;
@@ -631,14 +644,37 @@ function bindCameraControls() {
   const canvas = $("#obby-canvas");
   canvas.style.touchAction = "none";
   canvas.addEventListener("contextmenu", event => event.preventDefault());
-  // Match the reference prototype's pointer-lock mouse look.
-  canvas.addEventListener("click", () => {
-    if (!cameraRig.firstPerson && document.pointerLockElement !== canvas) canvas.requestPointerLock?.();
+  canvas.addEventListener("pointerdown", event => {
+    if (event.button === 1) { event.preventDefault(); canvas.requestPointerLock?.(); return; }
+    if (event.button !== 2) return;
+    event.preventDefault();
+    cameraRig.dragging = true;
+    cameraRig.pointerId = event.pointerId;
+    cameraRig.lastX = event.clientX;
+    cameraRig.lastY = event.clientY;
+    try { canvas.setPointerCapture(event.pointerId); } catch {}
   });
+  canvas.addEventListener("pointermove", event => {
+    if (!cameraRig.dragging || cameraRig.pointerId !== event.pointerId) return;
+    const dx = event.clientX - cameraRig.lastX;
+    const dy = event.clientY - cameraRig.lastY;
+    cameraRig.lastX = event.clientX;
+    cameraRig.lastY = event.clientY;
+    cameraRig.yaw -= dx * .005;
+    cameraRig.pitch = clampCameraPitch(cameraRig.pitch + dy * .004);
+  });
+  const stopDrag = event => {
+    if (cameraRig.pointerId !== event.pointerId) return;
+    cameraRig.dragging = false;
+    cameraRig.pointerId = null;
+  };
+  canvas.addEventListener("pointerup", stopDrag);
+  canvas.addEventListener("pointercancel", stopDrag);
+  canvas.addEventListener("lostpointercapture", stopDrag);
   document.addEventListener("mousemove", event => {
     if (document.pointerLockElement !== canvas) return;
-    cameraRig.yaw -= event.movementX * .0024;
-    cameraRig.pitch = THREE.MathUtils.clamp(cameraRig.pitch + event.movementY * .0018, -.15, .75);
+    cameraRig.yaw -= event.movementX * .004;
+    cameraRig.pitch = clampCameraPitch(cameraRig.pitch + event.movementY * .003);
   });
   canvas.addEventListener("wheel", event => {
     event.preventDefault();
@@ -648,6 +684,7 @@ function bindCameraControls() {
   }, { passive:false });
   $("#camera-toggle")?.addEventListener("click", toggleFirstPerson);
 }
+
 function getPlayerHeadWorldPosition(root) {
   root.updateMatrixWorld(true);
   const head = root.userData.headTopBone;
@@ -690,14 +727,15 @@ function animate() {
   const dt = Math.min(.05, clock.getDelta());
   const elapsed = clock.elapsedTime;
   updateObbyWorld(worldVisuals, elapsed);
-const me = state.players.get(state.playerId);
+  updateGamepadCamera(dt);
+  const me = state.players.get(state.playerId);
   for (const [id, record] of state.players) {
     const root = record.root;
     const target = root.userData.target;
     const dx = target.x - root.position.x;
     const dz = target.z - root.position.z;
     const replicatedSpeed = Math.hypot(Number(record.data.velocityX || 0), Number(record.data.velocityZ || 0));
-    const moving = replicatedSpeed > .22 || Math.hypot(dx, dz) > .035;
+    const moving = replicatedSpeed > .1 || Math.hypot(dx, dz) > .02;
     const follow = 1 - Math.exp(-(id === state.playerId ? 18 : 14) * dt);
     root.position.lerp(new THREE.Vector3(target.x, target.y, target.z), follow);
     const visual = root.userData.visual;
@@ -707,9 +745,10 @@ const me = state.players.get(state.playerId);
         const velocityYaw = characterFacingYaw(record.data.velocityX, record.data.velocityZ)
           ?? characterFacingYaw(dx, dz, .02);
         if (velocityYaw !== null) {
-          // The Bacon Hair GLB faces local -Z; the movement yaw points along +Z.
-          // Rotate the visual by PI so its chest faces the travel direction instead of walking backwards.
-          visual.rotation.y = velocityYaw + Math.PI;
+          // The container is the physical pivot; the GLB remains centered at local origin.
+          const desiredYaw = velocityYaw + Math.PI;
+          const angleDelta = Math.atan2(Math.sin(desiredYaw - root.rotation.y), Math.cos(desiredYaw - root.rotation.y));
+          root.rotation.y += angleDelta * (1 - Math.exp(-12 * dt));
         }
         visual.position.y = 0;
         visual.rotation.z = THREE.MathUtils.damp(visual.rotation.z, 0, 9, dt);
