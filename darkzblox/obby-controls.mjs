@@ -2,8 +2,7 @@ export function screenHorizontalToWorld(value) {
   const axis = Math.max(-1, Math.min(1, Number(value) || 0));
   return axis === 0 ? 0 : -axis;
 }
-
-export function applyRadialDeadzone(horizontal, forward, deadzone = .1) {
+export function applyRadialDeadzone(horizontal, forward, deadzone = .15) {
   let x = Math.max(-1, Math.min(1, Number(horizontal) || 0));
   let z = Math.max(-1, Math.min(1, Number(forward) || 0));
   const magnitude = Math.hypot(x, z);
