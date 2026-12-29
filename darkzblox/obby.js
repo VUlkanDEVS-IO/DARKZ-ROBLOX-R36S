@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/utils/SkeletonUtils.js";
-import { characterFacingYaw, clampCameraDistance, clampCameraPitch, isFirstPersonCamera, gamepadCameraDelta } from "./obby-camera.mjs?v=obby022";
-import { applyRadialDeadzone } from "./obby-controls.mjs?v=obby022";
+import { characterFacingYaw, clampCameraDistance, clampCameraPitch, isFirstPersonCamera, gamepadCameraDelta } from "./obby-camera.mjs?v=obby023";
+import { applyRadialDeadzone } from "./obby-controls.mjs?v=obby023";
 import { buildObbyWorld, updateObbyWorld } from "./obby-world.mjs";
 
 const $ = selector => document.querySelector(selector);
@@ -97,6 +97,7 @@ async function loadBacon() {
   const gltf = await new GLTFLoader().loadAsync(url);
   state.model = gltf.scene;
   state.modelAnimations = gltf.animations || [];
+  state.model.rotation.set(0, 0, 0);
   state.model.updateMatrixWorld(true);
   state.model.traverse(object => {
     if (object.isSkinnedMesh) {
@@ -109,17 +110,21 @@ async function loadBacon() {
   const sourceBounds = new THREE.Box3().setFromObject(state.model);
   const sourceSize = sourceBounds.getSize(new THREE.Vector3());
   const scale = 2.18 / Math.max(sourceSize.y, .01);
-  state.model.rotation.set(0, 0, 0);
   state.model.scale.setScalar(scale);
-  state.model.position.set(0, 0, 0);
   state.model.updateMatrixWorld(true);
-  const bounds = new THREE.Box3().setFromObject(state.model);
-  const center = bounds.getCenter(new THREE.Vector3());
-  const minY = bounds.min.y;
-  state.model.position.x -= center.x;
-  state.model.position.z -= center.z;
-  state.model.position.y -= minY;
-  state.model.updateMatrixWorld(true);
+  const fittedBounds = new THREE.Box3().setFromObject(state.model);
+  const center = fittedBounds.getCenter(new THREE.Vector3());
+  const minY = fittedBounds.min.y;
+  state.modelOffset = new THREE.Vector3(-center.x, -minY, -center.z);
+  // Root translation animation would move the mesh away from the fixed player pivot.
+  state.modelAnimations = state.modelAnimations.map(clip => {
+    const tracks = clip.tracks.filter(track => {
+      const target = String(track.name || '').split('.')[0];
+      const property = String(track.name || '').split('.').pop();
+      return !(property === 'position' && (!target || target === state.model.name));
+    });
+    return new THREE.AnimationClip(clip.name, clip.duration, tracks, clip.blendMode);
+  });
   state.modelFit = { height:sourceSize.y * scale };
   if (!state.model.children.length || !state.modelAnimations.length) {
     throw new Error("O Bacon Hair n\u00e3o carregou a malha ou a anima\u00e7\u00e3o.");
@@ -246,8 +251,10 @@ function makePlayer(data) {
 
   if (state.model && state.modelFit) {
     const model = cloneSkinned(state.model);
-    model.rotation.set(0, 0, 0);
-    model.userData.basePosition = model.position.clone();
+    const modelOffsetGroup = new THREE.Group();
+    modelOffsetGroup.name = "DARKZ_BACON_MODEL_OFFSET";
+    modelOffsetGroup.position.copy(state.modelOffset || new THREE.Vector3());
+    modelOffsetGroup.userData.basePosition = modelOffsetGroup.position.clone();
     model.traverse(object => {
       if (object.isMesh) {
         object.castShadow = true;
@@ -258,10 +265,12 @@ function makePlayer(data) {
         }
       }
     });
-    root.add(model);
+    modelOffsetGroup.add(model);
+    root.add(modelOffsetGroup);
     placeholder.visible = false;
     root.userData.model = model;
-    root.userData.visual = model;
+    root.userData.modelOffsetGroup = modelOffsetGroup;
+    root.userData.visual = modelOffsetGroup;
     if (data.id === state.playerId || data.id === "local-preview") {
       const axesHelper = new THREE.AxesHelper(3);
       axesHelper.name = "DARKZ_PLAYER_PIVOT_AXES";
