@@ -293,6 +293,8 @@ function makePlayer(data) {
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = .02;
   root.add(shadow);
+  root.userData.shadow = shadow;
+  root.userData.groundY = Number(data.position?.y || 0);
   const nameLabel = makeNameLabel(data.username);
   root.userData.nameLabel = nameLabel;
 
@@ -316,6 +318,8 @@ function makePlayer(data) {
 placeholder.visible = false;
     root.userData.model = model;
     root.userData.visual = visual;
+    root.userData.headTopBone = findCharacterBone(model, "HeadTop_End") || findCharacterBone(model, "Head_");
+    root.userData.hipsBone = findCharacterBone(model, "Hips_");
     const animation = makeCharacterAnimations(model);
     state.mixers.set(data.id, animation.mixer);
     root.userData.animation = animation;
@@ -338,6 +342,9 @@ function upsertPlayer(data, render = true) {
   record.data = { ...record.data, ...data };
   record.root.userData.data = record.data;
   record.root.userData.target = { ...(data.position || record.root.userData.target) };
+  if (data.grounded !== false && Number.isFinite(Number(data.position?.y))) {
+    record.root.userData.groundY = Number(data.position.y);
+  }
   if (data.username && data.username !== previousName) {
     record.root.userData.nameLabel?.remove();
     record.root.userData.nameLabel = makeNameLabel(data.username);
@@ -729,14 +736,18 @@ function bindCameraControls() {
   });
   $("#camera-toggle")?.addEventListener("click", toggleFirstPerson);
 }
-function projectPlayerOverlay(element, root, heightOffset) {
-  if (!element || !root) return;
-  const anchor = new THREE.Vector3(
-    root.position.x,
-    root.position.y + (state.modelFit?.height || 2.18) + heightOffset,
-    root.position.z
+function getPlayerHeadWorldPosition(root) {
+  root.updateMatrixWorld(true);
+  const head = root.userData.headTopBone;
+  if (head) return head.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, .12, 0));
+  return root.getWorldPosition(new THREE.Vector3()).add(
+    new THREE.Vector3(0, (state.modelFit?.height || 2.18) + .12, 0)
   );
-  anchor.project(camera);
+}
+
+function projectPlayerOverlay(element, worldPosition) {
+  if (!element || !worldPosition) return;
+  const anchor = worldPosition.clone().project(camera);
   const rect = $("#obby-canvas").getBoundingClientRect();
   const visible = anchor.z > -1 && anchor.z < 1 && Math.abs(anchor.x) < 1.2 && Math.abs(anchor.y) < 1.2;
   element.hidden = !visible;
@@ -748,11 +759,17 @@ function projectPlayerOverlay(element, root, heightOffset) {
 function updatePlayerOverlays() {
   for (const [id, record] of state.players) {
     const label = record.root.userData.nameLabel;
-    if (label && !(id === state.playerId && isFirstPersonCamera(cameraRig.distance))) {
-      projectPlayerOverlay(label, record.root, .32);
-    } else if (label) label.hidden = true;
-    const bubble = state.chatBubbles.get(id);
-    if (bubble) projectPlayerOverlay(bubble.element, record.root, 1.28);
+    const firstPerson = id === state.playerId && isFirstPersonCamera(cameraRig.distance);
+    if (label && !firstPerson) {
+      const head = getPlayerHeadWorldPosition(record.root);
+      projectPlayerOverlay(label, head.clone().add(new THREE.Vector3(0, .28, 0)));
+      const bubble = state.chatBubbles.get(id);
+      if (bubble) projectPlayerOverlay(bubble.element, head.clone().add(new THREE.Vector3(0, .92, 0)));
+    } else {
+      if (label) label.hidden = true;
+      const bubble = state.chatBubbles.get(id);
+      if (bubble) bubble.element.hidden = true;
+    }
   }
 }
 function updateGamepadCamera(dt) {
@@ -795,6 +812,23 @@ function animate() {
     setCharacterAnimation(record, !grounded ? "jump" : moving ? "walk" : "idle");
     const mixer = state.mixers.get(id);
     if (mixer) mixer.update(dt);
+    root.updateMatrixWorld(true);
+    const shadow = root.userData.shadow;
+    if (shadow) {
+      const groundY = Number(root.userData.groundY || 0);
+      shadow.position.y = groundY - root.position.y + .025;
+      const hips = root.userData.hipsBone;
+      if (hips) {
+        const hipsPosition = hips.getWorldPosition(new THREE.Vector3());
+        root.worldToLocal(hipsPosition);
+        shadow.position.x = hipsPosition.x;
+        shadow.position.z = hipsPosition.z;
+      }
+      const jumpHeight = Math.max(0, root.position.y - groundY);
+      const shadowScale = THREE.MathUtils.clamp(1 - jumpHeight * .09, .52, 1);
+      shadow.scale.setScalar(shadowScale);
+      shadow.material.opacity = THREE.MathUtils.clamp(.35 - jumpHeight * .025, .14, .35);
+    }
   }
   cameraRig.distance += (cameraRig.targetDistance - cameraRig.distance) * (1 - Math.exp(-dt * 10));
   if (me) updateCamera(me, dt);

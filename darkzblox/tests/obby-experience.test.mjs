@@ -47,19 +47,22 @@ test("players switch between an idle pose, the model walk clip, and a dedicated 
   assert.doesNotMatch(js, /gaitBones/);
 });
 
-test("player name follows the Bacon Hair model height and the overhead chat stays readable at any zoom", async () => {
+test("player name follows the animated Bacon Hair head and the overhead chat stays readable at any zoom", async () => {
   const js = await readFile(new URL("../obby.js", import.meta.url), "utf8");
   const css = await readFile(new URL("../obby.css", import.meta.url), "utf8");
   const html = await readFile(new URL("../obby.html", import.meta.url), "utf8");
   assert.match(js, /height:size\.y \* scale/);
   assert.match(js, /root\.userData\.nameLabel = nameLabel/);
-  assert.match(js, /projectPlayerOverlay\(label, record\.root, \.32\)/);
+  assert.match(js, /root\.userData\.headTopBone = findCharacterBone\(model, "HeadTop_End"\)/);
+  assert.match(js, /getPlayerHeadWorldPosition\(record\.root\)/);
+  assert.match(js, /head\.clone\(\)\.add\(new THREE\.Vector3\(0, \.28, 0\)\)/);
   assert.match(js, /className = "player-chat-bubble"/);
   assert.match(css, /player-name-tag/);
-  assert.match(css, /font:750 clamp\(13px,1\.6vw,18px\)/);
-  assert.match(js, /projectPlayerOverlay\(bubble\.element, record\.root, 1\.28\)/);
+  assert.match(css, /font-size:clamp\(16px,1\.8vw,20px\)/);
+  assert.match(js, /head\.clone\(\)\.add\(new THREE\.Vector3\(0, \.92, 0\)\)/);
   assert.match(js, /showChatBubble\(message\.playerId, message\.body\)/);
   assert.match(html, /id="player-overlays"/);
+  assert.ok(html.includes("obby.js?v=obby006"));
 });
 
 test("Roblox-style camera supports right-drag orbit, wheel zoom, Alt Lock, and first person", async () => {
@@ -81,4 +84,25 @@ test("the server broadcasts authoritative grounded and vertical velocity state f
   assert.match(core, /grounded: player\.grounded !== false/);
   assert.match(core, /velocityY: Number\(player\.velocityY \|\| 0\)/);
   assert.match(js, /const grounded = record\.data\.grounded !== false/);
+});
+
+test("the name and chat anchors follow the animated Bacon Hair head bone rather than the player root", async () => {
+  const js = await readFile(new URL("../obby.js", import.meta.url), "utf8");
+  assert.match(js, /headTopBone = findCharacterBone\(model, "HeadTop_End"\)/);
+  assert.match(js, /head\.getWorldPosition\(new THREE\.Vector3\(\)\)/);
+  assert.match(js, /root\.updateMatrixWorld\(true\)/);
+  assert.match(js, /head\.clone\(\)\.add\(new THREE\.Vector3\(0, \.28, 0\)\)/);
+  assert.match(js, /head\.clone\(\)\.add\(new THREE\.Vector3\(0, \.92, 0\)\)/);
+});
+
+test("player shadow follows animated hips horizontally but remains projected onto the last grounded platform", async () => {
+  const js = await readFile(new URL("../obby.js", import.meta.url), "utf8");
+  assert.match(js, /if \(data\.grounded !== false && Number\.isFinite\(Number\(data\.position\?\.y\)\)\)/);
+  assert.match(js, /groundY - root\.position\.y \+ \.025/);
+  assert.match(js, /const hips = root\.userData\.hipsBone/);
+  assert.match(js, /hips\.getWorldPosition\(new THREE\.Vector3\(\)\)/);
+  assert.match(js, /root\.worldToLocal\(hipsPosition\)/);
+  assert.match(js, /shadow\.position\.x = hipsPosition\.x/);
+  assert.match(js, /shadow\.position\.z = hipsPosition\.z/);
+  assert.match(js, /shadow\.scale\.setScalar\(shadowScale\)/);
 });
