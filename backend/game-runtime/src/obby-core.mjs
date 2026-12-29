@@ -24,28 +24,30 @@ export function applyObbyInput(player, input, nowMs) {
   const elapsed = clamp((nowMs - Number(player.lastInputAt || nowMs)) / 1000, 0, 0.05);
   const axisX = clamp(Number(input.axisX) || 0, -1, 1);
   const axisZ = clamp(Number(input.axisZ) || 0, -1, 1);
-  const inputMagnitude = Math.hypot(axisX, axisZ);
-  const inputScale = inputMagnitude > 1 ? 1 / inputMagnitude : 1;
-  const targetVelocityX = axisX * inputScale * 5.8;
-  const targetVelocityZ = axisZ * inputScale * 5.8;
+  const directionMagnitude = Math.hypot(axisX, axisZ);
+  const inputMagnitude = Math.min(1, directionMagnitude);
+  const targetSpeed = inputMagnitude * 5.8;
   const previous = player.position || { ...OBBY_SPAWN };
   let velocityX = Number(player.velocityX || 0);
   let velocityZ = Number(player.velocityZ || 0);
   const currentSpeed = Math.hypot(velocityX, velocityZ);
-  const targetSpeed = Math.hypot(targetVelocityX, targetVelocityZ);
-  const reversing = targetSpeed > .01 && currentSpeed > .01 && velocityX * targetVelocityX + velocityZ * targetVelocityZ < 0;
-  const acceleration = targetSpeed < .01 ? 36 : reversing ? 42 : 24;
-  const velocityDeltaX = targetVelocityX - velocityX;
-  const velocityDeltaZ = targetVelocityZ - velocityZ;
-  const velocityDelta = Math.hypot(velocityDeltaX, velocityDeltaZ);
-  const maxVelocityDelta = acceleration * elapsed;
-  if (velocityDelta > maxVelocityDelta && velocityDelta > 0) {
-    const ratio = maxVelocityDelta / velocityDelta;
-    velocityX += velocityDeltaX * ratio;
-    velocityZ += velocityDeltaZ * ratio;
+
+  // Ease only the speed. Steering direction changes immediately, so the avatar
+  // follows the stick/WASD path instead of behaving like a car with a turn radius.
+  const acceleration = targetSpeed < .01 ? 42 : 30;
+  const speed = currentSpeed < targetSpeed
+    ? Math.min(targetSpeed, currentSpeed + acceleration * elapsed)
+    : Math.max(targetSpeed, currentSpeed - acceleration * elapsed);
+  if (directionMagnitude > .01) {
+    velocityX = axisX / directionMagnitude * speed;
+    velocityZ = axisZ / directionMagnitude * speed;
+  } else if (speed > .01 && currentSpeed > .01) {
+    const keepDirection = speed / currentSpeed;
+    velocityX *= keepDirection;
+    velocityZ *= keepDirection;
   } else {
-    velocityX = targetVelocityX;
-    velocityZ = targetVelocityZ;
+    velocityX = 0;
+    velocityZ = 0;
   }
   const next = { x: previous.x + velocityX * elapsed, y: previous.y, z: previous.z + velocityZ * elapsed };
   let vy = Number(player.velocityY || 0);

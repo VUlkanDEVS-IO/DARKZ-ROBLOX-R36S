@@ -52,6 +52,17 @@ test("Obby analog movement scales speed and accelerates instead of snapping to f
   assert.ok(full.velocityX <= 5.8);
 });
 
+test("Obby changes travel direction immediately without a vehicle-like turning radius", () => {
+  const player = createObbyPlayer("steering", "free_path", 1000);
+  player.velocityZ = 5.8;
+  player.position = { x:0, y:0, z:4 };
+  applyObbyInput(player, { axisX:1, axisZ:0 }, 1050);
+  assert.ok(player.velocityX > 5.7, "the new rightward input controls the velocity direction immediately");
+  assert.ok(Math.abs(player.velocityZ) < 1e-9, "old forward velocity must not keep the avatar in a wide arc");
+  assert.ok(player.position.x > 0);
+  assert.equal(player.position.z, 4);
+});
+
 test("Obby releases movement with braking and supports moving and jumping together", () => {
   const player = createObbyPlayer("combo", "combo_player", 1000);
   for (let frame = 1; frame <= 6; frame++) {
