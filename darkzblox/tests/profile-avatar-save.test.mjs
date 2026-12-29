@@ -62,6 +62,7 @@ test("Minecraft section formatting is rendered safely and validated server-side"
 });
 test("profile shows the existing server XP level and progress instead of inventing XP",()=>{
  assert.match(app,/function profileProgress/);
+ assert.match(app,/function renderWallet\(\)\{\s*if\(state\.profile\)profileProgress\(state\.profile\)/);
  assert.match(app,/xp%250/);
  assert.match(app,/#profile-xp-fill/);
  assert.match(app,/darkPoints/);

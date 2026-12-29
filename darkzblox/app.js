@@ -365,6 +365,7 @@ async function awardDarkbux(type,ref){
  }catch(error){console.warn("DARKBUX reward:",error);return false;}
 }
 function renderWallet(){
+  if(state.profile)profileProgress(state.profile);
  const balance=darkbuxBalance(),top=$("#darkbux-balance-top"),main=$("#darkbux-balance");if(top)top.textContent=String(balance);if(main)main.textContent=String(balance);
  const events=state.achievementEvents||{},favCount=Number(events.favorite_added||0),items=[
   {id:"profile_created",title:"Primeiros passos",desc:"Crie sua conta DARKZ.",reward:20,done:Number(events.profile_created||0)>0},
