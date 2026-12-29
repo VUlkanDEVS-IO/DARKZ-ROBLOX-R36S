@@ -15,7 +15,7 @@ if (!params.get("room")) history.replaceState(null, "", location.pathname + "?ro
 
 const state = {
   connection:null, connected:false, playerId:"", players:new Map(), keys:new Set(),
-  axisX:0, axisZ:0, movePointerActive:false, jumpQueued:false, localVerticalVelocity:0, lastSend:0, chatOpen:false, playersOpen:false,
+  axisX:0, axisZ:0, movePointerActive:false, jumpQueued:false, localVerticalVelocity:0, localVelocityX:0, localVelocityZ:0, lastSend:0, chatOpen:false, playersOpen:false,
   model:null, modelAnimations:[], modelFit:null, mixers:new Map(), chatBubbles:new Map(),
   friends:new Set(), incomingFriends:new Set(), outgoingFriends:new Set(),
   toastTimer:0, pointerId:null, activeGamepadIndex:null
@@ -735,14 +735,20 @@ function updateOfflinePlayer(dt) {
   const input = movement();
   const sprint = state.keys.has("ShiftLeft") || state.keys.has("ShiftRight");
   const speed = sprint ? 10 : OBBY_WALK_SPEED;
-  const vx = input.axisX * speed, vz = input.axisZ * speed;
+  const desiredX = input.axisX * speed, desiredZ = input.axisZ * speed;
+  const acceleration = (Math.hypot(desiredX, desiredZ) > .05 ? 18 : 24) * dt;
+  const approach = (current, target) => current + Math.max(-acceleration, Math.min(acceleration, target - current));
+  state.localVelocityX = approach(state.localVelocityX, desiredX);
+  state.localVelocityZ = approach(state.localVelocityZ, desiredZ);
+  const vx = state.localVelocityX, vz = state.localVelocityZ;
   let y = Number(record.root.position.y) || 0;
   if (state.jumpQueued && y <= .001) state.localVerticalVelocity = 8;
   state.jumpQueued = false;
   state.localVerticalVelocity -= 20 * dt;
   y += state.localVerticalVelocity * dt;
   if (y <= 0) { y = 0; state.localVerticalVelocity = 0; }
-  const next = { x:record.root.position.x + vx * dt, y, z:record.root.position.z + vz * dt };
+  const currentTarget = record.root.userData.target || record.root.position;
+  const next = { x:currentTarget.x + vx * dt, y, z:currentTarget.z + vz * dt };
   record.data.position = next;
   record.data.velocityX = vx; record.data.velocityY = state.localVerticalVelocity; record.data.velocityZ = vz;
   record.data.grounded = y <= .001;
