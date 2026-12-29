@@ -101,6 +101,9 @@ test("DARKZ 3D camera follows the subject with smooth mouse-look orbit", async (
   assert.doesNotMatch(js, /function updateGamepadCamera\(/);
   assert.match(js, /camera\.position\.lerp\(desired, 1 - Math\.exp\(-7 \* dt\)\)/);
   assert.match(js, /camera\.position\.lerp\(desired/);
+  assert.match(js, /const OBBY_LOCAL_PREDICTION_SECONDS = \.045/);
+  assert.match(js, /predictionLead = id === state\.playerId \? OBBY_LOCAL_PREDICTION_SECONDS : 0/);
+  assert.match(js, /localPlayer \? 24 : 14/);
   assert.match(js, /event\.movementX \* \.0024/);
   assert.match(js, /event\.movementY \* \.0018/);
 });
