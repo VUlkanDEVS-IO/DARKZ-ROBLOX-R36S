@@ -166,6 +166,21 @@ test("Obby reference movement uses 6 walk, 10 sprint, 8 jump and gravity 20", ()
   assert.ok(jumper.velocityY <= 8 && jumper.velocityY >= 7);
 });
 
+test("two players keep independent authoritative movement and replication snapshots", () => {
+  const alice = createObbyPlayer("alice", "Alice", 1000);
+  const bob = createObbyPlayer("bob", "Bob", 1000);
+  applyObbyInput(alice, { axisX:0, axisZ:1 }, 1050);
+  applyObbyInput(bob, { axisX:1, axisZ:0 }, 1050);
+  const aliceState = publicObbyPlayer(alice);
+  const bobState = publicObbyPlayer(bob);
+  assert.equal(aliceState.id, "alice");
+  assert.equal(bobState.id, "bob");
+  assert.ok(aliceState.position.z > 0 && aliceState.position.x === 0);
+  assert.ok(bobState.position.x > 0 && bobState.position.z === 0);
+  assert.notStrictEqual(aliceState.position, bobState.position);
+  assert.notEqual(aliceState.velocityZ, bobState.velocityX);
+});
+
 test("platform landing uses the character footprint rather than accepting edge grazes", () => {
   const safe = createObbyPlayer("safe-edge", "safe_edge", 1000);
   safe.position = { x:3, y:.6, z:15 };
