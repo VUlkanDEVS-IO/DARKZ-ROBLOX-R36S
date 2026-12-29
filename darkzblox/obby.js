@@ -963,6 +963,24 @@ async function main() {
     console.error("[DARKZ OBBY] Bacon Hair GLB failed", error);
     toast("Não foi possível carregar o modelo Bacon Hair 3D.");
   }
+
+  // Always render the local avatar, even before authentication or if the
+  // multiplayer socket cannot connect. The server welcome replaces this
+  // temporary preview with the authoritative player record.
+  state.playerId = "local-preview";
+  upsertPlayer({
+    id:state.playerId,
+    username:"Você",
+    position:{ x:0, y:0, z:0 },
+    velocityX:0,
+    velocityY:0,
+    velocityZ:0,
+    grounded:true,
+    checkpoint:0,
+    completed:false
+  }, false);
+  renderPlayers();
+
   await connect();
 
   window.setTimeout(dismissLoadingScreen, Math.max(0, 650 - (performance.now() - loadingStartedAt)));
