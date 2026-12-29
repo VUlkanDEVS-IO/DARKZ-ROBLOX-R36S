@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/utils/SkeletonUtils.js";
-import { characterFacingYaw, clampCameraDistance, clampCameraPitch, isFirstPersonCamera, gamepadCameraDelta } from "./obby-camera.mjs?v=obby025";
-import { applyRadialDeadzone } from "./obby-controls.mjs?v=obby025";
+import { characterFacingYaw, clampCameraDistance, clampCameraPitch, isFirstPersonCamera, gamepadCameraDelta } from "./obby-camera.mjs?v=obby026";
+import { applyRadialDeadzone } from "./obby-controls.mjs?v=obby026";
 import { buildObbyWorld, updateObbyWorld } from "./obby-world.mjs";
 
 const $ = selector => document.querySelector(selector);
@@ -275,21 +275,7 @@ function makePlayer(data) {
     root.userData.model = model;
     root.userData.modelOffsetGroup = modelOffsetGroup;
     root.userData.visual = modelOffsetGroup;
-    if (data.id === state.playerId || data.id === "local-preview") {
-      const axesHelper = new THREE.AxesHelper(3);
-      axesHelper.name = "DARKZ_PLAYER_PIVOT_AXES";
-      root.add(axesHelper);
-      const pivotMarker = new THREE.Mesh(
-        new THREE.BoxGeometry(.12, .12, .12),
-        new THREE.MeshBasicMaterial({ color:0xff0000, wireframe:true, depthTest:false })
-      );
-      pivotMarker.name = "DARKZ_PLAYER_PIVOT_ORIGIN";
-      pivotMarker.position.set(0, 0, 0);
-      pivotMarker.renderOrder = 999;
-      root.add(pivotMarker);
-      root.userData.pivotDebug = { axesHelper, pivotMarker };
-    }
-    root.userData.headTopBone = findCharacterBone(model, "HeadTop_End") || findCharacterBone(model, "Head_");
+root.userData.headTopBone = findCharacterBone(model, "HeadTop_End") || findCharacterBone(model, "Head_");
     root.userData.hipsBone = findCharacterBone(model, "Hips_");
     const animation = makeCharacterAnimations(model);
     state.mixers.set(data.id, animation.mixer);
