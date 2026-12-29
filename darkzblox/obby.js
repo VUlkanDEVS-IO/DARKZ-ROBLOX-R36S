@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/utils/SkeletonUtils.js";
-import { characterFacingYaw, clampCameraDistance, clampCameraPitch, isFirstPersonCamera, gamepadCameraDelta } from "./obby-camera.mjs?v=obby024";
-import { applyRadialDeadzone } from "./obby-controls.mjs?v=obby024";
+import { characterFacingYaw, clampCameraDistance, clampCameraPitch, isFirstPersonCamera, gamepadCameraDelta } from "./obby-camera.mjs?v=obby025";
+import { applyRadialDeadzone } from "./obby-controls.mjs?v=obby025";
 import { buildObbyWorld, updateObbyWorld } from "./obby-world.mjs";
 
 const $ = selector => document.querySelector(selector);
@@ -838,8 +838,8 @@ function animate() {
         const velocityYaw = characterFacingYaw(velocityX, velocityZ)
           ?? characterFacingYaw(dx, dz, .02);
         if (velocityYaw !== null) {
-          // The GLB faces local -Z; rotate the physical container toward travel direction.
-          root.rotation.y = dampAngle(root.rotation.y, velocityYaw + Math.PI, localPlayer ? 18 : 14, dt);
+          // The GLB faces local +Z; match its forward axis to the actual travel direction.
+          root.rotation.y = dampAngle(root.rotation.y, velocityYaw, localPlayer ? 18 : 14, dt);
         }
         const basePosition = visual.userData.basePosition || new THREE.Vector3();
         visual.position.y = basePosition.y;
