@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { screenHorizontalToWorld } from "../obby-controls.mjs";
+import { applyRadialDeadzone, screenHorizontalToWorld } from "../obby-controls.mjs";
+import { cameraRelativeMovement } from "../obby-camera.mjs";
 
 test("DARKZ OBBY is linked from home and shares the converted Bacon Hair model", async () => {
   const html = await readFile(new URL("../obby.html", import.meta.url), "utf8");
@@ -16,12 +17,30 @@ test("DARKZ OBBY is linked from home and shares the converted Bacon Hair model",
   assert.match(html, /id="share-room"/);
 });
 
-test("WASD and joystick horizontal movement follow the visible camera direction", () => {
-  assert.equal(screenHorizontalToWorld(1), -1, "screen right (D) maps to camera-right world X");
-  assert.equal(screenHorizontalToWorld(-1), 1, "screen left (A) maps to camera-left world X");
+test("movement preserves the camera's screen-right basis and follows camera-forward", () => {
+  assert.equal(screenHorizontalToWorld(1), -1, "D/right maps to the camera's local right axis");
+  assert.equal(screenHorizontalToWorld(-1), 1, "A/left maps to the camera's local left axis");
   assert.equal(screenHorizontalToWorld(0), 0);
   assert.equal(screenHorizontalToWorld(4), -1);
   assert.equal(screenHorizontalToWorld(-4), 1);
+  const facingForward = cameraRelativeMovement(0, 1, 0);
+  assert.ok(Math.abs(facingForward.axisX) < 1e-9);
+  assert.equal(facingForward.axisZ, 1);
+  const facingRight = cameraRelativeMovement(1, 0, 0);
+  assert.equal(facingRight.axisX, -1);
+  assert.equal(facingRight.axisZ, 0);
+  const rotatedForward = cameraRelativeMovement(0, 1, Math.PI / 2);
+  assert.ok(Math.abs(rotatedForward.axisX + 1) < 1e-9);
+  assert.ok(Math.abs(rotatedForward.axisZ) < 1e-9);
+});
+
+test("analog deadzone preserves gradual movement strength and filters stick drift", () => {
+  assert.deepEqual(applyRadialDeadzone(.04, -.03), { horizontal:0, forward:0 });
+  const half = applyRadialDeadzone(.55, 0);
+  assert.ok(Math.abs(half.horizontal - .5) < 1e-9);
+  assert.equal(half.forward, 0);
+  const diagonal = applyRadialDeadzone(.8, .8);
+  assert.ok(Math.abs(Math.hypot(diagonal.horizontal, diagonal.forward) - 1) < 1e-9);
 });
 
 test("Bacon Hair GLB uses current PBR material and retains its rig and animation", async () => {
@@ -62,7 +81,7 @@ test("player name follows the animated Bacon Hair head and the overhead chat sta
   assert.match(js, /head\.clone\(\)\.add\(new THREE\.Vector3\(0, \.92, 0\)\)/);
   assert.match(js, /showChatBubble\(message\.playerId, message\.body\)/);
   assert.match(html, /id="player-overlays"/);
-  assert.ok(html.includes("obby.js?v=obby006"));
+  assert.ok(html.includes("obby.js?v=obby007"));
 });
 
 test("Roblox-style camera supports right-drag orbit, wheel zoom, Alt Lock, and first person", async () => {
@@ -105,4 +124,21 @@ test("player shadow follows animated hips horizontally but remains projected ont
   assert.match(js, /shadow\.position\.x = hipsPosition\.x/);
   assert.match(js, /shadow\.position\.z = hipsPosition\.z/);
   assert.match(js, /shadow\.scale\.setScalar\(shadowScale\)/);
+});
+test("Obby starts with the classic gray loading card and a working close control", async () => {
+  const html = await readFile(new URL("../obby.html", import.meta.url), "utf8");
+  const js = await readFile(new URL("../obby.js", import.meta.url), "utf8");
+  const css = await readFile(new URL("../obby.css", import.meta.url), "utf8");
+  assert.match(html, /id="obby-loading"/);
+  assert.match(html, /id="obby-loading-close"/);
+  assert.match(html, /DARKZ OBBY/);
+  assert.match(js, /function dismissLoadingScreen\(\)/);
+  assert.match(js, /obby-loading-close.*addEventListener/);
+  assert.match(js, /now - state\.lastSend < 40/);
+  assert.match(js, /state\.movePointerActive = true/);
+  assert.match(js, /state\.jumpQueued = true/);
+  assert.match(js, /dismissLoadingScreen, Math\.max\(0, 650/);
+  assert.match(css, /obby-loading-screen[^{]*\{[^}]*background:#c8cacc/);
+  assert.match(css, /obby-loading-close/);
+  assert.match(css, /obby-loading-tile/);
 });

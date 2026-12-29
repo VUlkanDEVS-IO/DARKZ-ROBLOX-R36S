@@ -18,15 +18,36 @@ function inside(x, z, platform, margin = 0.48) {
   return Math.abs(x - platform.x) <= platform.w / 2 - margin && Math.abs(z - platform.z) <= platform.d / 2 - margin;
 }
 export function createObbyPlayer(userId, username, now = Date.now()) {
-  return { userId, username, ready: false, position: { ...OBBY_SPAWN }, velocityY: 0, grounded: true, checkpoint: 0, completed: false, joinedAt: now, lastInputAt: now, rateWindowStart: 0, rateCount: 0 };
+  return { userId, username, ready: false, position: { ...OBBY_SPAWN }, velocityX: 0, velocityZ: 0, velocityY: 0, grounded: true, checkpoint: 0, completed: false, joinedAt: now, lastInputAt: now, rateWindowStart: 0, rateCount: 0 };
 }
 export function applyObbyInput(player, input, nowMs) {
   const elapsed = clamp((nowMs - Number(player.lastInputAt || nowMs)) / 1000, 0, 0.05);
   const axisX = clamp(Number(input.axisX) || 0, -1, 1);
   const axisZ = clamp(Number(input.axisZ) || 0, -1, 1);
-  const magnitude = Math.hypot(axisX, axisZ) || 1;
+  const inputMagnitude = Math.hypot(axisX, axisZ);
+  const inputScale = inputMagnitude > 1 ? 1 / inputMagnitude : 1;
+  const targetVelocityX = axisX * inputScale * 8.5;
+  const targetVelocityZ = axisZ * inputScale * 8.5;
   const previous = player.position || { ...OBBY_SPAWN };
-  const next = { x: previous.x + axisX / magnitude * 8.5 * elapsed, y: previous.y, z: previous.z + axisZ / magnitude * 8.5 * elapsed };
+  let velocityX = Number(player.velocityX || 0);
+  let velocityZ = Number(player.velocityZ || 0);
+  const currentSpeed = Math.hypot(velocityX, velocityZ);
+  const targetSpeed = Math.hypot(targetVelocityX, targetVelocityZ);
+  const reversing = targetSpeed > .01 && currentSpeed > .01 && velocityX * targetVelocityX + velocityZ * targetVelocityZ < 0;
+  const acceleration = targetSpeed < .01 ? 68 : reversing ? 56 : 34;
+  const velocityDeltaX = targetVelocityX - velocityX;
+  const velocityDeltaZ = targetVelocityZ - velocityZ;
+  const velocityDelta = Math.hypot(velocityDeltaX, velocityDeltaZ);
+  const maxVelocityDelta = acceleration * elapsed;
+  if (velocityDelta > maxVelocityDelta && velocityDelta > 0) {
+    const ratio = maxVelocityDelta / velocityDelta;
+    velocityX += velocityDeltaX * ratio;
+    velocityZ += velocityDeltaZ * ratio;
+  } else {
+    velocityX = targetVelocityX;
+    velocityZ = targetVelocityZ;
+  }
+  const next = { x: previous.x + velocityX * elapsed, y: previous.y, z: previous.z + velocityZ * elapsed };
   let vy = Number(player.velocityY || 0);
   if (input.jump === true && player.grounded) { vy = 10.5; player.grounded = false; }
   const oldY = previous.y;
@@ -41,10 +62,16 @@ export function applyObbyInput(player, input, nowMs) {
   if (landed) { next.y = landed.y; vy = 0; player.grounded = true; }
   else player.grounded = false;
   player.position = { x: clamp(next.x, -24, 24), y: clamp(next.y, -40, 40), z: clamp(next.z, -8, 90) };
+  player.velocityX = player.position.x !== next.x ? 0 : velocityX;
+  player.velocityZ = player.position.z !== next.z ? 0 : velocityZ;
   player.velocityY = vy;
   if (player.position.y < -10) {
     const spawn = player.checkpoint ? OBBY_PLATFORMS.find(p => p.id === "checkpoint") : OBBY_PLATFORMS[0];
     player.position = { x: spawn.x, y: spawn.y, z: spawn.z };
+    velocityX = 0;
+    velocityZ = 0;
+    player.velocityX = 0;
+    player.velocityZ = 0;
     player.velocityY = 0;
     player.grounded = true;
   }
@@ -56,5 +83,5 @@ export function applyObbyInput(player, input, nowMs) {
   return player.position;
 }
 export function publicObbyPlayer(player) {
-  return { id: player.userId, username: player.username, ready: !!player.ready, position: player.position, grounded: player.grounded !== false, velocityY: Number(player.velocityY || 0), checkpoint: Number(player.checkpoint || 0), completed: !!player.completed };
+  return { id: player.userId, username: player.username, ready: !!player.ready, position: player.position, grounded: player.grounded !== false, velocityX: Number(player.velocityX || 0), velocityZ: Number(player.velocityZ || 0), velocityY: Number(player.velocityY || 0), checkpoint: Number(player.checkpoint || 0), completed: !!player.completed };
 }

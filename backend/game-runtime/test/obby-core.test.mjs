@@ -38,3 +38,39 @@ test("Obby server detects checkpoint, finish and fall respawn", () => {
   assert.equal(publicObbyPlayer(player).grounded, true);
   assert.equal(publicObbyPlayer(player).velocityY, 0);
 });
+
+test("Obby analog movement scales speed and accelerates instead of snapping to full speed", () => {
+  const light = createObbyPlayer("light", "careful", 1000);
+  const full = createObbyPlayer("full", "runner", 1000);
+  for (let frame = 1; frame <= 5; frame++) {
+    const now = 1000 + frame * 50;
+    applyObbyInput(light, { axisX:.2, axisZ:0 }, now);
+    applyObbyInput(full, { axisX:1, axisZ:0 }, now);
+  }
+  assert.ok(light.velocityX > 0 && light.velocityX < full.velocityX);
+  assert.ok(light.position.x > 0 && light.position.x < full.position.x);
+  assert.ok(full.velocityX <= 8.5);
+});
+
+test("Obby releases movement with braking and supports moving and jumping together", () => {
+  const player = createObbyPlayer("combo", "combo_player", 1000);
+  for (let frame = 1; frame <= 6; frame++) {
+    applyObbyInput(player, { axisX:0, axisZ:1, jump:frame === 1 }, 1000 + frame * 50);
+  }
+  assert.ok(player.position.z > 0);
+  assert.ok(player.position.y > 0);
+  assert.equal(player.grounded, false);
+  const speedBeforeRelease = Math.hypot(player.velocityX, player.velocityZ);
+  for (let frame = 7; frame <= 16; frame++) {
+    applyObbyInput(player, { axisX:0, axisZ:0 }, 1000 + frame * 50);
+  }
+  assert.ok(Math.hypot(player.velocityX, player.velocityZ) < speedBeforeRelease);
+});
+
+test("Obby diagonal movement never exceeds the full movement speed", () => {
+  const player = createObbyPlayer("diagonal", "diagonal_player", 1000);
+  for (let frame = 1; frame <= 8; frame++) {
+    applyObbyInput(player, { axisX:1, axisZ:1 }, 1000 + frame * 50);
+  }
+  assert.ok(Math.hypot(player.velocityX, player.velocityZ) <= 8.5 + 1e-9);
+});

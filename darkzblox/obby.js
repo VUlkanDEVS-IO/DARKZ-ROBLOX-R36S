@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/utils/SkeletonUtils.js";
 import { cameraRelativeMovement, clampCameraDistance, clampCameraPitch, gamepadCameraDelta, isFirstPersonCamera } from "./obby-camera.mjs";
+import { applyRadialDeadzone } from "./obby-controls.mjs";
 
 const $ = selector => document.querySelector(selector);
 const config = window.DARKZ_CONFIG || {};
@@ -26,7 +27,7 @@ const COURSE = [
 
 const state = {
   connection:null, connected:false, playerId:"", players:new Map(), keys:new Set(),
-  axisX:0, axisZ:0, jumpQueued:false, lastSend:0, chatOpen:false, playersOpen:false,
+  axisX:0, axisZ:0, movePointerActive:false, jumpQueued:false, lastSend:0, chatOpen:false, playersOpen:false,
   model:null, modelAnimations:[], modelFit:null, mixers:new Map(), chatBubbles:new Map(),
   friends:new Set(), incomingFriends:new Set(), outgoingFriends:new Set(),
   toastTimer:0, pointerId:null
@@ -608,22 +609,23 @@ function movement() {
     if (!pad) continue;
     const ax = pad.axes?.[0] || 0;
     const az = pad.axes?.[1] || 0;
-    if (Math.abs(ax) > .16 || Math.abs(az) > .16) {
+    if (Math.abs(ax) > .12 || Math.abs(az) > .12) {
       x = ax;
       z = -az;
     }
     if (pad.buttons?.[0]?.pressed || pad.buttons?.[1]?.pressed) state.jumpQueued = true;
     break;
   }
-  if (Math.hypot(state.axisX, state.axisZ) > .08) {
+  if (state.movePointerActive) {
     x = state.axisX;
     z = state.axisZ;
   }
-  return cameraRelativeMovement(x, z, cameraRig.yaw);
+  const filtered = applyRadialDeadzone(x, z, .1);
+  return cameraRelativeMovement(filtered.horizontal, filtered.forward, cameraRig.yaw);
 }
 
 function sendInput(now) {
-  if (!state.connected || !state.connection || now - state.lastSend < 50) return;
+  if (!state.connected || !state.connection || now - state.lastSend < 40) return;
   const input = movement();
   try {
     state.connection.input(input.axisX, input.axisZ, state.jumpQueued);
@@ -792,8 +794,10 @@ function animate() {
     const target = root.userData.target;
     const dx = target.x - root.position.x;
     const dz = target.z - root.position.z;
-    const moving = Math.hypot(dx, dz) > .028;
-    root.position.lerp(new THREE.Vector3(target.x, target.y, target.z), id === state.playerId ? .42 : .28);
+    const replicatedSpeed = Math.hypot(Number(record.data.velocityX || 0), Number(record.data.velocityZ || 0));
+    const moving = replicatedSpeed > .22 || Math.hypot(dx, dz) > .035;
+    const follow = 1 - Math.exp(-(id === state.playerId ? 18 : 14) * dt);
+    root.position.lerp(new THREE.Vector3(target.x, target.y, target.z), follow);
     const visual = root.userData.visual;
     if (visual) {
       const phase = root.userData.animationPhase || 0;
@@ -875,7 +879,16 @@ function copyInvite() {
     .catch(() => { prompt("Copie o convite para seu amigo:", link); });
 }
 
+function dismissLoadingScreen() {
+  const screen = $("#obby-loading");
+  if (!screen || screen.dataset.dismissed === "true") return;
+  screen.dataset.dismissed = "true";
+  screen.classList.add("is-hiding");
+  window.setTimeout(() => { screen.hidden = true; }, 280);
+}
+
 function bindUI() {
+  $("#obby-loading-close")?.addEventListener("click", dismissLoadingScreen);
   $("#chat-toggle").addEventListener("click", () => togglePanel("chat-panel"));
   $("#players-toggle").addEventListener("click", () => togglePanel("players-panel"));
   $("#share-room").addEventListener("click", copyInvite);
@@ -952,22 +965,29 @@ function bindUI() {
     state.axisZ = -dy / max;
   };
   pad.addEventListener("pointerdown", event => {
+    event.preventDefault();
     state.pointerId = event.pointerId;
-    pad.setPointerCapture(event.pointerId);
+    state.movePointerActive = true;
+    try { pad.setPointerCapture(event.pointerId); } catch {}
     padMove(event);
   });
   pad.addEventListener("pointermove", event => {
-    if (event.pointerId === state.pointerId) padMove(event);
+    if (event.pointerId === state.pointerId) {
+      event.preventDefault();
+      padMove(event);
+    }
   });
   const padEnd = event => {
     if (event.pointerId !== state.pointerId) return;
     state.pointerId = null;
+    state.movePointerActive = false;
     state.axisX = 0;
     state.axisZ = 0;
     knob.style.transform = "translate(0,0)";
   };
   pad.addEventListener("pointerup", padEnd);
   pad.addEventListener("pointercancel", padEnd);
+  pad.addEventListener("lostpointercapture", padEnd);
   $("#jump-button").addEventListener("pointerdown", event => {
     event.preventDefault();
     state.jumpQueued = true;
@@ -976,6 +996,7 @@ function bindUI() {
 }
 
 async function main() {
+  const loadingStartedAt = performance.now();
   bindUI();
   resize();
   void refreshFriendState();
@@ -987,6 +1008,7 @@ async function main() {
   }
   await connect();
   animate();
+  window.setTimeout(dismissLoadingScreen, Math.max(0, 650 - (performance.now() - loadingStartedAt)));
 }
 
 function makeRoomId() {
