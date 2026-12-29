@@ -740,7 +740,7 @@ const me = state.players.get(state.playerId);
     const animation = root.userData.animation;
     if (animation?.actions.walk) {
       // Keep foot cadence proportional to authoritative speed, including sprint.
-      animation.actions.walk.timeScale = THREE.MathUtils.clamp(replicatedSpeed / 6, .75, 1.8);
+      animation.actions.walk.timeScale = THREE.MathUtils.clamp(replicatedSpeed / OBBY_WALK_SPEED, .75, 1.8);
     }
     const mixer = state.mixers.get(id);
     if (mixer) mixer.update(dt);
