@@ -66,7 +66,8 @@ test("players switch between an idle pose, the model walk clip, and a dedicated 
   const js = await readFile(new URL("../obby.js", import.meta.url), "utf8");
   assert.match(js, /new THREE\.AnimationMixer\(model\)/);
   assert.match(js, /new THREE\.AnimationClip\("DARKZ_Idle"/);
-  assert.match(js, /mixer\.clipAction\(state\.modelAnimations\[0\]\)/);\n  assert.match(js, /animation\.actions\.walk\.timeScale = THREE\.MathUtils\.clamp\(replicatedSpeed \/ OBBY_WALK_SPEED/);
+  assert.match(js, /mixer\.clipAction\(state\.modelAnimations\[0\]\)/);
+  assert.match(js, /animation\.actions\.walk\.timeScale = THREE\.MathUtils\.clamp\(replicatedSpeed \/ OBBY_WALK_SPEED/);
   assert.match(js, /new THREE\.AnimationClip\("DARKZ_Jump"/);
   assert.match(js, /setCharacterAnimation\(record, !grounded \? "jump" : moving \? "walk" : "idle"\)/);
   assert.doesNotMatch(js, /gaitBones/);
