@@ -1,8 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { applyRadialDeadzone, screenHorizontalToWorld } from "../obby-controls.mjs";
-import { cameraRelativeMovement } from "../obby-camera.mjs";
+import { applyRadialDeadzone, fixedWorldMovement, screenHorizontalToWorld } from "../obby-controls.mjs";
 
 test("DARKZ OBBY is linked from home and shares the converted Bacon Hair model", async () => {
   const html = await readFile(new URL("../obby.html", import.meta.url), "utf8");
@@ -17,21 +16,19 @@ test("DARKZ OBBY is linked from home and shares the converted Bacon Hair model",
   assert.match(html, /id="share-room"/);
 });
 
-test("movement preserves the camera's screen-right basis and follows camera-forward", () => {
-  assert.equal(screenHorizontalToWorld(1), -1, "D/right maps to the camera's local right axis");
-  assert.equal(screenHorizontalToWorld(-1), 1, "A/left maps to the camera's local left axis");
-  assert.equal(screenHorizontalToWorld(0), 0);
-  assert.equal(screenHorizontalToWorld(4), -1);
-  assert.equal(screenHorizontalToWorld(-4), 1);
-  const facingForward = cameraRelativeMovement(0, 1, 0);
-  assert.ok(Math.abs(facingForward.axisX) < 1e-9);
-  assert.equal(facingForward.axisZ, 1);
-  const facingRight = cameraRelativeMovement(1, 0, 0);
-  assert.equal(facingRight.axisX, -1);
-  assert.equal(facingRight.axisZ, 0);
-  const rotatedForward = cameraRelativeMovement(0, 1, Math.PI / 2);
-  assert.ok(Math.abs(rotatedForward.axisX + 1) < 1e-9);
-  assert.ok(Math.abs(rotatedForward.axisZ) < 1e-9);
+test("WASD and stick movement use fixed world directions and never rotate with camera yaw", async () => {
+  assert.equal(screenHorizontalToWorld(1), -1);
+  assert.equal(screenHorizontalToWorld(-1), 1);
+  assert.deepEqual(fixedWorldMovement(0, 1), { axisX:0, axisZ:1 }, "forward remains world +Z");
+  assert.deepEqual(fixedWorldMovement(0, -1), { axisX:0, axisZ:-1 }, "backward remains world -Z");
+  assert.deepEqual(fixedWorldMovement(1, 0), { axisX:-1, axisZ:0 }, "right remains world -X");
+  assert.deepEqual(fixedWorldMovement(-1, 0), { axisX:1, axisZ:0 }, "left remains world +X");
+  const js = await readFile(new URL("../obby.js", import.meta.url), "utf8");
+  assert.match(js, /return fixedWorldMovement\(filtered\.horizontal, filtered\.forward\)/);
+  assert.doesNotMatch(js, /cameraRelativeMovement/);
+  assert.doesNotMatch(js, /cameraRig\.yaw\s*[+\-]=/);
+  assert.doesNotMatch(js, /updateGamepadCamera/);
+  assert.match(js, /camera\.position\.lerp\(desired/);
 });
 
 test("analog deadzone preserves gradual movement strength and filters stick drift", () => {
@@ -81,19 +78,22 @@ test("player name follows the animated Bacon Hair head and the overhead chat sta
   assert.match(js, /head\.clone\(\)\.add\(new THREE\.Vector3\(0, \.92, 0\)\)/);
   assert.match(js, /showChatBubble\(message\.playerId, message\.body\)/);
   assert.match(html, /id="player-overlays"/);
-  assert.ok(html.includes("obby.js?v=obby007"));
+  assert.ok(html.includes("obby.js?v=obby008"));
+  assert.ok(html.includes("obby.css?v=obby007"));
 });
 
-test("Roblox-style camera supports right-drag orbit, wheel zoom, Alt Lock, and first person", async () => {
+test("follow camera keeps a fixed heading, follows the character, and retains zoom/first person", async () => {
   const html = await readFile(new URL("../obby.html", import.meta.url), "utf8");
   const js = await readFile(new URL("../obby.js", import.meta.url), "utf8");
   assert.match(html, /id="camera-toggle"/);
-  assert.match(js, /event\.button !== 2/);
+  assert.match(html, /C&Acirc;MERA FIXA/);
   assert.match(js, /canvas\.addEventListener\("wheel"/);
-  assert.match(js, /requestPointerLock/);
-  assert.match(js, /event\.code === "AltLeft"/);
   assert.match(js, /event\.code === "KeyV"/);
-  assert.match(js, /localVisual\.visible = !firstPerson/);
+  assert.match(js, /const focus = new THREE\.Vector3\([\s\S]*player\.root\.position\.x[\s\S]*player\.root\.position\.z/);
+  assert.match(js, /camera\.position\.lerp\(desired/);
+  assert.doesNotMatch(js, /cameraRig\.yaw\s*[+\-]=/);
+  assert.doesNotMatch(js, /updateGamepadCamera|rotateCamera|requestPointerLock/);
+  assert.doesNotMatch(js, /cameraRelativeMovement/);
   assert.match(js, /intersectObjects\(world\.children, true\)/);
 });
 

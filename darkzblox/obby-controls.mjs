@@ -3,6 +3,14 @@ export function screenHorizontalToWorld(value) {
   return axis === 0 ? 0 : -axis;
 }
 
+export function fixedWorldMovement(horizontal, forward) {
+  const x = Math.max(-1, Math.min(1, Number(horizontal) || 0));
+  const z = Math.max(-1, Math.min(1, Number(forward) || 0));
+  const magnitude = Math.hypot(x, z);
+  const scale = magnitude > 1 ? 1 / magnitude : 1;
+  return { axisX:x === 0 ? 0 : -x * scale, axisZ:z === 0 ? 0 : z * scale };
+}
+
 export function applyRadialDeadzone(horizontal, forward, deadzone = .1) {
   let x = Math.max(-1, Math.min(1, Number(horizontal) || 0));
   let z = Math.max(-1, Math.min(1, Number(forward) || 0));

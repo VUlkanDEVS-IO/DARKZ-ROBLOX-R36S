@@ -49,7 +49,7 @@ test("Obby analog movement scales speed and accelerates instead of snapping to f
   }
   assert.ok(light.velocityX > 0 && light.velocityX < full.velocityX);
   assert.ok(light.position.x > 0 && light.position.x < full.position.x);
-  assert.ok(full.velocityX <= 8.5);
+  assert.ok(full.velocityX <= 5.8);
 });
 
 test("Obby releases movement with braking and supports moving and jumping together", () => {
@@ -73,4 +73,13 @@ test("Obby diagonal movement never exceeds the full movement speed", () => {
     applyObbyInput(player, { axisX:1, axisZ:1 }, 1000 + frame * 50);
   }
   assert.ok(Math.hypot(player.velocityX, player.velocityZ) <= 8.5 + 1e-9);
+});
+
+test("Obby walking speed is deliberately capped for short, controlled steps", () => {
+  const player = createObbyPlayer("slow", "careful_player", 1000);
+  for (let frame = 1; frame <= 15; frame++) {
+    applyObbyInput(player, { axisX:1, axisZ:0 }, 1000 + frame * 50);
+  }
+  assert.ok(player.velocityX <= 5.8 + 1e-9);
+  assert.ok(player.position.x <= 4.2, "a short lateral input should only move a few world units");
 });

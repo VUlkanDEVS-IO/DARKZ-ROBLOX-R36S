@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/utils/SkeletonUtils.js";
-import { cameraRelativeMovement, clampCameraDistance, clampCameraPitch, gamepadCameraDelta, isFirstPersonCamera } from "./obby-camera.mjs";
-import { applyRadialDeadzone } from "./obby-controls.mjs";
+import { clampCameraDistance, isFirstPersonCamera } from "./obby-camera.mjs";
+import { applyRadialDeadzone, fixedWorldMovement } from "./obby-controls.mjs";
 
 const $ = selector => document.querySelector(selector);
 const config = window.DARKZ_CONFIG || {};
@@ -621,7 +621,7 @@ function movement() {
     z = state.axisZ;
   }
   const filtered = applyRadialDeadzone(x, z, .1);
-  return cameraRelativeMovement(filtered.horizontal, filtered.forward, cameraRig.yaw);
+  return fixedWorldMovement(filtered.horizontal, filtered.forward);
 }
 
 function sendInput(now) {
@@ -688,54 +688,15 @@ function toggleFirstPerson() {
     button.title = cameraRig.firstPerson ? "Voltar para terceira pessoa (V)" : "Primeira pessoa (V)";
   }
 }
-function rotateCamera(dx, dy) {
-  cameraRig.yaw -= dx * .0042;
-  cameraRig.pitch = clampCameraPitch(cameraRig.pitch + dy * .0034);
-}
 function bindCameraControls() {
   const canvas = $("#obby-canvas");
-  canvas.style.touchAction = "none";
-  canvas.addEventListener("contextmenu", event => event.preventDefault());
-  canvas.addEventListener("pointerdown", event => {
-    if (event.pointerType === "mouse" && event.button !== 2) return;
-    if (event.pointerType === "touch" || event.button === 2) {
-      cameraRig.dragging = true;
-      cameraRig.pointerId = event.pointerId;
-      cameraRig.lastX = event.clientX;
-      cameraRig.lastY = event.clientY;
-      try { canvas.setPointerCapture(event.pointerId); } catch {}
-      event.preventDefault();
-    }
-  });
-  canvas.addEventListener("pointermove", event => {
-    if (!cameraRig.dragging || event.pointerId !== cameraRig.pointerId) return;
-    const dx = event.clientX - cameraRig.lastX;
-    const dy = event.clientY - cameraRig.lastY;
-    cameraRig.lastX = event.clientX;
-    cameraRig.lastY = event.clientY;
-    rotateCamera(dx, dy);
-  });
-  const stopDrag = event => {
-    if (event.pointerId !== cameraRig.pointerId) return;
-    cameraRig.dragging = false;
-    cameraRig.pointerId = null;
-  };
-  canvas.addEventListener("pointerup", stopDrag);
-  canvas.addEventListener("pointercancel", stopDrag);
+  canvas.style.touchAction = "pan-y";
   canvas.addEventListener("wheel", event => {
     event.preventDefault();
     cameraRig.targetDistance = clampCameraDistance(cameraRig.targetDistance + event.deltaY * .012);
     cameraRig.firstPerson = isFirstPersonCamera(cameraRig.targetDistance);
     $("#camera-toggle")?.classList.toggle("active", cameraRig.firstPerson);
   }, { passive:false });
-  document.addEventListener("mousemove", event => {
-    if (document.pointerLockElement === canvas) rotateCamera(event.movementX, event.movementY);
-  });
-  document.addEventListener("pointerlockchange", () => {
-    cameraRig.altLock = document.pointerLockElement === canvas;
-    canvas.classList.toggle("alt-locked", cameraRig.altLock);
-    toast(cameraRig.altLock ? "ALT LOCK ATIVADO - MOUSE BLOQUEADO" : "ALT LOCK DESATIVADO");
-  });
   $("#camera-toggle")?.addEventListener("click", toggleFirstPerson);
 }
 function getPlayerHeadWorldPosition(root) {
@@ -774,21 +735,12 @@ function updatePlayerOverlays() {
     }
   }
 }
-function updateGamepadCamera(dt) {
-  const pads = navigator.getGamepads?.() || [];
-  const pad = Array.from(pads).find(item => item?.connected);
-  if (!pad) return;
-  const delta = gamepadCameraDelta(pad.axes?.[2] || 0, pad.axes?.[3] || 0, dt);
-  cameraRig.yaw += delta.yaw;
-  cameraRig.pitch = clampCameraPitch(cameraRig.pitch + delta.pitch);
-}
 const clock = new THREE.Clock();
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(.05, clock.getDelta());
   const elapsed = clock.elapsedTime;
   const me = state.players.get(state.playerId);
-  updateGamepadCamera(dt);
   for (const [id, record] of state.players) {
     const root = record.root;
     const target = root.userData.target;
@@ -924,22 +876,11 @@ function bindUI() {
   });
   window.addEventListener("keydown", event => {
     if (["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
-    if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "AltLeft", "AltRight"].includes(event.code)) event.preventDefault();
-    if ((event.code === "AltLeft" || event.code === "AltRight") && !event.repeat) {
-      if (document.pointerLockElement === $("#obby-canvas")) document.exitPointerLock();
-      else {
-        try {
-          const result = $("#obby-canvas").requestPointerLock?.();
-          result?.catch?.(() => toast("Seu navegador n\u00e3o liberou o Alt Lock."));
-        } catch { toast("Seu navegador n\u00e3o liberou o Alt Lock."); }
-      }
-      return;
-    }
+    if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.code)) event.preventDefault();
     if (event.code === "KeyV" && !event.repeat) { toggleFirstPerson(); return; }
     state.keys.add(event.code);
     if (event.code === "Space" && !event.repeat) state.jumpQueued = true;
     if (event.code === "Escape") {
-      if (document.pointerLockElement) { document.exitPointerLock(); return; }
       $("#obby-menu").hidden = !$("#obby-menu").hidden;
     }
   });
