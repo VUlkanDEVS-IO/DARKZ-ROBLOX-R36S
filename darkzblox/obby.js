@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/utils/SkeletonUtils.js";
-import { characterFacingYaw, clampCameraDistance, clampCameraPitch, isFirstPersonCamera, gamepadCameraDelta } from "./obby-camera.mjs?v=obby023";
-import { applyRadialDeadzone } from "./obby-controls.mjs?v=obby023";
+import { characterFacingYaw, clampCameraDistance, clampCameraPitch, isFirstPersonCamera, gamepadCameraDelta } from "./obby-camera.mjs?v=obby024";
+import { applyRadialDeadzone } from "./obby-controls.mjs?v=obby024";
 import { buildObbyWorld, updateObbyWorld } from "./obby-world.mjs";
 
 const $ = selector => document.querySelector(selector);
@@ -116,12 +116,16 @@ async function loadBacon() {
   const center = fittedBounds.getCenter(new THREE.Vector3());
   const minY = fittedBounds.min.y;
   state.modelOffset = new THREE.Vector3(-center.x, -minY, -center.z);
-  // Root translation animation would move the mesh away from the fixed player pivot.
+  // Mixamo stores root motion on the Hips bone; its animated translation
+  // moves the entire skinned avatar away from the playerContainer pivot.
+  // Keep all bone rotations and limb translations, but freeze Hips translation.
   state.modelAnimations = state.modelAnimations.map(clip => {
     const tracks = clip.tracks.filter(track => {
-      const target = String(track.name || '').split('.')[0];
-      const property = String(track.name || '').split('.').pop();
-      return !(property === 'position' && (!target || target === state.model.name));
+      const trackName = String(track.name || '');
+      const target = trackName.split('.')[0].toLowerCase();
+      const property = trackName.split('.').pop();
+      const isRootHips = target.includes('hips') || target.includes('rootjoint');
+      return !(property === 'position' && isRootHips);
     });
     return new THREE.AnimationClip(clip.name, clip.duration, tracks, clip.blendMode);
   });
