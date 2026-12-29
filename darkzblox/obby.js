@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/utils/SkeletonUtils.js";
-import { cameraRelativeMovement, characterFacingYaw, clampCameraDistance, clampCameraPitch, gamepadCameraDelta, isFirstPersonCamera } from "./obby-camera.mjs";
+import { cameraRelativeMovement, characterFacingYaw, clampCameraDistance, isFirstPersonCamera } from "./obby-camera.mjs";
 import { applyRadialDeadzone } from "./obby-controls.mjs";
 
 const $ = selector => document.querySelector(selector);
@@ -621,13 +621,11 @@ function movement() {
     z = state.axisZ;
   }
   const filtered = applyRadialDeadzone(x, z, .1);
-  // Match Roblox PlayerModule: transform the local input through the camera's
-  // current horizontal facing. The Classic camera is placed on its subject each frame.
-  const cameraForward = camera.getWorldDirection(new THREE.Vector3());
-  cameraForward.y = 0;
-  if (cameraForward.lengthSq() < 1e-6) cameraForward.set(0, 0, 1);
-  cameraForward.normalize();
-  return cameraRelativeMovement(filtered.horizontal, filtered.forward, cameraForward.x, cameraForward.z);
+  // Crash 1: directional input stays aligned to the fixed camera rail.
+  // Turning the avatar never rotates the control axes or camera heading.
+  const cameraForwardX = -Math.sin(cameraRig.yaw);
+  const cameraForwardZ = Math.cos(cameraRig.yaw);
+  return cameraRelativeMovement(filtered.horizontal, filtered.forward, cameraForwardX, cameraForwardZ);
 }
 
 function sendInput(now) {
@@ -697,41 +695,12 @@ function toggleFirstPerson() {
     button.title = cameraRig.firstPerson ? "Voltar para terceira pessoa (V)" : "Primeira pessoa (V)";
   }
 }
-function rotateCamera(dx, dy) {
-  cameraRig.yaw -= dx * .0042;
-  cameraRig.pitch = clampCameraPitch(cameraRig.pitch + dy * .0034);
-}
 function bindCameraControls() {
   const canvas = $("#obby-canvas");
   canvas.style.touchAction = "none";
   canvas.addEventListener("contextmenu", event => event.preventDefault());
-  canvas.addEventListener("pointerdown", event => {
-    if (event.pointerType === "mouse" && event.button !== 2) return;
-    if (event.pointerType === "touch" || event.button === 2) {
-      cameraRig.dragging = true;
-      cameraRig.pointerId = event.pointerId;
-      cameraRig.lastX = event.clientX;
-      cameraRig.lastY = event.clientY;
-      try { canvas.setPointerCapture(event.pointerId); } catch {}
-      event.preventDefault();
-    }
-  });
-  canvas.addEventListener("pointermove", event => {
-    if (!cameraRig.dragging || event.pointerId !== cameraRig.pointerId) return;
-    const dx = event.clientX - cameraRig.lastX;
-    const dy = event.clientY - cameraRig.lastY;
-    cameraRig.lastX = event.clientX;
-    cameraRig.lastY = event.clientY;
-    rotateCamera(dx, dy);
-  });
-  const stopDrag = event => {
-    if (event.pointerId !== cameraRig.pointerId) return;
-    cameraRig.dragging = false;
-    cameraRig.pointerId = null;
-  };
-  canvas.addEventListener("pointerup", stopDrag);
-  canvas.addEventListener("pointercancel", stopDrag);
-  canvas.addEventListener("lostpointercapture", stopDrag);
+  // Crash 1 camera is authored on a stable rail: the player can turn freely,
+  // but camera yaw/pitch do not orbit with mouse, touch, or the right stick.
   canvas.addEventListener("wheel", event => {
     event.preventDefault();
     cameraRig.targetDistance = clampCameraDistance(cameraRig.targetDistance + event.deltaY * .012);
@@ -739,14 +708,6 @@ function bindCameraControls() {
     $("#camera-toggle")?.classList.toggle("active", cameraRig.firstPerson);
   }, { passive:false });
   $("#camera-toggle")?.addEventListener("click", toggleFirstPerson);
-}
-function updateGamepadCamera(dt) {
-  const pads = navigator.getGamepads?.() || [];
-  const pad = Array.from(pads).find(item => item?.connected);
-  if (!pad) return;
-  const delta = gamepadCameraDelta(pad.axes?.[2] || 0, pad.axes?.[3] || 0, dt);
-  cameraRig.yaw += delta.yaw;
-  cameraRig.pitch = clampCameraPitch(cameraRig.pitch + delta.pitch);
 }
 function getPlayerHeadWorldPosition(root) {
   root.updateMatrixWorld(true);
@@ -790,7 +751,6 @@ function animate() {
   const dt = Math.min(.05, clock.getDelta());
   const elapsed = clock.elapsedTime;
   const me = state.players.get(state.playerId);
-  updateGamepadCamera(dt);
   for (const [id, record] of state.players) {
     const root = record.root;
     const target = root.userData.target;
@@ -807,8 +767,7 @@ function animate() {
         const velocityYaw = characterFacingYaw(record.data.velocityX, record.data.velocityZ)
           ?? characterFacingYaw(dx, dz, .02);
         if (velocityYaw !== null) {
-          const difference = Math.atan2(Math.sin(velocityYaw - visual.rotation.y), Math.cos(velocityYaw - visual.rotation.y));
-          visual.rotation.y += difference * (1 - Math.exp(-dt * 12));
+          visual.rotation.y = velocityYaw;
         }
         visual.position.y = 0;
         visual.rotation.z = THREE.MathUtils.damp(visual.rotation.z, 0, 9, dt);

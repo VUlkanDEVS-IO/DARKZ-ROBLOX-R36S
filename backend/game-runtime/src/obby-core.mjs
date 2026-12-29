@@ -29,27 +29,10 @@ export function applyObbyInput(player, input, nowMs) {
   const inputMagnitude = Math.min(1, directionMagnitude);
   const targetSpeed = inputMagnitude * OBBY_WALK_SPEED;
   const previous = player.position || { ...OBBY_SPAWN };
-  let velocityX = Number(player.velocityX || 0);
-  let velocityZ = Number(player.velocityZ || 0);
-  const currentSpeed = Math.hypot(velocityX, velocityZ);
-
-  // Ease only the speed. Steering direction changes immediately, so the avatar
-  // follows the stick/WASD path instead of behaving like a car with a turn radius.
-  const acceleration = targetSpeed < .01 ? 112 : 96;
-  const speed = currentSpeed < targetSpeed
-    ? Math.min(targetSpeed, currentSpeed + acceleration * elapsed)
-    : Math.max(targetSpeed, currentSpeed - acceleration * elapsed);
-  if (directionMagnitude > .01) {
-    velocityX = axisX / directionMagnitude * speed;
-    velocityZ = axisZ / directionMagnitude * speed;
-  } else if (speed > .01 && currentSpeed > .01) {
-    const keepDirection = speed / currentSpeed;
-    velocityX *= keepDirection;
-    velocityZ *= keepDirection;
-  } else {
-    velocityX = 0;
-    velocityZ = 0;
-  }
+  // Crash 1-style platform movement: direct directional response, no vehicle-like inertia.
+  // The client sends camera-rail-relative input; server applies it immediately.
+  let velocityX = directionMagnitude > 0.01 ? axisX / directionMagnitude * targetSpeed : 0;
+  let velocityZ = directionMagnitude > 0.01 ? axisZ / directionMagnitude * targetSpeed : 0;
   const next = { x: previous.x + velocityX * elapsed, y: previous.y, z: previous.z + velocityZ * elapsed };
   let vy = Number(player.velocityY || 0);
   if (input.jump === true && player.grounded) { vy = 10.5; player.grounded = false; }

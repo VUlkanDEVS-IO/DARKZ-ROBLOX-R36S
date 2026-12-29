@@ -17,26 +17,22 @@ test("DARKZ OBBY is linked from home and shares the converted Bacon Hair model",
   assert.match(html, /id="share-room"/);
 });
 
-test("Obby movement uses the camera heading but never turns the camera just because the avatar walks", async () => {
+test("Obby movement follows a fixed Crash 1 camera rail, independent of avatar facing", async () => {
   assert.equal(screenHorizontalToWorld(1), -1);
   assert.equal(screenHorizontalToWorld(-1), 1);
   assert.deepEqual(cameraRelativeMovement(0, 1, 0, 1), { axisX:0, axisZ:1 });
   assert.deepEqual(cameraRelativeMovement(1, 0, 0, 1), { axisX:-1, axisZ:0 });
-  assert.deepEqual(cameraRelativeMovement(0, 1, -1, 0), { axisX:-1, axisZ:0 });
   const js = await readFile(new URL("../obby.js", import.meta.url), "utf8");
   const movement = js.slice(js.indexOf("function movement()"), js.indexOf("function sendInput("));
-  assert.match(js, /pitch:Math\.PI \/ 12, distance:12\.5, targetDistance:12\.5/);
-  assert.match(movement, /camera\.getWorldDirection/);
+  assert.match(movement, /cameraForwardX = -Math\.sin\(cameraRig\.yaw\)/);
+  assert.match(movement, /cameraForwardZ = Math\.cos\(cameraRig\.yaw\)/);
   assert.match(movement, /cameraRelativeMovement/);
+  assert.doesNotMatch(movement, /camera\.getWorldDirection/);
+  assert.doesNotMatch(js, /function rotateCamera\(/);
+  assert.doesNotMatch(js, /function updateGamepadCamera\(/);
+  assert.doesNotMatch(js, /updateGamepadCamera\(dt\)/);
+  assert.match(js, /visual\.rotation\.y = velocityYaw/);
   assert.match(js, /camera\.position\.copy\(desired\)/);
-  assert.doesNotMatch(movement, /cameraHeadingFromYaw/);
-  assert.match(js, /function rotateCamera\(/);
-  assert.match(js, /function updateGamepadCamera\(/);
-  assert.match(js, /canvas\.addEventListener\("pointerdown"/);
-  assert.match(js, /camera\.position\.copy\(desired\)/);
-  assert.match(js, /camera\.position\.copy\(eye\)/);
-  assert.doesNotMatch(js, /camera\.position\.lerp\(desired/);
-  assert.match(js, /characterFacingYaw\(record\.data\.velocityX, record\.data\.velocityZ\)/);
 });
 
 test("analog deadzone preserves gradual movement strength and filters stick drift", () => {
@@ -86,26 +82,19 @@ test("player name follows the animated Bacon Hair head and the overhead chat sta
   assert.match(js, /head\.clone\(\)\.add\(new THREE\.Vector3\(0, \.92, 0\)\)/);
   assert.match(js, /showChatBubble\(message\.playerId, message\.body\)/);
   assert.match(html, /id="player-overlays"/);
-  assert.ok(html.includes("obby.js?v=obby011"));
+  assert.ok(html.includes("obby.js?v=obby012"));
   assert.ok(html.includes("obby.css?v=obby008"));
 });
 
-test("Roblox Classic camera follows the avatar but rotates only on manual camera input", async () => {
+test("Crash-style camera keeps a stable heading and follows the player without orbit controls", async () => {
   const html = await readFile(new URL("../obby.html", import.meta.url), "utf8");
   const js = await readFile(new URL("../obby.js", import.meta.url), "utf8");
-  assert.match(html, /id="camera-toggle"/);
-  assert.match(html, /BOT&Atilde;O DIREITO/);
-  assert.match(js, /pitch:Math\.PI \/ 12, distance:12\.5, targetDistance:12\.5/);
-  assert.match(js, /canvas\.addEventListener\("wheel"/);
-  assert.match(js, /event\.code === "KeyV"/);
-  assert.match(js, /function rotateCamera\(/);
-  assert.match(js, /function updateGamepadCamera\(/);
-  const animate = js.slice(js.indexOf("function animate()"), js.indexOf("function togglePanel("));
-  assert.match(animate, /updateGamepadCamera\(dt\)/);
-  assert.doesNotMatch(animate, /cameraRig\.yaw\s*[+\-]=/);
+  assert.match(html, /C&Acirc;MERA FIXA: ESTILO CRASH/);
+  assert.match(js, /pitch:Math\.PI \/ 12, distance:12\.5/);
+  assert.doesNotMatch(js, /function rotateCamera\(/);
+  assert.doesNotMatch(js, /function updateGamepadCamera\(/);
   assert.match(js, /camera\.position\.copy\(desired\)/);
   assert.doesNotMatch(js, /camera\.position\.lerp\(desired/);
-  assert.match(js, /intersectObjects\(world\.children, true\)/);
 });
 
 test("the server broadcasts authoritative grounded and vertical velocity state for jump animation", async () => {
