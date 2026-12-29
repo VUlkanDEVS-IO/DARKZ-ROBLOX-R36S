@@ -3,21 +3,22 @@ import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/
 import { clone as cloneSkinned } from "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/utils/SkeletonUtils.js";
 import { characterFacingYaw, clampCameraDistance, clampCameraPitch, isFirstPersonCamera, gamepadCameraDelta } from "./obby-camera.mjs?v=obby026";
 import { applyRadialDeadzone } from "./obby-controls.mjs?v=obby026";
-import { buildObbyWorld, updateObbyWorld } from "./obby-world.mjs";
+import { buildObbyWorld, updateObbyWorld } from "./obby-world.mjs?v=obby037";
 
 const $ = selector => document.querySelector(selector);
 const config = window.DARKZ_CONFIG || {};
 const tokenKey = config.API_TOKEN_STORAGE_KEY || "darkzblox.api.access.v1";
 const apiBase = String(config.API_BASE_URL || "").replace(/\/+$/, "");
 const params = new URLSearchParams(location.search);
-const roomId = (params.get("room") || makeRoomId()).slice(0, 64);
-if (!params.get("room")) history.replaceState(null, "", location.pathname + "?room=" + encodeURIComponent(roomId));
+let roomId = params.get("lobby") === "1" ? "" : String(params.get("room") || "").slice(0, 64);
+let lobbyHeartbeat = 0;
+let activeSocialPad = -1;
 
 const state = {
   connection:null, connected:false, playerId:"", players:new Map(), keys:new Set(),
   axisX:0, axisZ:0, movePointerActive:false, jumpQueued:false, localVerticalVelocity:0, localVelocityX:0, localVelocityZ:0, lastSend:0, chatOpen:false, playersOpen:false,
   model:null, modelAnimations:[], modelFit:null, mixers:new Map(), chatBubbles:new Map(),
-  friends:new Set(), incomingFriends:new Set(), outgoingFriends:new Set(),
+  friends:new Set(), friendProfiles:[], incomingFriends:new Set(), outgoingFriends:new Set(),
   toastTimer:0, pointerId:null, activeGamepadIndex:null
 };
 
@@ -38,7 +39,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
-scene.add(new THREE.HemisphereLight(0xbfeeff, 0x25322c, 2));
+scene.add(new THREE.HemisphereLight(0xbfeeff, 0x4c8059, 2.15));
 const sun = new THREE.DirectionalLight(0xfff0cf, 3.1);
 sun.position.set(-12, 25, -8);
 sun.castShadow = !lowPower;
@@ -177,15 +178,25 @@ function makeCharacterAnimations(model) {
     makePoseTrack(findCharacterBone(model, "Spine2_"), axisX, [0, -.18, -.14, 0], jumpTimes)
   );
   const jumpClip = new THREE.AnimationClip("DARKZ_Jump", .72, jumpTracks);
+  const fallTracks = tracks(
+    makePoseTrack(findCharacterBone(model, "LeftArm_"), axisZ, [0, -.72, -.88], [0,.22,.7]),
+    makePoseTrack(findCharacterBone(model, "RightArm_"), axisZ, [0, .72, .88], [0,.22,.7]),
+    makePoseTrack(findCharacterBone(model, "LeftUpLeg_"), axisX, [0, -.12, -.2], [0,.22,.7]),
+    makePoseTrack(findCharacterBone(model, "RightUpLeg_"), axisX, [0, -.12, -.2], [0,.22,.7]),
+    makePoseTrack(findCharacterBone(model, "Spine2_"), axisX, [0, .08, .12], [0,.22,.7])
+  );
+  const fallClip = new THREE.AnimationClip("DARKZ_Fall", .7, fallTracks);
   const idle = mixer.clipAction(idleClip);
   const walk = mixer.clipAction(state.modelAnimations[0]);
   const jump = mixer.clipAction(jumpClip);
+  const fall = mixer.clipAction(fallClip);
   idle.setLoop(THREE.LoopRepeat, Infinity);
   walk.setLoop(THREE.LoopRepeat, Infinity);
   jump.setLoop(THREE.LoopOnce, 1);
   jump.clampWhenFinished = true;
+  fall.setLoop(THREE.LoopRepeat, Infinity);
   idle.play();
-  return { mixer, actions:{ idle, walk, jump }, current:"idle" };
+  return { mixer, actions:{ idle, walk, jump, fall }, current:"idle" };
 }
 function dampAngle(current, target, smoothing, dt) {
   const delta = Math.atan2(Math.sin(target - current), Math.cos(target - current));
@@ -211,6 +222,19 @@ function setCharacterAnimation(record, next) {
   else current.fadeIn(.14);
   animation.current = next;
 }
+
+const landingDust = new Set();
+function spawnLandingDust(position){
+  const geometry=new THREE.BufferGeometry(),points=[];
+  for(let i=0;i<18;i++){const a=i*Math.PI*2/18,r=.28+(i%4)*.12;points.push(Math.cos(a)*r,.04+(i%3)*.025,Math.sin(a)*r);}
+  geometry.setAttribute("position",new THREE.Float32BufferAttribute(points,3));
+  const material=new THREE.PointsMaterial({color:0xd8e8d5,size:.16,transparent:true,opacity:.72,depthWrite:false});
+  const dust=new THREE.Points(geometry,material);dust.position.set(position.x,position.y+.06,position.z);dust.userData.age=0;playerLayer.add(dust);landingDust.add(dust);
+}
+function updateLandingDust(dt){
+  for(const dust of landingDust){dust.userData.age+=dt;const age=dust.userData.age;if(age>=.62){playerLayer.remove(dust);dust.geometry.dispose();dust.material.dispose();landingDust.delete(dust);continue;}dust.scale.setScalar(1+age*1.8);dust.material.opacity=.72*(1-age/.62);dust.position.y+=dt*.16;}
+}
+
 function makePlaceholder() {
   const group = new THREE.Group();
   const torso = new THREE.Mesh(
@@ -360,10 +384,135 @@ async function friendApi(path, body) {
   return result;
 }
 
+async function lobbyApi(path, body) {
+  const token = authToken();
+  const base = String(config.GAME_API_BASE_URL || "");
+  if (!token) throw new Error("Entre na sua conta DARK LOGIN para jogar online.");
+  if (!base) throw new Error("Servidor do lobby não configurado.");
+  const response = await fetch(base + path, {
+    method:body ? "POST" : "GET",
+    headers:{ Authorization:"Bearer " + token, ...(body ? { "Content-Type":"application/json" } : {}) },
+    body:body ? JSON.stringify(body) : undefined,
+    cache:"no-store"
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) { const error = new Error(result.error || "Falha ao acessar o lobby."); error.status = response.status; throw error; }
+  return result;
+}
+
+function lobbyMessage(message, error = false) {
+  const node = $("#lobby-status");
+  if (!node) return;
+  node.textContent = message;
+  node.classList.toggle("is-error", error);
+}
+
+async function refreshLobbyList() {
+  const list = $("#lobby-list");
+  if (!list) return;
+  list.replaceChildren();
+  try {
+    const result = await lobbyApi("/api/lobbies");
+    const rooms = Array.isArray(result.lobbies) ? result.lobbies : [];
+    if (!rooms.length) {
+      const empty = document.createElement("p");
+      empty.className = "lobby-empty";
+      empty.textContent = "Nenhuma partida pública agora. Crie uma sala e chame seus amigos!";
+      list.append(empty);
+      return;
+    }
+    for (const room of rooms) {
+      const item = document.createElement("article");
+      item.className = "lobby-room";
+      const info = document.createElement("div");
+      const name = document.createElement("strong");
+      name.textContent = room.name || "Sala DARKZ OBBY";
+      const meta = document.createElement("small");
+      meta.textContent = "Anfitrião: " + (room.owner_username || "Jogador") + " · " + Number(room.players || 0) + "/4 jogadores";
+      info.append(name, meta);
+      const join = document.createElement("button");
+      join.type = "button";
+      join.textContent = "ENTRAR";
+      join.addEventListener("click", () => void joinLobby(room.id));
+      item.append(info, join);
+      list.append(item);
+    }
+  } catch (error) {
+    lobbyMessage(error.message, true);
+  }
+}
+
+async function joinLobby(id, alreadyMember = false) {
+  try {
+    lobbyMessage("ENTRANDO NA PARTIDA...");
+    if (!alreadyMember) await lobbyApi("/api/lobbies/" + encodeURIComponent(id) + "/join", {});
+    if (state.connection && roomId !== String(id)) {
+      try { state.connection.close(); } catch {}
+      state.connection = null;
+      state.connected = false;
+    }
+    roomId = String(id);
+    if (lobbyHeartbeat) window.clearInterval(lobbyHeartbeat);
+    lobbyHeartbeat = window.setInterval(() => {
+      void lobbyApi("/api/lobbies/" + encodeURIComponent(roomId) + "/ping", {}).catch(() => {});
+    }, 30000);
+    history.replaceState(null, "", location.pathname + "?room=" + encodeURIComponent(roomId));
+    $("#lobby-screen").hidden = true;
+    await connect();
+  } catch (error) {
+    lobbyMessage(error.message, true);
+  }
+}
+
+async function createLobby(visibility) {
+  try {
+    lobbyMessage("CRIANDO SALA...");
+    const maxPlayers = Math.max(1, Math.min(4, Number($("#pad-player-limit")?.value || 4)));
+    const result = await lobbyApi("/api/lobbies", { name:"DARKZ OBBY", visibility, maxPlayers });
+    await joinLobby(result.roomId, true);
+  } catch (error) {
+    lobbyMessage(error.message, true);
+  }
+}
+
+async function openLobby() {
+  $("#lobby-screen").hidden = true;
+  // One shared room makes the spawn island the public social lobby.
+  if (!roomId) roomId = "darkz-social-lobby";
+  if (!state.connected) {
+    let waitTimer = 0;
+    const waitForServer = new Promise(resolve => {
+      waitTimer = window.setTimeout(() => {
+        status("Servidor demorou para responder. A experiencia continuara em modo de espera.");
+        resolve();
+      }, 10000);
+    });
+    try {
+      await Promise.race([connect(), waitForServer]);
+    } finally {
+      window.clearTimeout(waitTimer);
+    }
+  }
+}
+
+async function returnToLobby() {
+  try { if (roomId) await lobbyApi("/api/lobbies/" + encodeURIComponent(roomId) + "/leave", {}); } catch {}
+  try { state.connection?.close(); } catch {}
+  state.connection = null;
+  state.connected = false;
+  roomId = "";
+  if (lobbyHeartbeat) window.clearInterval(lobbyHeartbeat);
+  lobbyHeartbeat = 0;
+  history.replaceState(null, "", location.pathname);
+  $("#obby-menu").hidden = true;
+  await openLobby();
+}
+
 async function refreshFriendState(showError = false) {
   try {
     const result = await friendApi("/api/friends");
-    state.friends = new Set((result.friends || []).map(friend => String(friend.username).toLowerCase()));
+    state.friendProfiles = Array.isArray(result.friends) ? result.friends : [];
+    state.friends = new Set(state.friendProfiles.map(friend => String(friend.username).toLowerCase()));
     state.incomingFriends = new Set((result.incoming_requests || []).map(friend => String(friend.username).toLowerCase()));
     state.outgoingFriends = new Set((result.outgoing_requests || []).map(friend => String(friend.username).toLowerCase()));
     renderPlayers();
@@ -660,6 +809,8 @@ function updateCamera(player, dt) {
   const distance = clampCameraDistance(cameraRig.distance);
   let safeDistance = distance;
   const ray = new THREE.Raycaster(focus, offsetDirection, 0, distance);
+  // Give Three.js the active camera when traversing world sprites during collision checks.
+  ray.camera = camera;
   const hits = ray.intersectObjects(world.children, true);
   if (hits.length) {
     const obstacle = hits.find(hit => hit.distance > .42);
@@ -789,14 +940,45 @@ function updateOfflinePlayer(dt) {
   record.root.userData.groundY = 0;
 }
 
+
+function updateSocialPads(localPlayer) {
+  const pads = worldVisuals.socialPads || [];
+  if (!pads.length) return;
+  let occupiedPad = -1;
+  for (const pad of pads) {
+    let count = 0;
+    for (const record of state.players.values()) {
+      const pos = record.root.position;
+      if (Math.abs(pos.x - pad.position.x) < 1.48 && Math.abs(pos.z - pad.position.z) < 1.38) count++;
+    }
+    pad.userData.count = count;
+    const canvas = pad.children[3]?.material?.map?.image;
+    if (canvas) {
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0,0,512,160);ctx.fillStyle="#10392c";ctx.fillRect(0,0,512,160);
+      ctx.strokeStyle="#9cffc0";ctx.lineWidth=8;ctx.strokeRect(5,5,502,150);
+      ctx.fillStyle="#eaffef";ctx.font="bold 58px Arial";ctx.textAlign="center";
+      ctx.fillText(count+" / 4",256,70);ctx.font="bold 24px Arial";ctx.fillStyle="#a9efc2";
+      ctx.fillText("PISAR PARA ENTRAR",256,118);pad.children[3].material.map.needsUpdate=true;
+    }
+    if (localPlayer && Math.abs(localPlayer.root.position.x-pad.position.x)<1.48 && Math.abs(localPlayer.root.position.z-pad.position.z)<1.38) occupiedPad=pad.userData.padIndex;
+  }
+  if (occupiedPad !== activeSocialPad) {
+    activeSocialPad = occupiedPad;
+    if (occupiedPad >= 0) openSocialModal("pad-modal");
+    else if (!$("#pad-modal").hidden) closeSocialModal("pad-modal");
+  }
+}
+
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(.05, clock.getDelta());
   const elapsed = clock.elapsedTime;
-  updateObbyWorld(worldVisuals, elapsed);
   updateGamepadCamera(dt);
   updateOfflinePlayer(dt);
   const me = state.players.get(state.playerId);
+  updateObbyWorld(worldVisuals, elapsed, me?.root?.position || null);
+  updateSocialPads(me);
   for (const [id, record] of state.players) {
     const root = record.root;
     const target = root.userData.target;
@@ -842,7 +1024,11 @@ function animate() {
       }
     }
     const grounded = record.data.grounded !== false;
-    setCharacterAnimation(record, !grounded ? "jump" : moving ? "walk" : "idle");
+    const wasGrounded = root.userData.wasGrounded !== false;
+    if (!wasGrounded && grounded) spawnLandingDust(root.position);
+    root.userData.wasGrounded = grounded;
+    const animationState = grounded ? (moving ? "walk" : "idle") : (velocityY < -.8 ? "fall" : "jump");
+    setCharacterAnimation(record, animationState);
     const animation = root.userData.animation;
     if (animation?.actions.walk) {
       // Keep foot cadence proportional to authoritative speed, including sprint.
@@ -870,6 +1056,7 @@ function animate() {
   }
   cameraRig.distance += (cameraRig.targetDistance - cameraRig.distance) * (1 - Math.exp(-dt * 10));
   if (me) updateCamera(me, dt);
+  updateLandingDust(dt);
   updatePlayerOverlays();
   for (const [id, bubble] of state.chatBubbles) {
     const remaining = bubble.expires - performance.now();
@@ -921,11 +1108,38 @@ function dismissLoadingScreen() {
   window.setTimeout(() => { screen.hidden = true; }, 280);
 }
 
+function openSocialModal(id) {
+  document.exitPointerLock?.();
+  const modal = $("#" + id);
+  if (modal) modal.hidden = false;
+}
+function closeSocialModal(id) {
+  const modal = $("#" + id);
+  if (modal) modal.hidden = true;
+  $("#obby-canvas")?.focus({preventScroll:true});
+}
 function bindUI() {
   $("#obby-loading-close")?.addEventListener("click", dismissLoadingScreen);
-  $("#chat-toggle").addEventListener("click", () => togglePanel("chat-panel"));
+  $("#lobby-refresh")?.addEventListener("click", () => void refreshLobbyList());
+  $("#daily-open")?.addEventListener("click", () => openSocialModal("daily-modal"));
+  $("#store-open")?.addEventListener("click", () => openSocialModal("store-modal"));
+  document.querySelectorAll('[data-shop-filter]').forEach(button => button.addEventListener('click', () => {
+    document.querySelectorAll('[data-shop-filter]').forEach(item => item.classList.toggle('selected', item === button));
+    const filter = button.dataset.shopFilter;
+    document.querySelectorAll('.store-item').forEach(item => { item.hidden = filter !== 'all' && item.dataset.shopCategory !== filter; });
+  }));
+  document.querySelectorAll('[data-shop-item]').forEach(button => button.addEventListener('click', () => toast(button.dataset.shopItem + ': pr�via do item. Compras ainda n�o est�o ativadas.')));
+  $("#daily-claim")?.addEventListener("click", () => toast("Recompensa diária em breve!"));
+  document.querySelectorAll("[data-modal-close]").forEach(button => button.addEventListener("click", () => closeSocialModal(button.dataset.modalClose)));
+  document.querySelectorAll(".social-modal").forEach(modal => modal.addEventListener("pointerdown", event => { if (event.target === modal) closeSocialModal(modal.id); }));
+  document.querySelectorAll("[data-visibility]").forEach(button => button.addEventListener("click", () => { document.querySelectorAll("[data-visibility]").forEach(item => item.classList.toggle("selected", item === button)); }));
+  $("#pad-start")?.addEventListener("click", () => { const visibility = document.querySelector("[data-visibility].selected")?.dataset.visibility || "public"; closeSocialModal("pad-modal"); void createLobby(visibility); });
+  $("#lobby-create-public")?.addEventListener("click", () => void createLobby("public"));
+  $("#lobby-create-friends")?.addEventListener("click", () => void createLobby("friends"));
+  $("#menu-lobby")?.addEventListener("click", () => void returnToLobby());
+  $("#chat-toggle")?.addEventListener("click", () => togglePanel("chat-panel"));
   $("#players-toggle").addEventListener("click", () => togglePanel("players-panel"));
-  $("#share-room").addEventListener("click", copyInvite);
+  $("#share-room")?.addEventListener("click", copyInvite);
   $("#invite-friend").addEventListener("click", copyInvite);
   $("#menu-toggle").addEventListener("click", () => $("#obby-menu").hidden = false);
   $("#resume-game").addEventListener("click", () => $("#obby-menu").hidden = true);
@@ -1023,21 +1237,13 @@ async function main() {
   bindUI();
   resize();
   void refreshFriendState();
-  animate();
-  try {
-    await loadBacon();
-  } catch (error) {
-    console.error("[DARKZ OBBY] Bacon Hair GLB failed", error);
-    toast("Não foi possível carregar o modelo Bacon Hair 3D.");
-  }
 
-  // Always render the local avatar, even before authentication or if the
-  // multiplayer socket cannot connect. The server welcome replaces this
-  // temporary preview with the authoritative player record.
+  // Put a controllable local player in the world immediately. Neither the
+  // avatar download nor the multiplayer server is allowed to block play.
   state.playerId = "local-preview";
-  upsertPlayer({
+  const previewData = {
     id:state.playerId,
-    username:"Você",
+    username:"Voc?",
     position:{ x:0, y:0, z:0 },
     velocityX:0,
     velocityY:0,
@@ -1045,13 +1251,59 @@ async function main() {
     grounded:true,
     checkpoint:0,
     completed:false
-  }, false);
+  };
+  upsertPlayer(previewData, false);
   renderPlayers();
+  animate();
 
-  await connect();
-
+  // Dismiss the loading cover quickly; the world and local controls are live.
   window.setTimeout(dismissLoadingScreen, Math.max(0, 650 - (performance.now() - loadingStartedAt)));
+
+  // Load Bacon Hair in the background and upgrade any players already present.
+  void loadBacon().then(() => {
+    const entries = [...state.players.values()].map(record => record.data);
+    for (const [id, record] of state.players) {
+      playerLayer.remove(record.root);
+      const mixer = state.mixers.get(id);
+      if (mixer) mixer.stopAllAction();
+      record.root.userData.nameLabel?.remove();
+      state.mixers.delete(id);
+      state.players.delete(id);
+    }
+    for (const data of entries) upsertPlayer(data, false);
+    renderPlayers();
+  }).catch(error => {
+    console.error("[DARKZ OBBY] Bacon Hair GLB failed", error);
+    toast("N?o foi poss?vel carregar o Bacon Hair. Voc? ainda pode jogar com o avatar tempor?rio.");
+  });
+
+  // Online join is deliberately detached from startup. A slow API or socket
+  // must never freeze local movement, camera rendering, or the loading screen.
+  void (async () => {
+    if (roomId) {
+      try {
+        await lobbyApi("/api/lobbies/" + encodeURIComponent(roomId) + "/join", {});
+        if (lobbyHeartbeat) window.clearInterval(lobbyHeartbeat);
+        lobbyHeartbeat = window.setInterval(() => {
+          void lobbyApi("/api/lobbies/" + encodeURIComponent(roomId) + "/ping", {}).catch(() => {});
+        }, 30000);
+      } catch (error) {
+        // Legacy shared-lobby IDs are not stored as private lobby records.
+        if (error.status !== 404 || roomId.startsWith("lb-")) {
+          status(error.message || "N?o foi poss?vel entrar no lobby.");
+          return;
+        }
+      }
+      await connect();
+    } else {
+      await openLobby();
+    }
+  })().catch(error => {
+    console.error("[DARKZ OBBY] Online connection failed", error);
+    status(error.message || "Servidor indispon?vel. Voc? pode continuar no modo local.");
+  });
 }
+
 function makeRoomId() {
   const bytes = crypto.getRandomValues(new Uint8Array(5));
   return [...bytes].map(value => value.toString(16).padStart(2, "0")).join("");
@@ -1060,4 +1312,5 @@ function makeRoomId() {
 main().catch(error => {
   console.error(error);
   status(error.message || "Erro ao iniciar o Obby.");
+  dismissLoadingScreen();
 });
