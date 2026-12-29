@@ -102,7 +102,7 @@ async function start() {
   const host = $('#avatar-canvas-wrap');
   if (!host || renderer) { active = true; if (!raf) animate(); resize(); return; }
   try {
-    status('Carregando personagem 3Dâ€¦');
+    status('Carregando personagem 3D…');
     const [THREE, loaderModule] = await Promise.all([import(THREE_URL), import(LOADER_URL)]);
     window.__darkzThree = THREE;
     const { GLTFLoader } = loaderModule;
@@ -130,12 +130,12 @@ async function start() {
     // Keep the first frame stable while fitting; play the rig only after its bounds are known.
     if (gltf.animations?.length) { mixer = new THREE.AnimationMixer(model); const action = mixer.clipAction(gltf.animations[0]); action.play(); mixer.update(0); }
     fitModel(); resize();
-    status('BACON HAIR â€¢ PERSONAGEM 3D PRONTO');
+    status('BACON HAIR • PERSONAGEM 3D PRONTO');
     active = true; animate();
   } catch (err) {
     console.error('[DARKZ Avatar]', err);
-    status('NÃ£o foi possÃ­vel carregar o modelo 3D. Verifique WebGL e conexÃ£o.', true);
-    const fallback = document.createElement('div'); fallback.className = 'avatar-model-fallback'; fallback.textContent = '3D indisponÃ­vel'; host.replaceChildren(fallback);
+    status('Não foi possível carregar o modelo 3D. Verifique WebGL e conexão.', true);
+    const fallback = document.createElement('div'); fallback.className = 'avatar-model-fallback'; fallback.textContent = '3D indisponível'; host.replaceChildren(fallback);
   }
 }
 function activate() { active = true; start(); }
@@ -150,13 +150,13 @@ function init() {
     const empty = $('#avatar-category-empty');
     const show = category === 'all' || category === 'hair';
     item.hidden = !show; empty.hidden = show;
-    if (!show) empty.textContent = `Ainda nÃ£o hÃ¡ itens de ${button.textContent.trim().toLowerCase()} no inventÃ¡rio.`;
+    if (!show) empty.textContent = `Ainda não há itens de ${button.textContent.trim().toLowerCase()} no inventário.`;
   });
   $('#avatar-item-search')?.addEventListener('input', (event) => { const card = $('#avatar-bacon-item'); if (card) card.hidden = !'bacon hair'.includes(event.target.value.trim().toLowerCase()); });
   $('#avatar-bacon-item')?.addEventListener('click', () => {
     $('#avatar-bacon-item').classList.add('is-equipped');
     $('#avatar-equipped-label').textContent = 'Equipado';
-    status('BACON HAIR â€¢ EQUIPADO');
+    status('BACON HAIR • EQUIPADO');
   });
   wrap.addEventListener('pointerdown', (event) => { dragging = true; pointerX = event.clientX; wrap.setPointerCapture?.(event.pointerId); });
   wrap.addEventListener('pointermove', (event) => { if (!dragging || !model) return; rotation += (event.clientX - pointerX) * 0.012; pointerX = event.clientX; });
