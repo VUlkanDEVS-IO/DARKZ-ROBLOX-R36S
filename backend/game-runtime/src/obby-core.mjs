@@ -1,7 +1,10 @@
-﻿export const OBBY_SLUG = "darkz-obby";
+export const OBBY_SLUG = "darkz-obby";
 export const OBBY_PROJECT_ID = "00000000-0000-4000-8000-000000000001";
 export const OBBY_SPAWN = Object.freeze({ x: 0, y: 0, z: 0 });
-export const OBBY_WALK_SPEED = 16;
+export const OBBY_WALK_SPEED = 6;
+export const OBBY_RUN_SPEED = 10;
+export const OBBY_JUMP_SPEED = 8;
+export const OBBY_GRAVITY = 20;
 export const OBBY_PLATFORMS = Object.freeze([
   {id:"start",x:0,y:0,z:0,w:16,d:14},
   {id:"jump-a",x:0,y:.5,z:15,w:7,d:7},
@@ -48,13 +51,14 @@ export function createObbyPlayer(userId,username,now=Date.now()){
 export function applyObbyInput(player,input,nowMs){
   const elapsed=clamp((nowMs-Number(player.lastInputAt||nowMs))/1000,0,.05);
   const axisX=clamp(Number(input.axisX)||0,-1,1),axisZ=clamp(Number(input.axisZ)||0,-1,1);
-  const magnitude=Math.hypot(axisX,axisZ),inputMagnitude=Math.min(1,magnitude),speed=inputMagnitude*OBBY_WALK_SPEED;
+  const magnitude=Math.hypot(axisX,axisZ),inputMagnitude=Math.min(1,magnitude);
+  const speed=inputMagnitude*(input.sprint===true?OBBY_RUN_SPEED:OBBY_WALK_SPEED);
   const previous=player.position||{...OBBY_SPAWN};
   const velocityX=magnitude>.01?axisX/magnitude*speed:0,velocityZ=magnitude>.01?axisZ/magnitude*speed:0;
   const next={x:previous.x+velocityX*elapsed,y:previous.y,z:previous.z+velocityZ*elapsed};
   let vy=Number(player.velocityY||0);
-  if(input.jump===true&&player.grounded){vy=10.5;player.grounded=false;}
-  vy=Math.max(-32,vy-24*elapsed);next.y=previous.y+vy*elapsed;
+  if(input.jump===true&&player.grounded){vy=OBBY_JUMP_SPEED;player.grounded=false;}
+  vy=Math.max(-32,vy-OBBY_GRAVITY*elapsed);next.y=previous.y+vy*elapsed;
   let landed=null;
   for(const platform of OBBY_PLATFORMS){
     if(previous.y>=platform.y-.03&&next.y<=platform.y&&inside(next.x,next.z,platform)&&(!landed||platform.y>landed.y))landed=platform;

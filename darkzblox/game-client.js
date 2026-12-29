@@ -79,11 +79,12 @@
       },
       ready: () => send({ type: "ready" }),
       ping: () => send({ type: "ping" }),
-      input: (axisX, axisZ, jump = false) => send({
+      input: (axisX, axisZ, jump = false, sprint = false) => send({
         type: "input",
         axisX: Math.max(-1, Math.min(1, Number(axisX) || 0)),
         axisZ: Math.max(-1, Math.min(1, Number(axisZ) || 0)),
         jump: jump === true,
+        sprint: sprint === true,
       }),
       chat: body => send({ type: "chat", body: String(body || "").slice(0, 180) }),
       sendToServer: (channel, payload) => send({ type: "script", channel: String(channel), payload: payload ?? null }),

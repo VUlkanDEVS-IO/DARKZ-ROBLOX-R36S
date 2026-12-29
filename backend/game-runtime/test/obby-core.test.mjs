@@ -1,6 +1,6 @@
-﻿import test from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
-import { OBBY_SLUG, OBBY_PROJECT_ID, OBBY_PLATFORMS, OBBY_WALK_SPEED, createObbyPlayer, applyObbyInput, publicObbyPlayer } from "../src/obby-core.mjs";
+import { OBBY_SLUG, OBBY_PROJECT_ID, OBBY_PLATFORMS, OBBY_WALK_SPEED, OBBY_RUN_SPEED, createObbyPlayer, applyObbyInput, publicObbyPlayer } from "../src/obby-core.mjs";
 
 test("Obby is a stable authenticated room identity with a bounded course", () => {
   assert.equal(OBBY_SLUG, "darkz-obby");
@@ -113,11 +113,24 @@ test("Obby diagonal movement never exceeds the full movement speed", () => {
   assert.ok(Math.hypot(player.velocityX, player.velocityZ) <= OBBY_WALK_SPEED + 1e-9);
 });
 
-test("Obby uses the Roblox default Humanoid walking speed", () => {
+test("Obby walk speed matches the DARKZ 3D reference walk speed", () => {
   const player = createObbyPlayer("slow", "careful_player", 1000);
   for (let frame = 1; frame <= 15; frame++) {
     applyObbyInput(player, { axisX:1, axisZ:0 }, 1000 + frame * 50);
   }
   assert.ok(player.velocityX <= OBBY_WALK_SPEED + 1e-9);
   assert.ok(player.position.x <= OBBY_WALK_SPEED * .75 + 1e-9, "a short lateral input should remain bounded by default Humanoid speed");
+});
+
+
+test("Obby reference movement uses 6 walk, 10 sprint, 8 jump and gravity 20", () => {
+  const walk = createObbyPlayer("walk-ref", "walk_ref", 1000);
+  const run = createObbyPlayer("run-ref", "run_ref", 1000);
+  applyObbyInput(walk, { axisX:1, axisZ:0 }, 1050);
+  applyObbyInput(run, { axisX:1, axisZ:0, sprint:true }, 1050);
+  assert.equal(walk.velocityX, OBBY_WALK_SPEED);
+  assert.equal(run.velocityX, OBBY_RUN_SPEED);
+  const jumper = createObbyPlayer("jump-ref", "jump_ref", 1000);
+  applyObbyInput(jumper, { axisX:0, axisZ:0, jump:true }, 1050);
+  assert.ok(jumper.velocityY <= 8 && jumper.velocityY >= 7, "jump starts at 8 and gravity reduces it during the frame");
 });

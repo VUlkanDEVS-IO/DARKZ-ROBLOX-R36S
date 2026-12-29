@@ -1,4 +1,4 @@
-﻿import * as THREE from "three";
+import * as THREE from "three";
 import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/utils/SkeletonUtils.js";
 import { cameraRelativeMovement, characterFacingYaw, clampCameraDistance, isFirstPersonCamera } from "./obby-camera.mjs";
@@ -25,8 +25,8 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x68b9ed);
 scene.fog = new THREE.Fog(0x68b9ed, 95, 230);
 const camera = new THREE.PerspectiveCamera(68, 1, .08, 260);
-const cameraRig = { yaw:0, pitch:Math.PI / 12, distance:12.5, targetDistance:12.5, firstPerson:false, altLock:false, dragging:false, pointerId:null, lastX:0, lastY:0 };
-camera.position.set(0, 4.2, -13.5);
+const cameraRig = { yaw:0, pitch:.18, distance:8, targetDistance:8, firstPerson:false, altLock:false, dragging:false, pointerId:null, lastX:0, lastY:0 };
+camera.position.set(0, 4.2, 13.5);
 camera.lookAt(0, .8, 5);
 const lowPower = window.innerWidth <= 800 || (navigator.deviceMemory && navigator.deviceMemory <= 2);
 const renderer = new THREE.WebGLRenderer({
@@ -553,10 +553,9 @@ function movement() {
     z = state.axisZ;
   }
   const filtered = applyRadialDeadzone(x, z, .1);
-  // Crash 1: directional input stays aligned to the fixed camera rail.
-  // Turning the avatar never rotates the control axes or camera heading.
+  // Match the DARKZ 3D reference: WASD is camera-relative, with normalized diagonals.
   const cameraForwardX = -Math.sin(cameraRig.yaw);
-  const cameraForwardZ = Math.cos(cameraRig.yaw);
+  const cameraForwardZ = -Math.cos(cameraRig.yaw);
   return cameraRelativeMovement(filtered.horizontal, filtered.forward, cameraForwardX, cameraForwardZ);
 }
 
@@ -564,7 +563,8 @@ function sendInput(now) {
   if (!state.connected || !state.connection || now - state.lastSend < 40) return;
   const input = movement();
   try {
-    state.connection.input(input.axisX, input.axisZ, state.jumpQueued);
+    const sprint = state.keys.has("ShiftLeft") || state.keys.has("ShiftRight");
+    state.connection.input(input.axisX, input.axisZ, state.jumpQueued, sprint);
     state.jumpQueued = false;
     state.lastSend = now;
   } catch {}
@@ -583,15 +583,16 @@ function updateCamera(player, dt) {
   const firstPerson = isFirstPersonCamera(cameraRig.distance);
   const focus = new THREE.Vector3(
     player.root.position.x,
-    player.root.position.y + (firstPerson ? 1.68 : 1.2),
+    player.root.position.y + (firstPerson ? 1.68 : 1.1),
     player.root.position.z
   );
   const cosPitch = Math.cos(cameraRig.pitch);
-  const offset = new THREE.Vector3(
-    Math.sin(cameraRig.yaw) * cosPitch,
-    Math.sin(cameraRig.pitch),
-    -Math.cos(cameraRig.yaw) * cosPitch
-  ).normalize();
+  const cameraOffset = new THREE.Vector3(
+    Math.sin(cameraRig.yaw) * cameraRig.distance * cosPitch,
+    3 + Math.sin(cameraRig.pitch) * cameraRig.distance,
+    Math.cos(cameraRig.yaw) * cameraRig.distance * cosPitch
+  );
+  const offset = cameraOffset.clone().normalize();
   const forward = offset.clone().negate();
   const localVisual = player.root.userData.visual;
   const localName = player.root.userData.nameLabel;
@@ -612,15 +613,14 @@ function updateCamera(player, dt) {
     const obstacle = hits.find(hit => hit.distance > .42);
     if (obstacle) safeDistance = Math.max(1.05, obstacle.distance - .35);
   }
-  const desired = focus.clone().addScaledVector(offset, safeDistance);
-  // Do not independently ease the camera position behind the subject. The Roblox
-  // ClassicCamera builds its CFrame directly from the Humanoid subject and zoom.
-  camera.position.copy(desired);
+  const desired = focus.clone().addScaledVector(cameraOffset, safeDistance / Math.max(cameraRig.distance, .5));
+  // Match the reference camera: smoothly follow the subject, then look at its focus point.
+  camera.position.lerp(desired, 1 - Math.exp(-7 * dt));
   camera.lookAt(focus);
 }
 function toggleFirstPerson() {
   cameraRig.firstPerson = !cameraRig.firstPerson;
-  cameraRig.targetDistance = cameraRig.firstPerson ? .5 : 12.5;
+  cameraRig.targetDistance = cameraRig.firstPerson ? .5 : 8;
   const button = $("#camera-toggle");
   if (button) {
     button.classList.toggle("active", cameraRig.firstPerson);
@@ -631,8 +631,15 @@ function bindCameraControls() {
   const canvas = $("#obby-canvas");
   canvas.style.touchAction = "none";
   canvas.addEventListener("contextmenu", event => event.preventDefault());
-  // Crash 1 camera is authored on a stable rail: the player can turn freely,
-  // but camera yaw/pitch do not orbit with mouse, touch, or the right stick.
+  // Match the reference prototype's pointer-lock mouse look.
+  canvas.addEventListener("click", () => {
+    if (!cameraRig.firstPerson && document.pointerLockElement !== canvas) canvas.requestPointerLock?.();
+  });
+  document.addEventListener("mousemove", event => {
+    if (document.pointerLockElement !== canvas) return;
+    cameraRig.yaw -= event.movementX * .0024;
+    cameraRig.pitch = THREE.MathUtils.clamp(cameraRig.pitch + event.movementY * .0018, -.15, .75);
+  });
   canvas.addEventListener("wheel", event => {
     event.preventDefault();
     cameraRig.targetDistance = clampCameraDistance(cameraRig.targetDistance + event.deltaY * .012);

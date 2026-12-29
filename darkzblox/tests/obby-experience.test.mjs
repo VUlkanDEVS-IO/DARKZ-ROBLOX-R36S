@@ -1,4 +1,4 @@
-﻿import test from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { applyRadialDeadzone, screenHorizontalToWorld } from "../obby-controls.mjs";
@@ -20,22 +20,24 @@ test("DARKZ OBBY is linked from home and shares the converted Bacon Hair model",
   assert.match(html, /id="share-room"/);
 });
 
-test("Obby movement follows a fixed Crash 1 camera rail, independent of avatar facing", async () => {
+test("Obby movement follows the DARKZ 3D camera-relative reference", async () => {
   assert.equal(screenHorizontalToWorld(1), -1);
   assert.equal(screenHorizontalToWorld(-1), 1);
-  assert.deepEqual(cameraRelativeMovement(0, 1, 0, 1), { axisX:0, axisZ:1 });
-  assert.deepEqual(cameraRelativeMovement(1, 0, 0, 1), { axisX:-1, axisZ:0 });
+  assert.deepEqual(cameraRelativeMovement(0, 1, 0, -1), { axisX:0, axisZ:-1 });
+  assert.deepEqual(cameraRelativeMovement(1, 0, 0, -1), { axisX:1, axisZ:0 });
   const js = await readFile(new URL("../obby.js", import.meta.url), "utf8");
   const movement = js.slice(js.indexOf("function movement()"), js.indexOf("function sendInput("));
   assert.match(movement, /cameraForwardX = -Math\.sin\(cameraRig\.yaw\)/);
-  assert.match(movement, /cameraForwardZ = Math\.cos\(cameraRig\.yaw\)/);
+  assert.match(movement, /cameraForwardZ = -Math\.cos\(cameraRig\.yaw\)/);
   assert.match(movement, /cameraRelativeMovement/);
+  assert.match(js, /state.keys.has\("ShiftLeft"\).*state.connection.input/s);
+  assert.match(js, /cameraOffset = new THREE\.Vector3/);
   assert.doesNotMatch(movement, /camera\.getWorldDirection/);
   assert.doesNotMatch(js, /function rotateCamera\(/);
   assert.doesNotMatch(js, /function updateGamepadCamera\(/);
   assert.doesNotMatch(js, /updateGamepadCamera\(dt\)/);
   assert.match(js, /visual\.rotation\.y = velocityYaw \+ Math\.PI/);
-  assert.match(js, /camera\.position\.copy\(desired\)/);
+  assert.match(js, /camera\.position\.lerp\(desired, 1 - Math\.exp\(-7 \* dt\)\)/);
 });
 
 test("analog deadzone preserves gradual movement strength and filters stick drift", () => {
@@ -85,19 +87,21 @@ test("player name follows the animated Bacon Hair head and the overhead chat sta
   assert.match(js, /head\.clone\(\)\.add\(new THREE\.Vector3\(0, \.92, 0\)\)/);
   assert.match(js, /showChatBubble\(message\.playerId, message\.body\)/);
   assert.match(html, /id="player-overlays"/);
-  assert.ok(html.includes("obby.js?v=obby015"));
+  assert.ok(html.includes("obby.js?v=obby016"));
   assert.ok(html.includes("obby.css?v=obby009"));
 });
 
-test("Crash-style camera keeps a stable heading and follows the player without orbit controls", async () => {
+test("DARKZ 3D camera follows the subject with smooth mouse-look orbit", async () => {
   const html = await readFile(new URL("../obby.html", import.meta.url), "utf8");
   const js = await readFile(new URL("../obby.js", import.meta.url), "utf8");
-  assert.match(html, /C&Acirc;MERA FIXA: ESTILO CRASH/);
-  assert.match(js, /pitch:Math\.PI \/ 12, distance:12\.5/);
+  assert.match(html, /MOUSE: OLHAR/);
+  assert.match(js, /pitch:\.18, distance:8/);
   assert.doesNotMatch(js, /function rotateCamera\(/);
   assert.doesNotMatch(js, /function updateGamepadCamera\(/);
-  assert.match(js, /camera\.position\.copy\(desired\)/);
-  assert.doesNotMatch(js, /camera\.position\.lerp\(desired/);
+  assert.match(js, /camera\.position\.lerp\(desired, 1 - Math\.exp\(-7 \* dt\)\)/);
+  assert.match(js, /camera\.position\.lerp\(desired/);
+  assert.match(js, /event\.movementX \* \.0024/);
+  assert.match(js, /event\.movementY \* \.0018/);
 });
 
 test("the server broadcasts authoritative grounded and vertical velocity state for jump animation", async () => {
