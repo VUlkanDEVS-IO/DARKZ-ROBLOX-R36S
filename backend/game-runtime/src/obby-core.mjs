@@ -81,7 +81,7 @@ export function applyObbyInput(player,input,nowMs){
 
   let landed=null,landingX=next.x,landingZ=next.z;
   for(const platform of OBBY_PLATFORMS){
-    const supported=wasGrounded&&Math.abs(previous.y-platform.y)<=.03&&inside(next.x,next.z,platform);
+    const supported=wasGrounded&&input.jump!==true&&Math.abs(previous.y-platform.y)<=.03&&inside(next.x,next.z,platform);
     if(supported){
       landed=platform;landingX=next.x;landingZ=next.z;break;
     }
