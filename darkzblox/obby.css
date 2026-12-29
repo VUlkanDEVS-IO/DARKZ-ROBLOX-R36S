@@ -40,3 +40,5 @@
 /* Roblox Classic: the camera follows without auto-rotating as the avatar walks. */
 #obby-canvas{cursor:grab;touch-action:none}#obby-canvas:active{cursor:grabbing}
 #obby-canvas.alt-locked{cursor:none}
+/* Rebuilt sky-world: keep the scene bright and readable */
+.obby-stage{background:linear-gradient(#78c9f2,#d8efff 58%,#b7e0ef)}.stage-vignette{background:linear-gradient(180deg,#07101218,transparent 22%,transparent 78%,#07101224)}

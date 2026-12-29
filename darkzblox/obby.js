@@ -1,8 +1,9 @@
-import * as THREE from "three";
+﻿import * as THREE from "three";
 import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/utils/SkeletonUtils.js";
 import { cameraRelativeMovement, characterFacingYaw, clampCameraDistance, isFirstPersonCamera } from "./obby-camera.mjs";
 import { applyRadialDeadzone } from "./obby-controls.mjs";
+import { buildObbyWorld, updateObbyWorld } from "./obby-world.mjs";
 
 const $ = selector => document.querySelector(selector);
 const config = window.DARKZ_CONFIG || {};
@@ -11,19 +12,6 @@ const apiBase = String(config.API_BASE_URL || "").replace(/\/+$/, "");
 const params = new URLSearchParams(location.search);
 const roomId = (params.get("room") || makeRoomId()).slice(0, 64);
 if (!params.get("room")) history.replaceState(null, "", location.pathname + "?room=" + encodeURIComponent(roomId));
-
-const COURSE = [
-  { id:"start", x:0, y:0, z:0, w:14, d:12, color:0x6fbe83 },
-  { id:"step-1", x:0, y:.5, z:13, w:5, d:5, color:0x70d8c2 },
-  { id:"step-2", x:5, y:1, z:21, w:4.5, d:4.5, color:0x7fc9e6 },
-  { id:"step-3", x:10, y:1.5, z:29, w:4.5, d:4.5, color:0x83a9ed },
-  { id:"beam", x:10, y:2, z:37, w:6, d:4, color:0x9b9af0 },
-  { id:"step-4", x:6, y:2.7, z:45, w:4.5, d:4.5, color:0xb58de9 },
-  { id:"step-5", x:1.5, y:3.4, z:53, w:4.5, d:4.5, color:0xd28cce },
-  { id:"checkpoint", x:0, y:4, z:61, w:9, d:7, color:0xa7f36b },
-  { id:"finish-step", x:3, y:4.5, z:69, w:4.5, d:4.5, color:0xe8c46e },
-  { id:"finish", x:0, y:5, z:78, w:14, d:12, color:0xa7f36b }
-];
 
 const state = {
   connection:null, connected:false, playerId:"", players:new Map(), keys:new Set(),
@@ -34,10 +22,12 @@ const state = {
 };
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x14272c);
-scene.fog = new THREE.Fog(0x14272c, 36, 112);
+scene.background = new THREE.Color(0x68b9ed);
+scene.fog = new THREE.Fog(0x68b9ed, 95, 230);
 const camera = new THREE.PerspectiveCamera(68, 1, .08, 260);
 const cameraRig = { yaw:0, pitch:Math.PI / 12, distance:12.5, targetDistance:12.5, firstPerson:false, altLock:false, dragging:false, pointerId:null, lastX:0, lastY:0 };
+camera.position.set(0, 4.2, -13.5);
+camera.lookAt(0, .8, 5);
 const lowPower = window.innerWidth <= 800 || (navigator.deviceMemory && navigator.deviceMemory <= 2);
 const renderer = new THREE.WebGLRenderer({
   canvas:$("#obby-canvas"), antialias:!lowPower, alpha:false, powerPreference:"high-performance"
@@ -68,67 +58,7 @@ const playerLayer = new THREE.Group();
 scene.add(playerLayer);
 const platformMaterial = color => new THREE.MeshStandardMaterial({ color, roughness:.56, metalness:.08 });
 
-function makeCourse() {
-  const edgeMat = new THREE.MeshStandardMaterial({ color:0x18302d, roughness:.7 });
-  for (const p of COURSE) {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(p.w, 1, p.d), platformMaterial(p.color));
-    mesh.position.set(p.x, p.y - .5, p.z);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    mesh.userData.platform = p.id;
-    world.add(mesh);
-    const edges = new THREE.LineSegments(
-      new THREE.EdgesGeometry(mesh.geometry),
-      new THREE.LineBasicMaterial({
-        color:p.id === "checkpoint" || p.id === "finish" ? 0xd4ffad : 0xffffff,
-        transparent:true, opacity:.38
-      })
-    );
-    edges.position.copy(mesh.position);
-    world.add(edges);
-    const under = new THREE.Mesh(new THREE.BoxGeometry(p.w * .94, .14, p.d * .94), edgeMat);
-    under.position.set(p.x, p.y - .98, p.z);
-    world.add(under);
-  }
-  const lava = new THREE.Mesh(
-    new THREE.PlaneGeometry(180, 180),
-    new THREE.MeshStandardMaterial({ color:0x3a1822, roughness:.92, metalness:.04 })
-  );
-  lava.rotation.x = -Math.PI / 2;
-  lava.position.set(0, -12, 38);
-  world.add(lava);
-  for (let i = 0; i < 20; i++) {
-    const rock = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(1.2 + (i % 3) * .5, 0),
-      new THREE.MeshStandardMaterial({ color:i % 2 ? 0x28444a : 0x21363b, roughness:.8 })
-    );
-    rock.position.set(Math.sin(i * 2.2) * 25, -8 + Math.cos(i) * .7, -8 + i * 5.2);
-    rock.rotation.set(i * .4, i * .7, i * .2);
-    world.add(rock);
-  }
-  const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(2.1, .12, 10, 48),
-    new THREE.MeshStandardMaterial({ color:0xa7f36b, emissive:0x4d9e30, emissiveIntensity:1.5 })
-  );
-  ring.position.set(0, 5.3, 61);
-  world.add(ring);
-  const gold = new THREE.MeshStandardMaterial({ color:0xffd77b, emissive:0x80551b, emissiveIntensity:1.1 });
-  for (const x of [-5.2, 5.2]) {
-    const pillar = new THREE.Mesh(new THREE.BoxGeometry(.55, 5, .55), gold);
-    pillar.position.set(x, 7.5, 78);
-    world.add(pillar);
-  }
-  const lintel = new THREE.Mesh(new THREE.BoxGeometry(10.9, .55, .65), gold);
-  lintel.position.set(0, 10, 78);
-  world.add(lintel);
-  const star = new THREE.Mesh(
-    new THREE.OctahedronGeometry(1.1),
-    new THREE.MeshStandardMaterial({ color:0xffe8a3, emissive:0xffb22e, emissiveIntensity:2 })
-  );
-  star.position.set(0, 11.8, 78);
-  world.add(star);
-}
-makeCourse();
+const worldVisuals = buildObbyWorld(THREE, world);
 
 function makeNameLabel(name) {
   const element = document.createElement("div");
@@ -552,11 +482,13 @@ function handleMessage(message) {
     syncPlayers(message.players);
     toast("Um jogador saiu da sala.");
   } else if (message.type === "state") {
+    const previousCheckpoint = state.players.get(state.playerId)?.data?.checkpoint || 0;
     syncPlayers(message.players, false);
     const me = state.players.get(state.playerId)?.data;
     if (me) {
-      $("#checkpoint-label").textContent = "CHECKPOINT " + (me.checkpoint ? "1" : "0") + " / 1";
-      $("#course-progress").style.width = Math.max(0, Math.min(100, me.position.z / 78 * 100)) + "%";
+      if ((me.checkpoint || 0) > previousCheckpoint) toast("CHECKPOINT " + me.checkpoint + " ATIVADO!");
+      $("#checkpoint-label").textContent = "CHECKPOINT " + String(me.checkpoint || 0) + " / 2";
+      $("#course-progress").style.width = Math.max(0, Math.min(100, me.position.z / 125 * 100)) + "%";
     }
   } else if (message.type === "chat") {
     addChat(message.username, message.body, message.time);
@@ -750,7 +682,8 @@ function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(.05, clock.getDelta());
   const elapsed = clock.elapsedTime;
-  const me = state.players.get(state.playerId);
+  updateObbyWorld(worldVisuals, elapsed);
+const me = state.players.get(state.playerId);
   for (const [id, record] of state.players) {
     const root = record.root;
     const target = root.userData.target;
@@ -957,17 +890,17 @@ async function main() {
   bindUI();
   resize();
   void refreshFriendState();
+  animate();
   try {
     await loadBacon();
   } catch (error) {
     console.error("[DARKZ OBBY] Bacon Hair GLB failed", error);
-    toast("N\u00e3o foi poss\u00edvel carregar o modelo Bacon Hair 3D.");
+    toast("Não foi possível carregar o modelo Bacon Hair 3D.");
   }
   await connect();
-  animate();
+
   window.setTimeout(dismissLoadingScreen, Math.max(0, 650 - (performance.now() - loadingStartedAt)));
 }
-
 function makeRoomId() {
   const bytes = crypto.getRandomValues(new Uint8Array(5));
   return [...bytes].map(value => value.toString(16).padStart(2, "0")).join("");

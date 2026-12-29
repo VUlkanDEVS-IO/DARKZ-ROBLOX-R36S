@@ -1,4 +1,4 @@
-import test from "node:test";
+﻿import test from "node:test";
 import assert from "node:assert/strict";
 import { OBBY_SLUG, OBBY_PROJECT_ID, OBBY_PLATFORMS, OBBY_WALK_SPEED, createObbyPlayer, applyObbyInput, publicObbyPlayer } from "../src/obby-core.mjs";
 
@@ -24,21 +24,34 @@ test("Obby server movement starts grounded and only jumps on a grounded player",
 
 test("Obby server detects checkpoint, finish and fall respawn", () => {
   const player = createObbyPlayer("user-2", "runner", 1000);
-  player.position = { x: 0, y: 4, z: 61 };
+  player.position = { x: 0, y: 2, z: 43 };
   player.grounded = true;
   applyObbyInput(player, { axisX: 0, axisZ: 0 }, 1050);
   assert.equal(player.checkpoint, 1);
   player.position = { x: 0, y: -11, z: 40 };
   applyObbyInput(player, { axisX: 0, axisZ: 0 }, 1100);
-  assert.deepEqual(player.position, { x: 0, y: 4, z: 61 });
-  player.position = { x: 0, y: 5, z: 78 };
+  assert.deepEqual(player.position, { x: 0, y: 2, z: 43 });
+  player.position = { x: 0, y: 4, z: 89 };
   applyObbyInput(player, { axisX: 0, axisZ: 0 }, 1150);
+  assert.equal(player.checkpoint, 2);
+  player.position = { x: 0, y: 6, z: 125 };
+  applyObbyInput(player, { axisX: 0, axisZ: 0 }, 1200);
   assert.equal(player.completed, true);
   assert.equal(publicObbyPlayer(player).completed, true);
   assert.equal(publicObbyPlayer(player).grounded, true);
   assert.equal(publicObbyPlayer(player).velocityY, 0);
 });
 
+
+test("spinner traps respawn the player at the latest activated checkpoint", () => {
+  const player = createObbyPlayer("trap", "spinner_runner", 1000);
+  player.checkpoint = 1;
+  player.position = { x: 0, y: 2, z: 55 };
+  player.grounded = true;
+  applyObbyInput(player, { axisX: 0, axisZ: 0 }, 1050);
+  assert.deepEqual(player.position, { x: 0, y: 2, z: 43 });
+  assert.equal(player.checkpoint, 1);
+});
 test("Obby analog movement scales speed directly without a delayed acceleration ramp", () => {
   const light = createObbyPlayer("light", "careful", 1000);
   const full = createObbyPlayer("full", "runner", 1000);

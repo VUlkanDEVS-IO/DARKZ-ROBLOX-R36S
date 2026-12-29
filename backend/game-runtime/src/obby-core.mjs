@@ -1,73 +1,79 @@
-export const OBBY_SLUG = "darkz-obby";
+﻿export const OBBY_SLUG = "darkz-obby";
 export const OBBY_PROJECT_ID = "00000000-0000-4000-8000-000000000001";
 export const OBBY_SPAWN = Object.freeze({ x: 0, y: 0, z: 0 });
-export const OBBY_WALK_SPEED = 16; // Roblox Humanoid default WalkSpeed, in studs per second.
+export const OBBY_WALK_SPEED = 16;
 export const OBBY_PLATFORMS = Object.freeze([
-  { id: "start", x: 0, y: 0, z: 0, w: 14, d: 12 },
-  { id: "step-1", x: 0, y: 0.5, z: 13, w: 5, d: 5 },
-  { id: "step-2", x: 5, y: 1, z: 21, w: 4.5, d: 4.5 },
-  { id: "step-3", x: 10, y: 1.5, z: 29, w: 4.5, d: 4.5 },
-  { id: "beam", x: 10, y: 2, z: 37, w: 6, d: 4 },
-  { id: "step-4", x: 6, y: 2.7, z: 45, w: 4.5, d: 4.5 },
-  { id: "step-5", x: 1.5, y: 3.4, z: 53, w: 4.5, d: 4.5 },
-  { id: "checkpoint", x: 0, y: 4, z: 61, w: 9, d: 7 },
-  { id: "finish-step", x: 3, y: 4.5, z: 69, w: 4.5, d: 4.5 },
-  { id: "finish", x: 0, y: 5, z: 78, w: 14, d: 12 },
+  {id:"start",x:0,y:0,z:0,w:16,d:14},
+  {id:"jump-a",x:0,y:.5,z:15,w:7,d:7},
+  {id:"jump-b",x:-5,y:1.2,z:25,w:6,d:6},
+  {id:"jump-c",x:0,y:2,z:35,w:7,d:7},
+  {id:"checkpoint-1",x:0,y:2,z:43,w:12,d:10},
+  {id:"spinner-a",x:0,y:2,z:55,w:11,d:8},
+  {id:"jump-d",x:5,y:3,z:66,w:7,d:7},
+  {id:"spinner-b",x:5,y:3,z:77,w:11,d:8},
+  {id:"checkpoint-2",x:0,y:4,z:89,w:12,d:10},
+  {id:"jump-e",x:-5,y:5,z:101,w:7,d:7},
+  {id:"jump-f",x:0,y:6,z:112,w:7,d:7},
+  {id:"finish",x:0,y:6,z:125,w:18,d:16},
 ]);
-const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
-function inside(x, z, platform, margin = 0.48) {
-  return Math.abs(x - platform.x) <= platform.w / 2 - margin && Math.abs(z - platform.z) <= platform.d / 2 - margin;
+const CHECKPOINTS = [OBBY_PLATFORMS.find(p=>p.id==="checkpoint-1"),OBBY_PLATFORMS.find(p=>p.id==="checkpoint-2")];
+const SPINNERS = [
+  {x:0,y:2,z:55,half:4.7,speed:1.65},
+  {x:5,y:3,z:77,half:4.7,speed:-1.35},
+];
+const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+function inside(x,z,p,margin=.48){return Math.abs(x-p.x)<=p.w/2-margin&&Math.abs(z-p.z)<=p.d/2-margin;}
+function distanceToSegment(px,pz,ax,az,bx,bz){
+  const dx=bx-ax,dz=bz-az,len=dx*dx+dz*dz;
+  const t=len?clamp(((px-ax)*dx+(pz-az)*dz)/len,0,1):0;
+  return Math.hypot(px-(ax+t*dx),pz-(az+t*dz));
 }
-export function createObbyPlayer(userId, username, now = Date.now()) {
-  return { userId, username, ready: false, position: { ...OBBY_SPAWN }, velocityX: 0, velocityZ: 0, velocityY: 0, grounded: true, checkpoint: 0, completed: false, joinedAt: now, lastInputAt: now, rateWindowStart: 0, rateCount: 0 };
+function hitSpinner(player,nowMs){
+  for(const spinner of SPINNERS){
+    if(Math.abs(player.position.y-spinner.y)>.95)continue;
+    const a=nowMs/1000*spinner.speed,dx=Math.cos(a)*spinner.half,dz=Math.sin(a)*spinner.half;
+    if(distanceToSegment(player.position.x,player.position.z,spinner.x-dx,spinner.z-dz,spinner.x+dx,spinner.z+dz)<.72)return true;
+  }
+  return false;
 }
-export function applyObbyInput(player, input, nowMs) {
-  const elapsed = clamp((nowMs - Number(player.lastInputAt || nowMs)) / 1000, 0, 0.05);
-  const axisX = clamp(Number(input.axisX) || 0, -1, 1);
-  const axisZ = clamp(Number(input.axisZ) || 0, -1, 1);
-  const directionMagnitude = Math.hypot(axisX, axisZ);
-  const inputMagnitude = Math.min(1, directionMagnitude);
-  const targetSpeed = inputMagnitude * OBBY_WALK_SPEED;
-  const previous = player.position || { ...OBBY_SPAWN };
-  // Crash 1-style platform movement: direct directional response, no vehicle-like inertia.
-  // The client sends camera-rail-relative input; server applies it immediately.
-  let velocityX = directionMagnitude > 0.01 ? axisX / directionMagnitude * targetSpeed : 0;
-  let velocityZ = directionMagnitude > 0.01 ? axisZ / directionMagnitude * targetSpeed : 0;
-  const next = { x: previous.x + velocityX * elapsed, y: previous.y, z: previous.z + velocityZ * elapsed };
-  let vy = Number(player.velocityY || 0);
-  if (input.jump === true && player.grounded) { vy = 10.5; player.grounded = false; }
-  const oldY = previous.y;
-  vy = Math.max(-32, vy - 24 * elapsed);
-  next.y = oldY + vy * elapsed;
-  let landed = null;
-  for (const platform of OBBY_PLATFORMS) {
-    if (oldY >= platform.y - 0.03 && next.y <= platform.y && inside(next.x, next.z, platform)) {
-      if (!landed || platform.y > landed.y) landed = platform;
-    }
+function respawn(player){
+  const spawn=player.checkpoint?CHECKPOINTS[player.checkpoint-1]:OBBY_PLATFORMS[0];
+  player.position={x:spawn.x,y:spawn.y,z:spawn.z};
+  player.velocityX=player.velocityZ=player.velocityY=0;
+  player.grounded=true;
+}
+export function createObbyPlayer(userId,username,now=Date.now()){
+  return {userId,username,ready:false,position:{...OBBY_SPAWN},velocityX:0,velocityZ:0,velocityY:0,grounded:true,checkpoint:0,completed:false,joinedAt:now,lastInputAt:now,rateWindowStart:0,rateCount:0};
+}
+export function applyObbyInput(player,input,nowMs){
+  const elapsed=clamp((nowMs-Number(player.lastInputAt||nowMs))/1000,0,.05);
+  const axisX=clamp(Number(input.axisX)||0,-1,1),axisZ=clamp(Number(input.axisZ)||0,-1,1);
+  const magnitude=Math.hypot(axisX,axisZ),inputMagnitude=Math.min(1,magnitude),speed=inputMagnitude*OBBY_WALK_SPEED;
+  const previous=player.position||{...OBBY_SPAWN};
+  const velocityX=magnitude>.01?axisX/magnitude*speed:0,velocityZ=magnitude>.01?axisZ/magnitude*speed:0;
+  const next={x:previous.x+velocityX*elapsed,y:previous.y,z:previous.z+velocityZ*elapsed};
+  let vy=Number(player.velocityY||0);
+  if(input.jump===true&&player.grounded){vy=10.5;player.grounded=false;}
+  vy=Math.max(-32,vy-24*elapsed);next.y=previous.y+vy*elapsed;
+  let landed=null;
+  for(const platform of OBBY_PLATFORMS){
+    if(previous.y>=platform.y-.03&&next.y<=platform.y&&inside(next.x,next.z,platform)&&(!landed||platform.y>landed.y))landed=platform;
   }
-  if (landed) { next.y = landed.y; vy = 0; player.grounded = true; }
-  else player.grounded = false;
-  player.position = { x: clamp(next.x, -24, 24), y: clamp(next.y, -40, 40), z: clamp(next.z, -8, 90) };
-  player.velocityX = player.position.x !== next.x ? 0 : velocityX;
-  player.velocityZ = player.position.z !== next.z ? 0 : velocityZ;
-  player.velocityY = vy;
-  if (player.position.y < -10) {
-    const spawn = player.checkpoint ? OBBY_PLATFORMS.find(p => p.id === "checkpoint") : OBBY_PLATFORMS[0];
-    player.position = { x: spawn.x, y: spawn.y, z: spawn.z };
-    velocityX = 0;
-    velocityZ = 0;
-    player.velocityX = 0;
-    player.velocityZ = 0;
-    player.velocityY = 0;
-    player.grounded = true;
+  if(landed){next.y=landed.y;vy=0;player.grounded=true;}else player.grounded=false;
+  player.position={x:clamp(next.x,-32,32),y:clamp(next.y,-40,40),z:clamp(next.z,-8,140)};
+  player.velocityX=player.position.x!==next.x?0:velocityX;
+  player.velocityZ=player.position.z!==next.z?0:velocityZ;
+  player.velocityY=vy;
+  if(player.position.y< -10||hitSpinner(player,nowMs)){respawn(player);}
+  for(let i=0;i<CHECKPOINTS.length;i++){
+    const cp=CHECKPOINTS[i];
+    if(inside(player.position.x,player.position.z,cp)&&player.position.y>=cp.y-.05)player.checkpoint=Math.max(player.checkpoint,i+1);
   }
-  const checkpoint = OBBY_PLATFORMS.find(p => p.id === "checkpoint");
-  if (inside(player.position.x, player.position.z, checkpoint) && player.position.y >= checkpoint.y - 0.05) player.checkpoint = 1;
-  const finish = OBBY_PLATFORMS.find(p => p.id === "finish");
-  if (inside(player.position.x, player.position.z, finish) && player.position.y >= finish.y - 0.05) player.completed = true;
-  player.lastInputAt = nowMs;
+  const finish=OBBY_PLATFORMS.find(p=>p.id==="finish");
+  if(inside(player.position.x,player.position.z,finish)&&player.position.y>=finish.y-.05)player.completed=true;
+  player.lastInputAt=nowMs;
   return player.position;
 }
-export function publicObbyPlayer(player) {
-  return { id: player.userId, username: player.username, ready: !!player.ready, position: player.position, grounded: player.grounded !== false, velocityX: Number(player.velocityX || 0), velocityZ: Number(player.velocityZ || 0), velocityY: Number(player.velocityY || 0), checkpoint: Number(player.checkpoint || 0), completed: !!player.completed };
+export function publicObbyPlayer(player){
+  return {id:player.userId,username:player.username,ready:!!player.ready,position:player.position,grounded: player.grounded !== false,velocityX:Number(player.velocityX||0),velocityZ:Number(player.velocityZ||0),velocityY: Number(player.velocityY || 0),checkpoint:Number(player.checkpoint||0),completed:!!player.completed};
 }

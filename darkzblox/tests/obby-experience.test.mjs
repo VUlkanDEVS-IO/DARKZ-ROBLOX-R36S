@@ -1,4 +1,4 @@
-import test from "node:test";
+﻿import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { applyRadialDeadzone, screenHorizontalToWorld } from "../obby-controls.mjs";
@@ -12,6 +12,9 @@ test("DARKZ OBBY is linked from home and shares the converted Bacon Hair model",
   assert.match(home, /obby-launch-card/);
   assert.match(html, /game-client\.js/);
   assert.match(js, /assets\/avatar\/roblox-bacon-hair\.glb/);
+  assert.match(js, /buildObbyWorld\(THREE, world\)/);
+  assert.match(js, /updateObbyWorld\(worldVisuals, elapsed\)/);
+  assert.match(html, /12 PLATAFORMAS - 2 CHECKPOINTS/);
   assert.match(js, /slug:"darkz-obby"/);
   assert.match(js, /connection\.chat\(body\)/);
   assert.match(html, /id="share-room"/);
@@ -82,8 +85,8 @@ test("player name follows the animated Bacon Hair head and the overhead chat sta
   assert.match(js, /head\.clone\(\)\.add\(new THREE\.Vector3\(0, \.92, 0\)\)/);
   assert.match(js, /showChatBubble\(message\.playerId, message\.body\)/);
   assert.match(html, /id="player-overlays"/);
-  assert.ok(html.includes("obby.js?v=obby013"));
-  assert.ok(html.includes("obby.css?v=obby008"));
+  assert.ok(html.includes("obby.js?v=obby015"));
+  assert.ok(html.includes("obby.css?v=obby009"));
 });
 
 test("Crash-style camera keeps a stable heading and follows the player without orbit controls", async () => {
@@ -124,6 +127,23 @@ test("player shadow follows animated hips horizontally but remains projected ont
   assert.match(js, /shadow\.position\.x = hipsPosition\.x/);
   assert.match(js, /shadow\.position\.z = hipsPosition\.z/);
   assert.match(js, /shadow\.scale\.setScalar\(shadowScale\)/);
+});
+
+test("rebuilt obby world contains a sky, textured platforms, two star checkpoints, spinning traps and a finish portal", async () => {
+  const world = await readFile(new URL("../obby-world.mjs", import.meta.url), "utf8");
+  const core = await readFile(new URL("../../backend/game-runtime/src/obby-core.mjs", import.meta.url), "utf8");
+  assert.match(world, /SphereGeometry\(420/);
+  assert.match(world, /CanvasTexture/);
+  assert.match(world, /ExtrudeGeometry/);
+  assert.match(world, /CHECKPOINT/);
+  assert.match(world, /spinner-a/);
+  assert.match(world, /spinner-b/);
+  assert.match((await readFile(new URL("../obby.js", import.meta.url), "utf8")), /CHECKPOINT .* ATIVADO/);
+  assert.match(world, /TorusGeometry\(2\.5/);
+  assert.match(core, /checkpoint-1/);
+  assert.match(core, /checkpoint-2/);
+  assert.match(core, /hitSpinner/);
+  assert.match(core, /completed=true/);
 });
 test("Obby starts with the classic gray loading card and a working close control", async () => {
   const html = await readFile(new URL("../obby.html", import.meta.url), "utf8");
