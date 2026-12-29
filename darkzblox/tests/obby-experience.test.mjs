@@ -31,7 +31,7 @@ test("Obby movement follows a fixed Crash 1 camera rail, independent of avatar f
   assert.doesNotMatch(js, /function rotateCamera\(/);
   assert.doesNotMatch(js, /function updateGamepadCamera\(/);
   assert.doesNotMatch(js, /updateGamepadCamera\(dt\)/);
-  assert.match(js, /visual\.rotation\.y = velocityYaw/);
+  assert.match(js, /visual\.rotation\.y = velocityYaw \+ Math\.PI/);
   assert.match(js, /camera\.position\.copy\(desired\)/);
 });
 
@@ -82,7 +82,7 @@ test("player name follows the animated Bacon Hair head and the overhead chat sta
   assert.match(js, /head\.clone\(\)\.add\(new THREE\.Vector3\(0, \.92, 0\)\)/);
   assert.match(js, /showChatBubble\(message\.playerId, message\.body\)/);
   assert.match(html, /id="player-overlays"/);
-  assert.ok(html.includes("obby.js?v=obby012"));
+  assert.ok(html.includes("obby.js?v=obby013"));
   assert.ok(html.includes("obby.css?v=obby008"));
 });
 

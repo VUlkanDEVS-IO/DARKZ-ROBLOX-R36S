@@ -767,7 +767,9 @@ function animate() {
         const velocityYaw = characterFacingYaw(record.data.velocityX, record.data.velocityZ)
           ?? characterFacingYaw(dx, dz, .02);
         if (velocityYaw !== null) {
-          visual.rotation.y = velocityYaw;
+          // The Bacon Hair GLB faces local -Z; the movement yaw points along +Z.
+          // Rotate the visual by PI so its chest faces the travel direction instead of walking backwards.
+          visual.rotation.y = velocityYaw + Math.PI;
         }
         visual.position.y = 0;
         visual.rotation.z = THREE.MathUtils.damp(visual.rotation.z, 0, 9, dt);
