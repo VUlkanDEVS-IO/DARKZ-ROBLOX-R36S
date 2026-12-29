@@ -48,4 +48,4 @@ WASD / anal?gico esquerdo / joystick touch
 - A c?mera acompanha a posi??o do personagem, mas caminhar n?o altera o ?ngulo dela.
 - O ?ngulo s? muda por gesto manual (arrastar com bot?o direito/toque) ou anal?gico direito.
 - O avatar vira gradualmente na dire??o da velocidade real recebida do servidor.
-- A transforma??o de movimento usa a dire??o horizontal obtida da c?mera, n?o eixos fixos do mapa.
+- A dire??o horizontal vem do yaw intencional do rig da c?mera; o atraso visual do acompanhamento nunca altera o vetor de movimento.

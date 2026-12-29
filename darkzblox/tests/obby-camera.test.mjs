@@ -1,8 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cameraRelativeMovement, characterFacingYaw, clampCameraDistance, gamepadCameraDelta, isFirstPersonCamera, clampCameraPitch } from "../obby-camera.mjs";
+import { cameraHeadingFromYaw, cameraRelativeMovement, characterFacingYaw, clampCameraDistance, gamepadCameraDelta, isFirstPersonCamera, clampCameraPitch } from "../obby-camera.mjs";
 
-test("WASD moves along the camera's real horizontal forward/right axes", () => {
+test("camera heading is derived from the rig yaw, independent of follow-camera lag", () => {
+  const headings = [
+    [0, 0, 1],
+    [Math.PI / 2, -1, 0],
+    [Math.PI, 0, -1],
+    [-Math.PI / 2, 1, 0],
+  ];
+  for (const [yaw, expectedX, expectedZ] of headings) {
+    const heading = cameraHeadingFromYaw(yaw);
+    assert.ok(Math.abs(heading.x - expectedX) < 1e-9);
+    assert.ok(Math.abs(heading.z - expectedZ) < 1e-9);
+  }
+});
+
+test("WASD moves along the camera horizontal forward/right axes", () => {
   const forward = cameraRelativeMovement(0, 1, 0, 1);
   assert.ok(Math.abs(forward.axisX) < 1e-9);
   assert.equal(forward.axisZ, 1);

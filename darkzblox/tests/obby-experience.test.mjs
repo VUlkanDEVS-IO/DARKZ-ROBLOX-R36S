@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { applyRadialDeadzone, screenHorizontalToWorld } from "../obby-controls.mjs";
-import { cameraRelativeMovement } from "../obby-camera.mjs";
+import { cameraHeadingFromYaw, cameraRelativeMovement } from "../obby-camera.mjs";
 
 test("DARKZ OBBY is linked from home and shares the converted Bacon Hair model", async () => {
   const html = await readFile(new URL("../obby.html", import.meta.url), "utf8");
@@ -25,9 +25,10 @@ test("Obby movement uses the camera heading but never turns the camera just beca
   assert.deepEqual(cameraRelativeMovement(0, 1, -1, 0), { axisX:-1, axisZ:0 });
   const js = await readFile(new URL("../obby.js", import.meta.url), "utf8");
   const movement = js.slice(js.indexOf("function movement()"), js.indexOf("function sendInput("));
-  assert.match(movement, /camera\.getWorldDirection/);
+  assert.match(movement, /cameraHeadingFromYaw\(cameraRig\.yaw\)/);
+  assert.doesNotMatch(movement, /camera\.getWorldDirection/);
+  assert.deepEqual(cameraHeadingFromYaw(0), { x:0, z:1 });
   assert.match(movement, /cameraRelativeMovement/);
-  assert.doesNotMatch(movement, /cameraRig\.yaw/);
   assert.match(js, /function rotateCamera\(/);
   assert.match(js, /function updateGamepadCamera\(/);
   assert.match(js, /canvas\.addEventListener\("pointerdown"/);
@@ -82,7 +83,7 @@ test("player name follows the animated Bacon Hair head and the overhead chat sta
   assert.match(js, /head\.clone\(\)\.add\(new THREE\.Vector3\(0, \.92, 0\)\)/);
   assert.match(js, /showChatBubble\(message\.playerId, message\.body\)/);
   assert.match(html, /id="player-overlays"/);
-  assert.ok(html.includes("obby.js?v=obby009"));
+  assert.ok(html.includes("obby.js?v=obby010"));
   assert.ok(html.includes("obby.css?v=obby008"));
 });
 

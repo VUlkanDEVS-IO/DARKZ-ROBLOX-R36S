@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/utils/SkeletonUtils.js";
-import { cameraRelativeMovement, characterFacingYaw, clampCameraDistance, clampCameraPitch, gamepadCameraDelta, isFirstPersonCamera } from "./obby-camera.mjs";
+import { cameraHeadingFromYaw, cameraRelativeMovement, characterFacingYaw, clampCameraDistance, clampCameraPitch, gamepadCameraDelta, isFirstPersonCamera } from "./obby-camera.mjs";
 import { applyRadialDeadzone } from "./obby-controls.mjs";
 
 const $ = selector => document.querySelector(selector);
@@ -621,11 +621,10 @@ function movement() {
     z = state.axisZ;
   }
   const filtered = applyRadialDeadzone(x, z, .1);
-  const cameraForward = camera.getWorldDirection(new THREE.Vector3());
-  cameraForward.y = 0;
-  if (cameraForward.lengthSq() < 1e-6) cameraForward.set(0, 0, 1);
-  cameraForward.normalize();
-  return cameraRelativeMovement(filtered.horizontal, filtered.forward, cameraForward.x, cameraForward.z);
+  // Use the camera rig's intended heading, not the smoothed camera's transient look vector.
+  // The camera can lag behind the player visually; that follow lag must never steer movement.
+  const heading = cameraHeadingFromYaw(cameraRig.yaw);
+  return cameraRelativeMovement(filtered.horizontal, filtered.forward, heading.x, heading.z);
 }
 
 function sendInput(now) {

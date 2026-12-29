@@ -1,3 +1,10 @@
+export function cameraHeadingFromYaw(yaw) {
+  const angle = Number(yaw) || 0;
+  const x = -Math.sin(angle);
+  const z = Math.cos(angle);
+  return { x:Math.abs(x) < 1e-12 ? 0 : x, z:Math.abs(z) < 1e-12 ? 0 : z };
+}
+
 export function cameraRelativeMovement(horizontal, forward, cameraForwardX, cameraForwardZ) {
   const x = Math.max(-1, Math.min(1, Number(horizontal) || 0));
   const z = Math.max(-1, Math.min(1, Number(forward) || 0));
