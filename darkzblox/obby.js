@@ -15,7 +15,7 @@ if (!params.get("room")) history.replaceState(null, "", location.pathname + "?ro
 
 const state = {
   connection:null, connected:false, playerId:"", players:new Map(), keys:new Set(),
-  axisX:0, axisZ:0, movePointerActive:false, jumpQueued:false, lastSend:0, chatOpen:false, playersOpen:false,
+  axisX:0, axisZ:0, movePointerActive:false, jumpQueued:false, localVerticalVelocity:0, lastSend:0, chatOpen:false, playersOpen:false,
   model:null, modelAnimations:[], modelFit:null, mixers:new Map(), chatBubbles:new Map(),
   friends:new Set(), incomingFriends:new Set(), outgoingFriends:new Set(),
   toastTimer:0, pointerId:null, activeGamepadIndex:null
@@ -728,12 +728,35 @@ function updatePlayerOverlays() {
   }
 }
 const clock = new THREE.Clock();
+function updateOfflinePlayer(dt) {
+  if (state.connected || state.playerId !== "local-preview") return;
+  const record = state.players.get(state.playerId);
+  if (!record) return;
+  const input = movement();
+  const sprint = state.keys.has("ShiftLeft") || state.keys.has("ShiftRight");
+  const speed = sprint ? 10 : OBBY_WALK_SPEED;
+  const vx = input.axisX * speed, vz = input.axisZ * speed;
+  let y = Number(record.root.position.y) || 0;
+  if (state.jumpQueued && y <= .001) state.localVerticalVelocity = 8;
+  state.jumpQueued = false;
+  state.localVerticalVelocity -= 20 * dt;
+  y += state.localVerticalVelocity * dt;
+  if (y <= 0) { y = 0; state.localVerticalVelocity = 0; }
+  const next = { x:record.root.position.x + vx * dt, y, z:record.root.position.z + vz * dt };
+  record.data.position = next;
+  record.data.velocityX = vx; record.data.velocityY = state.localVerticalVelocity; record.data.velocityZ = vz;
+  record.data.grounded = y <= .001;
+  record.root.userData.target = { ...next };
+  record.root.userData.groundY = 0;
+}
+
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(.05, clock.getDelta());
   const elapsed = clock.elapsedTime;
   updateObbyWorld(worldVisuals, elapsed);
   updateGamepadCamera(dt);
+  updateOfflinePlayer(dt);
   const me = state.players.get(state.playerId);
   for (const [id, record] of state.players) {
     const root = record.root;
