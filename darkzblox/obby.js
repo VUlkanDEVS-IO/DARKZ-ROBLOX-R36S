@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/utils/SkeletonUtils.js";
-import { cameraRelativeMovement, characterFacingYaw, clampCameraDistance, clampCameraPitch, isFirstPersonCamera, gamepadCameraDelta } from "./obby-camera.mjs?v=obby021";
-import { applyRadialDeadzone } from "./obby-controls.mjs?v=obby021";
+import { characterFacingYaw, clampCameraDistance, clampCameraPitch, isFirstPersonCamera, gamepadCameraDelta } from "./obby-camera.mjs?v=obby022";
+import { applyRadialDeadzone } from "./obby-controls.mjs?v=obby022";
 import { buildObbyWorld, updateObbyWorld } from "./obby-world.mjs";
 
 const $ = selector => document.querySelector(selector);
@@ -106,14 +106,21 @@ async function loadBacon() {
     }
   });
   state.model.updateMatrixWorld(true);
+  const sourceBounds = new THREE.Box3().setFromObject(state.model);
+  const sourceSize = sourceBounds.getSize(new THREE.Vector3());
+  const scale = 2.18 / Math.max(sourceSize.y, .01);
+  state.model.rotation.set(0, 0, 0);
+  state.model.scale.setScalar(scale);
+  state.model.position.set(0, 0, 0);
+  state.model.updateMatrixWorld(true);
   const bounds = new THREE.Box3().setFromObject(state.model);
-  const size = bounds.getSize(new THREE.Vector3());
   const center = bounds.getCenter(new THREE.Vector3());
-  const scale = 2.18 / Math.max(size.y, .01);
-  state.modelFit = {
-    scale, height:size.y * scale,
-    position:new THREE.Vector3(-center.x * scale, -bounds.min.y * scale, -center.z * scale)
-  };
+  const minY = bounds.min.y;
+  state.model.position.x -= center.x;
+  state.model.position.z -= center.z;
+  state.model.position.y -= minY;
+  state.model.updateMatrixWorld(true);
+  state.modelFit = { height:sourceSize.y * scale };
   if (!state.model.children.length || !state.modelAnimations.length) {
     throw new Error("O Bacon Hair n\u00e3o carregou a malha ou a anima\u00e7\u00e3o.");
   }
@@ -238,10 +245,9 @@ function makePlayer(data) {
   root.userData.nameLabel = nameLabel;
 
   if (state.model && state.modelFit) {
-    const visual = new THREE.Group();
     const model = cloneSkinned(state.model);
-    model.scale.setScalar(state.modelFit.scale);
-    model.position.copy(state.modelFit.position);
+    model.rotation.set(0, 0, 0);
+    model.userData.basePosition = model.position.clone();
     model.traverse(object => {
       if (object.isMesh) {
         object.castShadow = true;
@@ -252,11 +258,24 @@ function makePlayer(data) {
         }
       }
     });
-    visual.add(model);
-    root.add(visual);
-placeholder.visible = false;
+    root.add(model);
+    placeholder.visible = false;
     root.userData.model = model;
-    root.userData.visual = visual;
+    root.userData.visual = model;
+    if (data.id === state.playerId || data.id === "local-preview") {
+      const axesHelper = new THREE.AxesHelper(3);
+      axesHelper.name = "DARKZ_PLAYER_PIVOT_AXES";
+      root.add(axesHelper);
+      const pivotMarker = new THREE.Mesh(
+        new THREE.BoxGeometry(.12, .12, .12),
+        new THREE.MeshBasicMaterial({ color:0xff0000, wireframe:true, depthTest:false })
+      );
+      pivotMarker.name = "DARKZ_PLAYER_PIVOT_ORIGIN";
+      pivotMarker.position.set(0, 0, 0);
+      pivotMarker.renderOrder = 999;
+      root.add(pivotMarker);
+      root.userData.pivotDebug = { axesHelper, pivotMarker };
+    }
     root.userData.headTopBone = findCharacterBone(model, "HeadTop_End") || findCharacterBone(model, "Head_");
     root.userData.hipsBone = findCharacterBone(model, "Hips_");
     const animation = makeCharacterAnimations(model);
@@ -548,27 +567,42 @@ function activeGamepad() {
   return pad?.connected ? pad : null;
 }
 function movement() {
-  let x = (state.keys.has("KeyD") || state.keys.has("ArrowRight") ? 1 : 0)
-        - (state.keys.has("KeyA") || state.keys.has("ArrowLeft") ? 1 : 0);
-  let z = (state.keys.has("KeyW") || state.keys.has("ArrowUp") ? 1 : 0)
-        - (state.keys.has("KeyS") || state.keys.has("ArrowDown") ? 1 : 0);
+  let horizontal = (state.keys.has("KeyD") || state.keys.has("ArrowRight") ? 1 : 0)
+    - (state.keys.has("KeyA") || state.keys.has("ArrowLeft") ? 1 : 0);
+  let forwardInput = (state.keys.has("KeyW") || state.keys.has("ArrowUp") ? 1 : 0)
+    - (state.keys.has("KeyS") || state.keys.has("ArrowDown") ? 1 : 0);
+
   const pad = activeGamepad();
   if (pad) {
-    const padX = pad.axes?.[0] || 0;
-    const padZ = -(pad.axes?.[1] || 0);
-    if (Math.hypot(padX, padZ) > .15) { x = padX; z = padZ; }
+    const padX = Number(pad.axes?.[0]) || 0;
+    const padY = -(Number(pad.axes?.[1]) || 0);
+    if (Math.hypot(padX, padY) > .15) {
+      horizontal = padX;
+      forwardInput = padY;
+    }
     if (pad.buttons?.[0]?.pressed) state.jumpQueued = true;
   }
   if (state.movePointerActive) {
-    x = state.axisX;
-    z = state.axisZ;
+    horizontal = state.axisX;
+    forwardInput = state.axisZ;
   }
-  const filtered = applyRadialDeadzone(x, z, .15);
-  const cameraForward = camera.getWorldDirection(new THREE.Vector3());
-  cameraForward.y = 0;
-  if (cameraForward.lengthSq() < 1e-8) cameraForward.set(-Math.sin(cameraRig.yaw), 0, -Math.cos(cameraRig.yaw));
-  cameraForward.normalize();
-  return cameraRelativeMovement(filtered.horizontal, filtered.forward, cameraForward.x, cameraForward.z);
+
+  const filtered = applyRadialDeadzone(horizontal, forwardInput, .15);
+  const forward = camera.getWorldDirection(new THREE.Vector3());
+  forward.y = 0;
+  if (forward.lengthSq() < 1e-8) {
+    forward.set(-Math.sin(cameraRig.yaw), 0, -Math.cos(cameraRig.yaw));
+  }
+  forward.normalize();
+
+  const right = new THREE.Vector3()
+    .crossVectors(forward, THREE.Object3D.DEFAULT_UP)
+    .normalize();
+  const direction = new THREE.Vector3()
+    .addScaledVector(forward, filtered.forward)
+    .addScaledVector(right, filtered.horizontal);
+  if (direction.lengthSq() > 1) direction.normalize();
+  return { axisX:direction.x, axisZ:direction.z };
 }
 function updateGamepadCamera(dt) {
   const pad = activeGamepad();
@@ -794,11 +828,16 @@ function animate() {
           // The GLB faces local -Z; rotate the physical container toward travel direction.
           root.rotation.y = dampAngle(root.rotation.y, velocityYaw + Math.PI, localPlayer ? 18 : 14, dt);
         }
-        visual.position.y = 0;
+        const basePosition = visual.userData.basePosition || new THREE.Vector3();
+        visual.position.y = basePosition.y;
         visual.rotation.z = THREE.MathUtils.damp(visual.rotation.z, 0, 9, dt);
         visual.rotation.x = THREE.MathUtils.damp(visual.rotation.x, 0, 9, dt);
       } else {
-        visual.position.y = Math.sin(elapsed * 1.5 + phase) * .008;
+        const basePosition = visual.userData.basePosition || new THREE.Vector3();
+        visual.position.y = basePosition.y + Math.sin(elapsed * 1.5 + phase) * .008;
+        if (localPlayer) {
+          root.rotation.y = dampAngle(root.rotation.y, cameraRig.yaw + Math.PI, 12, dt);
+        }
         visual.rotation.z = THREE.MathUtils.damp(visual.rotation.z, 0, 7, dt);
         visual.rotation.x = THREE.MathUtils.damp(visual.rotation.x, 0, 7, dt);
       }
