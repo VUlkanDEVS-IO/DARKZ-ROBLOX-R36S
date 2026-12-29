@@ -58,6 +58,7 @@ const playerLayer = new THREE.Group();
 scene.add(playerLayer);
 const platformMaterial = color => new THREE.MeshStandardMaterial({ color, roughness:.56, metalness:.08 });
 const OBBY_WALK_SPEED = 6;
+const OBBY_LOCAL_PREDICTION_SECONDS = .045;
 
 const worldVisuals = buildObbyWorld(THREE, world);
 
@@ -704,7 +705,7 @@ const me = state.players.get(state.playerId);
     const velocityY = Number(record.data.velocityY || 0);
     const replicatedSpeed = Math.hypot(velocityX, velocityZ);
     // The local avatar predicts only a short network horizon; the server remains authoritative.
-    const predictionLead = id === state.playerId ? .045 : 0;
+    const predictionLead = id === state.playerId ? OBBY_LOCAL_PREDICTION_SECONDS : 0;
     const renderTarget = new THREE.Vector3(
       target.x + velocityX * predictionLead,
       target.y + velocityY * predictionLead,
