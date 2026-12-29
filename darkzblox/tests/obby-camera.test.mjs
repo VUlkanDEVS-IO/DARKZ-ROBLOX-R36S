@@ -64,6 +64,8 @@ test("right gamepad stick orbits the camera with a dead zone and frame-rate scal
   const centeredDelta = gamepadCameraDelta(centered.horizontal, centered.forward, 1 / 60);
   assert.deepEqual(centeredDelta, { yaw:0, pitch:0 });
   const look = gamepadCameraDelta(1, -1, 1 / 60);
+  const filteredSmallInput = gamepadCameraDelta(.1, 0, 1 / 60);
+  assert.notEqual(filteredSmallInput.yaw, 0, "camera delta must not apply a second deadzone after radial filtering");
   assert.ok(look.yaw < 0);
   assert.ok(look.pitch < 0);
   const doubleTime = gamepadCameraDelta(1, 0, 1 / 30);

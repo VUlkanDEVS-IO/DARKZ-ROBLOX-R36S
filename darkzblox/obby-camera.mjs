@@ -28,7 +28,8 @@ export function clampCameraPitch(value) {
 }
 export function gamepadCameraDelta(horizontal, vertical, deltaSeconds) {
   const dt = Math.max(0, Math.min(.05, Number(deltaSeconds) || 0));
-  const x = Math.abs(Number(horizontal) || 0) > .15 ? Math.max(-1, Math.min(1, Number(horizontal))) : 0;
-  const y = Math.abs(Number(vertical) || 0) > .15 ? Math.max(-1, Math.min(1, Number(vertical))) : 0;
+  // The caller applies the radial .15 deadzone once; preserve the filtered analog magnitude here.
+  const x = Math.max(-1, Math.min(1, Number(horizontal) || 0));
+  const y = Math.max(-1, Math.min(1, Number(vertical) || 0));
   return { yaw:x === 0 ? 0 : -x * 2.7 * dt, pitch:y === 0 ? 0 : y * 2.0 * dt };
 }
