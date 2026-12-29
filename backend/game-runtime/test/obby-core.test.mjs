@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { OBBY_SLUG, OBBY_PROJECT_ID, OBBY_PLATFORMS, createObbyPlayer, applyObbyInput, publicObbyPlayer } from "../src/obby-core.mjs";
+import { OBBY_SLUG, OBBY_PROJECT_ID, OBBY_PLATFORMS, OBBY_WALK_SPEED, createObbyPlayer, applyObbyInput, publicObbyPlayer } from "../src/obby-core.mjs";
 
 test("Obby is a stable authenticated room identity with a bounded course", () => {
   assert.equal(OBBY_SLUG, "darkz-obby");
@@ -49,15 +49,15 @@ test("Obby analog movement scales speed and accelerates instead of snapping to f
   }
   assert.ok(light.velocityX > 0 && light.velocityX < full.velocityX);
   assert.ok(light.position.x > 0 && light.position.x < full.position.x);
-  assert.ok(full.velocityX <= 5.8);
+  assert.ok(full.velocityX <= OBBY_WALK_SPEED);
 });
 
 test("Obby changes travel direction immediately without a vehicle-like turning radius", () => {
   const player = createObbyPlayer("steering", "free_path", 1000);
-  player.velocityZ = 5.8;
+  player.velocityZ = OBBY_WALK_SPEED;
   player.position = { x:0, y:0, z:4 };
   applyObbyInput(player, { axisX:1, axisZ:0 }, 1050);
-  assert.ok(player.velocityX > 5.7, "the new rightward input controls the velocity direction immediately");
+  assert.ok(player.velocityX > OBBY_WALK_SPEED - 1e-9, "the new rightward input controls the velocity direction immediately");
   assert.ok(Math.abs(player.velocityZ) < 1e-9, "old forward velocity must not keep the avatar in a wide arc");
   assert.ok(player.position.x > 0);
   assert.equal(player.position.z, 4);
@@ -78,19 +78,34 @@ test("Obby releases movement with braking and supports moving and jumping togeth
   assert.ok(Math.hypot(player.velocityX, player.velocityZ) < speedBeforeRelease);
 });
 
+test("Obby can trace a freeform circle without being locked to a fixed turn axis", () => {
+  const player = createObbyPlayer("circle", "freeform", 1000);
+  player.velocityX = OBBY_WALK_SPEED;
+  // Put the circle center at the middle of the spawn platform.
+  player.position = { x:0, y:0, z:-4 };
+  const start = { x:0, z:-4 };
+  const steps = 32;
+  for (let i = 0; i < steps; i++) {
+    const angle = (i + 1) / steps * Math.PI * 2;
+    applyObbyInput(player, { axisX:Math.cos(angle), axisZ:Math.sin(angle) }, 1000 + (i + 1) * 50);
+  }
+  assert.ok(Math.hypot(player.position.x - start.x, player.position.z - start.z) < .1,
+    "a full continuous heading change should return close to its starting point");
+});
+
 test("Obby diagonal movement never exceeds the full movement speed", () => {
   const player = createObbyPlayer("diagonal", "diagonal_player", 1000);
   for (let frame = 1; frame <= 8; frame++) {
     applyObbyInput(player, { axisX:1, axisZ:1 }, 1000 + frame * 50);
   }
-  assert.ok(Math.hypot(player.velocityX, player.velocityZ) <= 8.5 + 1e-9);
+  assert.ok(Math.hypot(player.velocityX, player.velocityZ) <= OBBY_WALK_SPEED + 1e-9);
 });
 
-test("Obby walking speed is deliberately capped for short, controlled steps", () => {
+test("Obby uses the Roblox default Humanoid walking speed", () => {
   const player = createObbyPlayer("slow", "careful_player", 1000);
   for (let frame = 1; frame <= 15; frame++) {
     applyObbyInput(player, { axisX:1, axisZ:0 }, 1000 + frame * 50);
   }
-  assert.ok(player.velocityX <= 5.8 + 1e-9);
-  assert.ok(player.position.x <= 4.2, "a short lateral input should only move a few world units");
+  assert.ok(player.velocityX <= OBBY_WALK_SPEED + 1e-9);
+  assert.ok(player.position.x <= OBBY_WALK_SPEED * .75, "a short lateral input should remain bounded by default Humanoid speed");
 });

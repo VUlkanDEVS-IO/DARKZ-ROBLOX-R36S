@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/utils/SkeletonUtils.js";
-import { cameraHeadingFromYaw, cameraRelativeMovement, characterFacingYaw, clampCameraDistance, clampCameraPitch, gamepadCameraDelta, isFirstPersonCamera } from "./obby-camera.mjs";
+import { cameraRelativeMovement, characterFacingYaw, clampCameraDistance, clampCameraPitch, gamepadCameraDelta, isFirstPersonCamera } from "./obby-camera.mjs";
 import { applyRadialDeadzone } from "./obby-controls.mjs";
 
 const $ = selector => document.querySelector(selector);
@@ -37,7 +37,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x14272c);
 scene.fog = new THREE.Fog(0x14272c, 36, 112);
 const camera = new THREE.PerspectiveCamera(68, 1, .08, 260);
-const cameraRig = { yaw:0, pitch:.2, distance:9.5, targetDistance:9.5, firstPerson:false, altLock:false, dragging:false, pointerId:null, lastX:0, lastY:0 };
+const cameraRig = { yaw:0, pitch:Math.PI / 12, distance:12.5, targetDistance:12.5, firstPerson:false, altLock:false, dragging:false, pointerId:null, lastX:0, lastY:0 };
 const lowPower = window.innerWidth <= 800 || (navigator.deviceMemory && navigator.deviceMemory <= 2);
 const renderer = new THREE.WebGLRenderer({
   canvas:$("#obby-canvas"), antialias:!lowPower, alpha:false, powerPreference:"high-performance"
@@ -621,10 +621,13 @@ function movement() {
     z = state.axisZ;
   }
   const filtered = applyRadialDeadzone(x, z, .1);
-  // Use the camera rig's intended heading, not the smoothed camera's transient look vector.
-  // The camera can lag behind the player visually; that follow lag must never steer movement.
-  const heading = cameraHeadingFromYaw(cameraRig.yaw);
-  return cameraRelativeMovement(filtered.horizontal, filtered.forward, heading.x, heading.z);
+  // Match Roblox PlayerModule: transform the local input through the camera's
+  // current horizontal facing. The Classic camera is placed on its subject each frame.
+  const cameraForward = camera.getWorldDirection(new THREE.Vector3());
+  cameraForward.y = 0;
+  if (cameraForward.lengthSq() < 1e-6) cameraForward.set(0, 0, 1);
+  cameraForward.normalize();
+  return cameraRelativeMovement(filtered.horizontal, filtered.forward, cameraForward.x, cameraForward.z);
 }
 
 function sendInput(now) {
@@ -650,7 +653,7 @@ function updateCamera(player, dt) {
   const firstPerson = isFirstPersonCamera(cameraRig.distance);
   const focus = new THREE.Vector3(
     player.root.position.x,
-    player.root.position.y + (firstPerson ? 1.68 : 1.78),
+    player.root.position.y + (firstPerson ? 1.68 : 1.2),
     player.root.position.z
   );
   const cosPitch = Math.cos(cameraRig.pitch);
@@ -666,7 +669,8 @@ function updateCamera(player, dt) {
   if (localName) localName.hidden = firstPerson;
   if (firstPerson) {
     const eye = focus.clone().add(new THREE.Vector3(0, .06, 0));
-    camera.position.lerp(eye, 1 - Math.exp(-dt * 22));
+    // Roblox Classic camera: the camera frame is rebuilt from the subject every frame.
+    camera.position.copy(eye);
     camera.lookAt(eye.clone().add(forward));
     return;
   }
@@ -679,12 +683,14 @@ function updateCamera(player, dt) {
     if (obstacle) safeDistance = Math.max(1.05, obstacle.distance - .35);
   }
   const desired = focus.clone().addScaledVector(offset, safeDistance);
-  camera.position.lerp(desired, 1 - Math.exp(-dt * 12));
+  // Do not independently ease the camera position behind the subject. The Roblox
+  // ClassicCamera builds its CFrame directly from the Humanoid subject and zoom.
+  camera.position.copy(desired);
   camera.lookAt(focus);
 }
 function toggleFirstPerson() {
   cameraRig.firstPerson = !cameraRig.firstPerson;
-  cameraRig.targetDistance = cameraRig.firstPerson ? .25 : 9.5;
+  cameraRig.targetDistance = cameraRig.firstPerson ? .5 : 12.5;
   const button = $("#camera-toggle");
   if (button) {
     button.classList.toggle("active", cameraRig.firstPerson);

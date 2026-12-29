@@ -1,20 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cameraHeadingFromYaw, cameraRelativeMovement, characterFacingYaw, clampCameraDistance, gamepadCameraDelta, isFirstPersonCamera, clampCameraPitch } from "../obby-camera.mjs";
-
-test("camera heading is derived from the rig yaw, independent of follow-camera lag", () => {
-  const headings = [
-    [0, 0, 1],
-    [Math.PI / 2, -1, 0],
-    [Math.PI, 0, -1],
-    [-Math.PI / 2, 1, 0],
-  ];
-  for (const [yaw, expectedX, expectedZ] of headings) {
-    const heading = cameraHeadingFromYaw(yaw);
-    assert.ok(Math.abs(heading.x - expectedX) < 1e-9);
-    assert.ok(Math.abs(heading.z - expectedZ) < 1e-9);
-  }
-});
+import { cameraRelativeMovement, characterFacingYaw, clampCameraDistance, gamepadCameraDelta, isFirstPersonCamera, clampCameraPitch } from "../obby-camera.mjs";
 
 test("WASD moves along the camera horizontal forward/right axes", () => {
   const forward = cameraRelativeMovement(0, 1, 0, 1);
@@ -59,17 +45,17 @@ test("avatar AutoRotate faces the actual world movement vector and ignores near-
 });
 
 test("camera zoom supports bounded third person and first person", () => {
-  assert.equal(clampCameraDistance(-100), .25);
+  assert.equal(clampCameraDistance(-100), .5);
   assert.equal(clampCameraDistance(100), 22);
-  assert.equal(clampCameraDistance(9), 9);
-  assert.equal(isFirstPersonCamera(.25), true);
-  assert.equal(isFirstPersonCamera(.85), true);
+  assert.equal(clampCameraDistance(12.5), 12.5);
+  assert.equal(isFirstPersonCamera(.5), true);
+  assert.equal(isFirstPersonCamera(1), true);
   assert.equal(isFirstPersonCamera(3), false);
 });
 
 test("camera pitch cannot flip upside down", () => {
-  assert.equal(clampCameraPitch(-99), -.35);
-  assert.equal(clampCameraPitch(99), 1.12);
+  assert.ok(Math.abs(clampCameraPitch(-99) + Math.PI * 4 / 9) < 1e-9);
+  assert.ok(Math.abs(clampCameraPitch(99) - Math.PI * 4 / 9) < 1e-9);
 });
 test("right gamepad stick orbits the camera with a dead zone and frame-rate scaling", () => {
   const centered = gamepadCameraDelta(.1, -.1, 1 / 60);

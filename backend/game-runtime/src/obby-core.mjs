@@ -1,6 +1,7 @@
 export const OBBY_SLUG = "darkz-obby";
 export const OBBY_PROJECT_ID = "00000000-0000-4000-8000-000000000001";
 export const OBBY_SPAWN = Object.freeze({ x: 0, y: 0, z: 0 });
+export const OBBY_WALK_SPEED = 16; // Roblox Humanoid default WalkSpeed, in studs per second.
 export const OBBY_PLATFORMS = Object.freeze([
   { id: "start", x: 0, y: 0, z: 0, w: 14, d: 12 },
   { id: "step-1", x: 0, y: 0.5, z: 13, w: 5, d: 5 },
@@ -26,7 +27,7 @@ export function applyObbyInput(player, input, nowMs) {
   const axisZ = clamp(Number(input.axisZ) || 0, -1, 1);
   const directionMagnitude = Math.hypot(axisX, axisZ);
   const inputMagnitude = Math.min(1, directionMagnitude);
-  const targetSpeed = inputMagnitude * 5.8;
+  const targetSpeed = inputMagnitude * OBBY_WALK_SPEED;
   const previous = player.position || { ...OBBY_SPAWN };
   let velocityX = Number(player.velocityX || 0);
   let velocityZ = Number(player.velocityZ || 0);
@@ -34,7 +35,7 @@ export function applyObbyInput(player, input, nowMs) {
 
   // Ease only the speed. Steering direction changes immediately, so the avatar
   // follows the stick/WASD path instead of behaving like a car with a turn radius.
-  const acceleration = targetSpeed < .01 ? 42 : 30;
+  const acceleration = targetSpeed < .01 ? 112 : 96;
   const speed = currentSpeed < targetSpeed
     ? Math.min(targetSpeed, currentSpeed + acceleration * elapsed)
     : Math.max(targetSpeed, currentSpeed - acceleration * elapsed);

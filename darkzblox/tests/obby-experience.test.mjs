@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { applyRadialDeadzone, screenHorizontalToWorld } from "../obby-controls.mjs";
-import { cameraHeadingFromYaw, cameraRelativeMovement } from "../obby-camera.mjs";
+import { cameraRelativeMovement } from "../obby-camera.mjs";
 
 test("DARKZ OBBY is linked from home and shares the converted Bacon Hair model", async () => {
   const html = await readFile(new URL("../obby.html", import.meta.url), "utf8");
@@ -25,14 +25,17 @@ test("Obby movement uses the camera heading but never turns the camera just beca
   assert.deepEqual(cameraRelativeMovement(0, 1, -1, 0), { axisX:-1, axisZ:0 });
   const js = await readFile(new URL("../obby.js", import.meta.url), "utf8");
   const movement = js.slice(js.indexOf("function movement()"), js.indexOf("function sendInput("));
-  assert.match(movement, /cameraHeadingFromYaw\(cameraRig\.yaw\)/);
-  assert.doesNotMatch(movement, /camera\.getWorldDirection/);
-  assert.deepEqual(cameraHeadingFromYaw(0), { x:0, z:1 });
+  assert.match(js, /pitch:Math\.PI \/ 12, distance:12\.5, targetDistance:12\.5/);
+  assert.match(movement, /camera\.getWorldDirection/);
   assert.match(movement, /cameraRelativeMovement/);
+  assert.match(js, /camera\.position\.copy\(desired\)/);
+  assert.doesNotMatch(movement, /cameraHeadingFromYaw/);
   assert.match(js, /function rotateCamera\(/);
   assert.match(js, /function updateGamepadCamera\(/);
   assert.match(js, /canvas\.addEventListener\("pointerdown"/);
-  assert.match(js, /camera\.position\.lerp\(desired/);
+  assert.match(js, /camera\.position\.copy\(desired\)/);
+  assert.match(js, /camera\.position\.copy\(eye\)/);
+  assert.doesNotMatch(js, /camera\.position\.lerp\(desired/);
   assert.match(js, /characterFacingYaw\(record\.data\.velocityX, record\.data\.velocityZ\)/);
 });
 
@@ -83,7 +86,7 @@ test("player name follows the animated Bacon Hair head and the overhead chat sta
   assert.match(js, /head\.clone\(\)\.add\(new THREE\.Vector3\(0, \.92, 0\)\)/);
   assert.match(js, /showChatBubble\(message\.playerId, message\.body\)/);
   assert.match(html, /id="player-overlays"/);
-  assert.ok(html.includes("obby.js?v=obby010"));
+  assert.ok(html.includes("obby.js?v=obby011"));
   assert.ok(html.includes("obby.css?v=obby008"));
 });
 
@@ -92,6 +95,7 @@ test("Roblox Classic camera follows the avatar but rotates only on manual camera
   const js = await readFile(new URL("../obby.js", import.meta.url), "utf8");
   assert.match(html, /id="camera-toggle"/);
   assert.match(html, /BOT&Atilde;O DIREITO/);
+  assert.match(js, /pitch:Math\.PI \/ 12, distance:12\.5, targetDistance:12\.5/);
   assert.match(js, /canvas\.addEventListener\("wheel"/);
   assert.match(js, /event\.code === "KeyV"/);
   assert.match(js, /function rotateCamera\(/);
@@ -99,7 +103,8 @@ test("Roblox Classic camera follows the avatar but rotates only on manual camera
   const animate = js.slice(js.indexOf("function animate()"), js.indexOf("function togglePanel("));
   assert.match(animate, /updateGamepadCamera\(dt\)/);
   assert.doesNotMatch(animate, /cameraRig\.yaw\s*[+\-]=/);
-  assert.match(js, /camera\.position\.lerp\(desired/);
+  assert.match(js, /camera\.position\.copy\(desired\)/);
+  assert.doesNotMatch(js, /camera\.position\.lerp\(desired/);
   assert.match(js, /intersectObjects\(world\.children, true\)/);
 });
 

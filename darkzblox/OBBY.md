@@ -48,5 +48,6 @@ WASD / anal?gico esquerdo / joystick touch
 - A c?mera acompanha a posi??o do personagem, mas caminhar n?o altera o ?ngulo dela.
 - O ?ngulo s? muda por gesto manual (arrastar com bot?o direito/toque) ou anal?gico direito.
 - O avatar acompanha a dire??o real do deslocamento; mudar de dire??o n?o mant?m in?rcia lateral nem cria raio de curva.
-- A acelera??o suaviza apenas a intensidade da velocidade; o novo vetor direcional do controle entra imediatamente.
-- A dire??o horizontal vem do yaw intencional do rig da c?mera; o atraso visual do acompanhamento nunca altera o vetor de movimento.
+- A dire??o de WASD/anal?gico ? transformada pelo referencial horizontal da c?mera, como no PlayerModule do Roblox.
+- A c?mera Classic ? reconstru?da diretamente a partir do alvo e da dist?ncia; ela n?o fica atrasada em rela??o ao personagem.
+- A velocidade m?xima de caminhada segue o padr?o Humanoid WalkSpeed de 16 studs/s; a entrada de dire??o muda imediatamente, com acelera??o/frenagem curta.
