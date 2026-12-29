@@ -1,0 +1,44 @@
+name: DARKZ OBBY controller and animation tests
+
+on:
+  push:
+    branches:
+      - fix/obby-controller-animation-002
+    paths:
+      - "darkzblox/obby.js"
+      - "darkzblox/obby.html"
+      - "darkzblox/obby-camera.mjs"
+      - "darkzblox/obby-controls.mjs"
+      - "darkzblox/tests/obby-experience.test.mjs"
+      - "backend/game-runtime/src/obby-core.mjs"
+      - "backend/game-runtime/test/obby-core.test.mjs"
+      - ".github/workflows/obby-controller-tests.yml"
+  pull_request:
+    paths:
+      - "darkzblox/obby.js"
+      - "darkzblox/obby.html"
+      - "darkzblox/obby-camera.mjs"
+      - "darkzblox/obby-controls.mjs"
+      - "darkzblox/tests/obby-experience.test.mjs"
+      - "backend/game-runtime/src/obby-core.mjs"
+      - "backend/game-runtime/test/obby-core.test.mjs"
+      - ".github/workflows/obby-controller-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  obby-controller:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          node --check backend/game-runtime/src/obby-core.mjs
+          node --input-type=module --check < darkzblox/obby.js
+      - name: Test authoritative movement, collisions, animation and client controls
+        run: |
+          node --test backend/game-runtime/test/room-core.test.mjs backend/game-runtime/test/obby-core.test.mjs darkzblox/tests/obby-experience.test.mjs

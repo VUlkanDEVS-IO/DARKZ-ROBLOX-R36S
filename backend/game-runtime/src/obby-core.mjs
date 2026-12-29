@@ -5,6 +5,9 @@ export const OBBY_WALK_SPEED = 6;
 export const OBBY_RUN_SPEED = 10;
 export const OBBY_JUMP_SPEED = 8;
 export const OBBY_GRAVITY = 20;
+export const OBBY_GROUND_ACCELERATION = 30;
+export const OBBY_GROUND_DECELERATION = 42;
+export const OBBY_PLAYER_RADIUS = .42;
 export const OBBY_PLATFORMS = Object.freeze([
   {id:"start",x:0,y:0,z:0,w:16,d:14},
   {id:"jump-a",x:0,y:.5,z:15,w:7,d:7},
@@ -25,7 +28,13 @@ const SPINNERS = [
   {x:5,y:3,z:77,half:4.7,speed:-1.35},
 ];
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
-function inside(x,z,p,margin=.48){return Math.abs(x-p.x)<=p.w/2-margin&&Math.abs(z-p.z)<=p.d/2-margin;}
+function approach(current,target,maxDelta){
+  if(current<target)return Math.min(target,current+maxDelta);
+  return Math.max(target,current-maxDelta);
+}
+function inside(x,z,p,margin=OBBY_PLAYER_RADIUS){
+  return Math.abs(x-p.x)<=p.w/2-margin&&Math.abs(z-p.z)<=p.d/2-margin;
+}
 function distanceToSegment(px,pz,ax,az,bx,bz){
   const dx=bx-ax,dz=bz-az,len=dx*dx+dz*dz;
   const t=len?clamp(((px-ax)*dx+(pz-az)*dz)/len,0,1):0;
@@ -52,18 +61,44 @@ export function applyObbyInput(player,input,nowMs){
   const elapsed=clamp((nowMs-Number(player.lastInputAt||nowMs))/1000,0,.05);
   const axisX=clamp(Number(input.axisX)||0,-1,1),axisZ=clamp(Number(input.axisZ)||0,-1,1);
   const magnitude=Math.hypot(axisX,axisZ),inputMagnitude=Math.min(1,magnitude);
-  const speed=inputMagnitude*(input.sprint===true?OBBY_RUN_SPEED:OBBY_WALK_SPEED);
+  const targetSpeed=inputMagnitude*(input.sprint===true?OBBY_RUN_SPEED:OBBY_WALK_SPEED);
   const previous=player.position||{...OBBY_SPAWN};
-  const velocityX=magnitude>.01?axisX/magnitude*speed:0,velocityZ=magnitude>.01?axisZ/magnitude*speed:0;
+  const previousVelocityX=Number(player.velocityX)||0,previousVelocityZ=Number(player.velocityZ)||0;
+  const currentSpeed=Math.hypot(previousVelocityX,previousVelocityZ);
+  const rate=targetSpeed>currentSpeed?OBBY_GROUND_ACCELERATION:OBBY_GROUND_DECELERATION;
+  const speed=approach(currentSpeed,targetSpeed,rate*elapsed);
+  // Keep steering responsive: acceleration changes speed, not the character's turning radius.
+  const directionX=inputMagnitude>.01?axisX/magnitude:(currentSpeed>.001?previousVelocityX/currentSpeed:0);
+  const directionZ=inputMagnitude>.01?axisZ/magnitude:(currentSpeed>.001?previousVelocityZ/currentSpeed:0);
+  const velocityX=directionX*speed,velocityZ=directionZ*speed;
   const next={x:previous.x+velocityX*elapsed,y:previous.y,z:previous.z+velocityZ*elapsed};
+  const wasGrounded=player.grounded===true;
   let vy=Number(player.velocityY||0);
-  if(input.jump===true&&player.grounded){vy=OBBY_JUMP_SPEED;player.grounded=false;}
-  vy=Math.max(-32,vy-OBBY_GRAVITY*elapsed);next.y=previous.y+vy*elapsed;
-  let landed=null;
+  if(input.jump===true&&wasGrounded){vy=OBBY_JUMP_SPEED;player.grounded=false;}
+  if(!wasGrounded||input.jump===true)vy=Math.max(-32,vy-OBBY_GRAVITY*elapsed);
+  else vy=0;
+  next.y=previous.y+vy*elapsed;
+
+  let landed=null,landingX=next.x,landingZ=next.z;
   for(const platform of OBBY_PLATFORMS){
-    if(previous.y>=platform.y-.03&&next.y<=platform.y&&inside(next.x,next.z,platform)&&(!landed||platform.y>landed.y))landed=platform;
+    const supported=wasGrounded&&input.jump!==true&&Math.abs(previous.y-platform.y)<=.03&&inside(next.x,next.z,platform);
+    if(supported){
+      landed=platform;landingX=next.x;landingZ=next.z;break;
+    }
+    if(vy<=0&&previous.y>=platform.y-.03&&next.y<=platform.y){
+      const verticalTravel=previous.y-next.y;
+      const t=verticalTravel>1e-6?clamp((previous.y-platform.y)/verticalTravel,0,1):1;
+      const crossingX=previous.x+(next.x-previous.x)*t;
+      const crossingZ=previous.z+(next.z-previous.z)*t;
+      if(inside(crossingX,crossingZ,platform)){
+        landed=platform;landingX=crossingX;landingZ=crossingZ;break;
+      }
+    }
   }
-  if(landed){next.y=landed.y;vy=0;player.grounded=true;}else player.grounded=false;
+  if(landed){
+    next.x=landingX;next.z=landingZ;next.y=landed.y;vy=0;player.grounded=true;
+  }else player.grounded=false;
+
   player.position={x:clamp(next.x,-32,32),y:clamp(next.y,-40,40),z:clamp(next.z,-8,140)};
   player.velocityX=player.position.x!==next.x?0:velocityX;
   player.velocityZ=player.position.z!==next.z?0:velocityZ;

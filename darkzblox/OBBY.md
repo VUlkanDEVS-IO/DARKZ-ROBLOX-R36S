@@ -47,7 +47,10 @@ WASD / anal?gico esquerdo / joystick touch
 - W/S usam frente/tr?s da c?mera projetada no ch?o; A/D usam esquerda/direita da tela.
 - A c?mera acompanha a posi??o do personagem, mas caminhar n?o altera o ?ngulo dela.
 - O ?ngulo s? muda por gesto manual (arrastar com bot?o direito/toque) ou anal?gico direito.
-- O avatar acompanha a dire??o real do deslocamento; mudar de dire??o n?o mant?m in?rcia lateral nem cria raio de curva.
+- O avatar muda a direcao de deslocamento sem inercia lateral prolongada; a rotacao visual e suavizada para nao parecer um giro instantaneo.
 - A dire??o de WASD/anal?gico ? transformada pelo referencial horizontal da c?mera, como no PlayerModule do Roblox.
 - A c?mera Classic ? reconstru?da diretamente a partir do alvo e da dist?ncia; ela n?o fica atrasada em rela??o ao personagem.
-- A velocidade m?xima de caminhada segue o padr?o Humanoid WalkSpeed de 16 studs/s; a entrada de dire??o muda imediatamente, com acelera??o/frenagem curta.
+- O servidor acelera ate 6 studs/s (caminhada) ou 10 studs/s (corrida), com aceleracao de 30 studs/s2 e frenagem de 42 studs/s2.
+- O pouso valida o cruzamento do plano da plataforma usando a pegada do personagem (raio de 0,42 studs), evitando pousos falsos nas bordas.
+- O cliente antecipa somente 45 ms da velocidade autoritativa do proprio jogador para reduzir a sensacao de atraso; o servidor continua decidindo posicao, pulo, checkpoints e respawn.
+- A animacao usa o esqueleto do GLB clonado com SkeletonUtils: pose idle, clip de caminhada com cadencia proporcional a velocidade (inclusive na corrida) e clip dedicado de pulo.

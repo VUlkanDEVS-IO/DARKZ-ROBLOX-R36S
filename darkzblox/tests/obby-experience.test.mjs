@@ -36,7 +36,7 @@ test("Obby movement follows the DARKZ 3D camera-relative reference", async () =>
   assert.doesNotMatch(js, /function rotateCamera\(/);
   assert.doesNotMatch(js, /function updateGamepadCamera\(/);
   assert.doesNotMatch(js, /updateGamepadCamera\(dt\)/);
-  assert.match(js, /visual\.rotation\.y = velocityYaw \+ Math\.PI/);
+  assert.match(js, /dampAngle\(visual\.rotation\.y, velocityYaw \+ Math\.PI/);
   assert.match(js, /camera\.position\.lerp\(desired, 1 - Math\.exp\(-7 \* dt\)\)/);
 });
 
@@ -67,6 +67,7 @@ test("players switch between an idle pose, the model walk clip, and a dedicated 
   assert.match(js, /new THREE\.AnimationMixer\(model\)/);
   assert.match(js, /new THREE\.AnimationClip\("DARKZ_Idle"/);
   assert.match(js, /mixer\.clipAction\(state\.modelAnimations\[0\]\)/);
+  assert.match(js, /animation\.actions\.walk\.timeScale = THREE\.MathUtils\.clamp\(replicatedSpeed \/ OBBY_WALK_SPEED/);
   assert.match(js, /new THREE\.AnimationClip\("DARKZ_Jump"/);
   assert.match(js, /setCharacterAnimation\(record, !grounded \? "jump" : moving \? "walk" : "idle"\)/);
   assert.doesNotMatch(js, /gaitBones/);
@@ -87,7 +88,7 @@ test("player name follows the animated Bacon Hair head and the overhead chat sta
   assert.match(js, /head\.clone\(\)\.add\(new THREE\.Vector3\(0, \.92, 0\)\)/);
   assert.match(js, /showChatBubble\(message\.playerId, message\.body\)/);
   assert.match(html, /id="player-overlays"/);
-  assert.ok(html.includes("obby.js?v=obby016"));
+  assert.ok(html.includes("obby.js?v=obby017"));
   assert.ok(html.includes("obby.css?v=obby009"));
 });
 
@@ -100,6 +101,9 @@ test("DARKZ 3D camera follows the subject with smooth mouse-look orbit", async (
   assert.doesNotMatch(js, /function updateGamepadCamera\(/);
   assert.match(js, /camera\.position\.lerp\(desired, 1 - Math\.exp\(-7 \* dt\)\)/);
   assert.match(js, /camera\.position\.lerp\(desired/);
+  assert.match(js, /const OBBY_LOCAL_PREDICTION_SECONDS = \.045/);
+  assert.match(js, /predictionLead = id === state\.playerId \? OBBY_LOCAL_PREDICTION_SECONDS : 0/);
+  assert.match(js, /localPlayer \? 24 : 14/);
   assert.match(js, /event\.movementX \* \.0024/);
   assert.match(js, /event\.movementY \* \.0018/);
 });

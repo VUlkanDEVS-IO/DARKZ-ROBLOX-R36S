@@ -57,6 +57,8 @@ scene.add(world);
 const playerLayer = new THREE.Group();
 scene.add(playerLayer);
 const platformMaterial = color => new THREE.MeshStandardMaterial({ color, roughness:.56, metalness:.08 });
+const OBBY_WALK_SPEED = 6;
+const OBBY_LOCAL_PREDICTION_SECONDS = .045;
 
 const worldVisuals = buildObbyWorld(THREE, world);
 
@@ -168,6 +170,10 @@ function makeCharacterAnimations(model) {
   jump.clampWhenFinished = true;
   idle.play();
   return { mixer, actions:{ idle, walk, jump }, current:"idle" };
+}
+function dampAngle(current, target, smoothing, dt) {
+  const delta = Math.atan2(Math.sin(target - current), Math.cos(target - current));
+  return current + delta * (1 - Math.exp(-Math.max(0, smoothing) * Math.min(.05, Math.max(0, dt))));
 }
 function setCharacterAnimation(record, next) {
   const animation = record.root.userData.animation;
@@ -694,22 +700,32 @@ const me = state.players.get(state.playerId);
   for (const [id, record] of state.players) {
     const root = record.root;
     const target = root.userData.target;
-    const dx = target.x - root.position.x;
-    const dz = target.z - root.position.z;
-    const replicatedSpeed = Math.hypot(Number(record.data.velocityX || 0), Number(record.data.velocityZ || 0));
+    const velocityX = Number(record.data.velocityX || 0);
+    const velocityZ = Number(record.data.velocityZ || 0);
+    const velocityY = Number(record.data.velocityY || 0);
+    const replicatedSpeed = Math.hypot(velocityX, velocityZ);
+    // The local avatar predicts only a short network horizon; the server remains authoritative.
+    const predictionLead = id === state.playerId ? OBBY_LOCAL_PREDICTION_SECONDS : 0;
+    const renderTarget = new THREE.Vector3(
+      target.x + velocityX * predictionLead,
+      target.y + velocityY * predictionLead,
+      target.z + velocityZ * predictionLead
+    );
+    const dx = renderTarget.x - root.position.x;
+    const dz = renderTarget.z - root.position.z;
     const moving = replicatedSpeed > .22 || Math.hypot(dx, dz) > .035;
-    const follow = 1 - Math.exp(-(id === state.playerId ? 18 : 14) * dt);
-    root.position.lerp(new THREE.Vector3(target.x, target.y, target.z), follow);
+    const localPlayer = id === state.playerId;
+    const follow = 1 - Math.exp(-(localPlayer ? 24 : 14) * dt);
+    root.position.lerp(renderTarget, follow);
     const visual = root.userData.visual;
     if (visual) {
       const phase = root.userData.animationPhase || 0;
       if (moving) {
-        const velocityYaw = characterFacingYaw(record.data.velocityX, record.data.velocityZ)
+        const velocityYaw = characterFacingYaw(velocityX, velocityZ)
           ?? characterFacingYaw(dx, dz, .02);
         if (velocityYaw !== null) {
-          // The Bacon Hair GLB faces local -Z; the movement yaw points along +Z.
-          // Rotate the visual by PI so its chest faces the travel direction instead of walking backwards.
-          visual.rotation.y = velocityYaw + Math.PI;
+          // The Bacon Hair GLB faces local -Z; rotate smoothly toward its travel heading.
+          visual.rotation.y = dampAngle(visual.rotation.y, velocityYaw + Math.PI, localPlayer ? 18 : 14, dt);
         }
         visual.position.y = 0;
         visual.rotation.z = THREE.MathUtils.damp(visual.rotation.z, 0, 9, dt);
@@ -722,6 +738,11 @@ const me = state.players.get(state.playerId);
     }
     const grounded = record.data.grounded !== false;
     setCharacterAnimation(record, !grounded ? "jump" : moving ? "walk" : "idle");
+    const animation = root.userData.animation;
+    if (animation?.actions.walk) {
+      // Keep foot cadence proportional to authoritative speed, including sprint.
+      animation.actions.walk.timeScale = THREE.MathUtils.clamp(replicatedSpeed / OBBY_WALK_SPEED, .75, 1.8);
+    }
     const mixer = state.mixers.get(id);
     if (mixer) mixer.update(dt);
     root.updateMatrixWorld(true);

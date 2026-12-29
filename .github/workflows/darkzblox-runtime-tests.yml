@@ -5,13 +5,11 @@ on:
     paths:
       - "darkzblox/studio-runtime.mjs"
       - "darkzblox/studio-engine.js"
-      - "darkzblox/tests/**"
-      - ".github/workflows/darkzblox-runtime-tests.yml"
+      - "darkzblox/tests/studio-runtime.test.mjs"
   pull_request:
     paths:
       - "darkzblox/studio-runtime.mjs"
-      - "darkzblox/tests/**"
-      - ".github/workflows/darkzblox-runtime-tests.yml"
+      - "darkzblox/tests/studio-runtime.test.mjs"
 
 jobs:
   runtime-tests:
