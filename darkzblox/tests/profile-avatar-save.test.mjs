@@ -15,9 +15,9 @@ test("profile photo is included in the same authenticated profile save",()=>{
 test("profile update validates and persists the uploaded WebP avatar atomically",()=>{
  const route=worker.slice(worker.indexOf('if(p==="/api/profile/update"'),worker.indexOf('if(p==="/api/profile/public"'));
  assert.match(route,/has\("avatar"\)/);
- assert.match(route,/data:image\\\/webp;base64/);
+ assert.ok(route.includes("checkWebp"));
  assert.match(route,/raw\.slice\(0,4\)!=="RIFF"/);
- assert.match(route,/avatar=\?,updated_at=\?/);
+ assert.ok(route.includes("profile_banner=?,updated_at=?"));
  assert.match(route,/PUB\(updated\)/);
 });
 
@@ -42,4 +42,36 @@ test("photo picker has one explicit reader and previews profile and header avata
  assert.match(picker,/reader\.onerror/);
  assert.match(picker,/reader\.onabort/);
  assert.equal((app.match(/on\("#avatar-file","change"/g)||[]).length,1);
+});
+
+test("profile banner is persisted, validated as WebP, and publicly returned",()=>{
+ const route=worker.slice(worker.indexOf('if(p==="/api/profile/update"'),worker.indexOf('if(p==="/api/profile/public"'));
+ assert.match(route,/profile_banner/);
+ assert.ok(route.includes("checkWebp(banner"));
+ assert.ok(route.includes("profile_banner=?,updated_at=?"));
+ assert.match(worker,/profile_banner:u\.profile_banner\|\|""/);
+ assert.match(worker,/profile_banner,dark_points,xp,level/);
+});
+test("Minecraft section formatting is rendered safely and validated server-side",()=>{
+ assert.match(app,/function renderFormattedName/);
+ assert.match(app,/MC_COLORS/);
+ assert.match(app,/span\.textContent=buffer/);
+ assert.doesNotMatch(app,/el\.innerHTML=.*MC_COLORS/);
+ assert.match(worker,/plainDisplay=display\.replace/);
+ assert.ok(worker.includes("plainDisplay.length>32"));
+});
+test("profile shows the existing server XP level and progress instead of inventing XP",()=>{
+ assert.match(app,/function profileProgress/);
+ assert.match(app,/xp%250/);
+ assert.match(app,/#profile-xp-fill/);
+ assert.match(app,/darkPoints/);
+ assert.match(app,/profileBanner/);
+});
+test("profile image and banner pickers accept browser-decodable image formats and convert to WebP",()=>{
+ assert.match(app,/imageAsWebp\(dataUrl,maxEdge=256\)/);
+ assert.match(app,/image\/webp/);
+ assert.match(app,/banner-file/);
+ assert.match(app,/2\*1024\*1024/);
+ assert.match(app,/image\/svg\+xml/);
+ assert.match(app,/8192/);
 });

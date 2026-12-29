@@ -85,3 +85,17 @@
 @media(max-width:480px){.experience-reaction-actions{grid-template-columns:1fr 1fr}.game-detail-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 .profile-status{display:inline-flex;max-width:100%;margin:12px 0 0;padding:7px 11px;border:1px solid var(--line);border-radius:999px;color:var(--text);background:var(--surface-2);font-size:.88rem;overflow-wrap:anywhere}
+
+/* DARKZBLOX profile identity, XP and banner customization */
+.profile-cover{background-position:center;background-size:cover;position:relative;isolation:isolate;transition:background-image .2s ease}
+.profile-cover.has-custom-banner{background-repeat:no-repeat;background-position:center 42%;background-size:cover}
+.profile-card{background:linear-gradient(180deg,#303536,#25292a 42%);border-color:#48504f;box-shadow:0 14px 40px #0003}
+.profile-identity{align-items:end}.profile-name h2{overflow-wrap:anywhere;line-height:1.25}
+.mc-name{display:inline-flex;flex-wrap:wrap;gap:0;align-items:baseline}.mc-bold{font-weight:900}.mc-italic{font-style:italic}.mc-underline{text-decoration:underline;text-underline-offset:3px}.mc-strike{text-decoration:line-through}.mc-obfuscated{text-shadow:1px 0 currentColor,-1px 0 currentColor;letter-spacing:1px}
+.profile-progression{display:flex;align-items:center;gap:12px;padding:13px 18px 16px;border-top:1px solid #ffffff12;background:linear-gradient(90deg,#171d1b88,#242a29)}
+.profile-level-icon{width:35px;height:35px;display:grid;place-items:center;flex-shrink:0;border:1px solid #a5d9bd66;border-radius:10px;background:linear-gradient(145deg,#244b3b,#172820);color:#a8e6c2}.profile-level-icon svg{width:19px;height:19px;fill:currentColor}
+.profile-progress-copy{flex:1;min-width:0;display:grid;gap:6px}.profile-progress-top{display:flex;justify-content:space-between;gap:10px;font-size:10px;color:#e5eee9}.profile-progress-top strong{letter-spacing:.08em;color:#b6edcf}.profile-progress-top span,.profile-progress-copy small{color:#98a8a0;font-size:9px}
+.profile-xp-track{height:6px;border-radius:20px;background:#111715;overflow:hidden;box-shadow:inset 0 1px 2px #0008}.profile-xp-track i{display:block;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,#178d60,#83e2b1);box-shadow:0 0 12px #42d99566;transition:width .3s ease}
+.profile-darkbux-chip{display:grid;grid-template-columns:auto auto;align-items:center;column-gap:5px;padding:7px 9px;border:1px solid #a98b4655;border-radius:8px;background:#3a3020;color:#f4d58b}.profile-darkbux-chip>b{font-size:13px}.profile-darkbux-chip strong{font-size:12px}.profile-darkbux-chip small{grid-column:1/-1;text-align:center;font-size:7px;letter-spacing:.12em;color:#c4a96d}
+.banner-preview{height:76px;border:1px solid #49504e;border-radius:8px;background:radial-gradient(circle at 75% 30%,#70d6aa55,transparent 25%),linear-gradient(115deg,#31443e,#303b3b 45%,#343b3b);background-size:cover;background-position:center;overflow:hidden}.banner-preview.has-custom-banner{background-repeat:no-repeat}.banner-actions{display:flex;gap:8px;align-items:center;margin-top:8px}.banner-actions .button{min-height:32px;padding:7px 10px;font-size:9px}.name-format-preview-label{font-size:9px;color:#9da9a3;margin-top:4px}.name-format-preview{min-height:27px;padding:7px 9px;border:1px solid #39423e;border-radius:6px;background:#111715;font-size:15px;overflow-wrap:anywhere}
+@media(max-width:720px){.profile-progression{padding:11px 12px;gap:8px}.profile-level-icon{width:30px;height:30px}.profile-progress-top{font-size:9px}.profile-darkbux-chip{padding:6px}.banner-preview{height:64px}}

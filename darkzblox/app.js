@@ -13,7 +13,7 @@ const PREFS_KEY="darkzblox.preferences.v1";
 const DARKBUX_KEY="darkzblox.darkbux.v1";
 const MAX_AVATAR=Number(cfg.MAX_LOCAL_AVATAR_BYTES||716800);
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
-const state={experienceReactions:{},profile:null,mode:"login",avatarFile:null,avatarPreview:"",avatarPreset:"",avatarColor:"#d8d1ff",selectedGame:null,filter:"all",studioStep:0,studioIdea:null,catalogItems:null,remoteFavorites:null,remoteProjects:null,friends:[],achievementEvents:{},avatarChanged:false,toastTimer:0};
+const state={experienceReactions:{},profile:null,mode:"login",avatarFile:null,avatarPreview:"",avatarPreset:"",avatarColor:"#d8d1ff",selectedGame:null,filter:"all",studioStep:0,studioIdea:null,catalogItems:null,remoteFavorites:null,remoteProjects:null,friends:[],achievementEvents:{},avatarChanged:false,bannerPreview:"",bannerChanged:false,toastTimer:0};
 const GAMES=[
 {id:"darkdoors",slug:"darkdoors",title:"DOORS",creator:"LSPLASH",status:"Experiência Roblox",category:"Sobrevivência / Terror",filters:["Terror"],description:"Um jogo de terror sobre portas. Entre sem guia e aprenda com cada tentativa. Atenção: há sons altos e luzes piscando. Fones de ouvido são recomendados.",tags:["Terror","Sobrevivência","Escape"],cover:"doors-hotel-official.png",universeId:2440500124,placeId:6516141723,robloxUrl:"https://www.roblox.com/games/6516141723/DOORS"},
 {id:"zsaken",slug:"zsaken",title:"Forsaken",creator:"Forsaken Dev Team",status:"Experiência Roblox",category:"Sobrevivência / 1 vs All",filters:["Terror"],description:"Bem-vindo à sua prisão eterna. Sobreviventes protegem a equipe, cumprem objetivos e tentam resistir até o tempo acabar. Assassinos precisam eliminar todos. O jogo está em beta e contém luzes piscando e áudio alto.",tags:["Terror","Sobrevivência","Assimétrico"],cover:"forsaken.png",universeId:6331902150,placeId:18687417158,robloxUrl:"https://www.roblox.com/games/18687417158/Forsaken"},
@@ -40,6 +40,18 @@ function renderHomeFriends(){const rail=$("#home-friends-rail");if(!rail)return;
 async function loadHomeFriends(){if(!state.profile||!ONLINE){state.friends=[];renderHomeFriends();return;}try{const result=await api("/api/friends");state.friends=result.friends||[];renderHomeFriends();}catch(_){state.friends=[];renderHomeFriends();}}
 function escapeHTML(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function initials(p){return ((p&&(p.displayName||p.username))||"DZ").trim().split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase()||"DZ";}
+const MC_COLORS={0:"#000000",1:"#0000aa",2:"#00aa00",3:"#00aaaa",4:"#aa0000",5:"#aa00aa",6:"#ffaa00",7:"#aaaaaa",8:"#555555",9:"#5555ff",a:"#55ff55",b:"#55ffff",c:"#ff5555",d:"#ff55ff",e:"#ffff55",f:"#ffffff"};
+function renderFormattedName(el,value){
+ if(!el)return;const raw=String(value||"");el.replaceChildren();el.classList.add("mc-name");let color="",flags=new Set(),buffer="";
+ const flush=()=>{if(!buffer)return;const span=document.createElement("span");span.textContent=buffer;if(color)span.style.color=color;if(flags.size)span.className=[...flags].map(x=>"mc-"+x).join(" ");el.append(span);buffer="";};
+ const styles={l:"bold",o:"italic",n:"underline",m:"strike",k:"obfuscated"};
+ for(let i=0;i<raw.length;i++){if(raw[i]===String.fromCharCode(167)&&i+1<raw.length){const code=raw[++i].toLowerCase();if(Object.prototype.hasOwnProperty.call(MC_COLORS,code)){flush();color=MC_COLORS[code];flags.clear();}else if(code==="r"){flush();color="";flags.clear();}else if(styles[code]){flush();flags.add(styles[code]);}else buffer+=String.fromCharCode(167)+code;}else buffer+=raw[i];}flush();
+}
+function profileProgress(p){
+ const xp=Math.max(0,Number(p?.xp||0)),level=Math.max(1,Number(p?.level||1)),inside=xp%250,percent=inside/250*100;
+ const levelEl=$("#profile-level"),xpEl=$("#profile-xp"),bar=$("#profile-xp-fill"),next=$("#profile-xp-next"),points=$("#profile-darkbux");
+ if(levelEl)levelEl.textContent=String(level);if(xpEl)xpEl.textContent=inside+" / 250 XP";if(bar)bar.style.width=percent+"%";if(next)next.textContent=(250-inside)+" XP para o pr?ximo n?vel";if(points)points.textContent=String(Number(p?.darkPoints||0));
+}
 function avatar(el,p,cls){
  if(!el)return;
  el.className="avatar "+(cls||"")+(p?.avatarPreset?" preset-"+p.avatarPreset:"");
@@ -63,7 +75,7 @@ function mapCatalogItem(x){
 function normalizeUser(u){
  const p=u||{};
  return {...p,displayName:p.display_name||p.displayName||p.username||"",username:p.username||"",bio:p.bio||"",
- avatarUrl:p.avatar||p.avatarUrl||"",avatarPreset:p.avatar_preset||p.avatarPreset||"",avatarColor:p.avatar_color||p.avatarColor||"#393B3D",profileNote:p.profile_note||p.profileNote||"",darkPoints:Number(p.dark_points??p.darkPoints??0),xp:Number(p.xp||0),level:Number(p.level||1),demo:false};
+ avatarUrl:p.avatar||p.avatarUrl||"",avatarPreset:p.avatar_preset||p.avatarPreset||"",avatarColor:p.avatar_color||p.avatarColor||"#393B3D",profileBanner:p.profile_banner||p.profileBanner||"",profileNote:p.profile_note||p.profileNote||"",darkPoints:Number(p.dark_points??p.darkPoints??0),xp:Number(p.xp||0),level:Number(p.level||1),demo:false};
 }
 async function loadCatalogFromServer(){
  if(!ONLINE)return;
@@ -115,12 +127,12 @@ async function saveExperienceReaction(kind){const g=state.selectedGame;if(!g?.sl
 function openGame(id){const g=allGames().find(x=>x.id===id);if(!g)return;state.selectedGame=g;saveRecentGame(id);$("#game-detail-art").innerHTML=artMarkup(g,true);$("#game-detail-title").textContent=g.title;$("#game-detail-creator").textContent=(g.creator||"Criado no Studio")+" · "+g.category;$("#game-detail-description").textContent=g.description;$("#game-detail-status").textContent=g.status;$("#game-detail-tags").innerHTML=(g.tags||g.filters||[]).map(t=>"<span>"+escapeHTML(t)+"</span>").join("");const play=$("#game-open-roblox");if(play){play.href=g.robloxUrl||'https://www.roblox.com';play.hidden=!g.robloxUrl;}$("#game-favorite").textContent=favorites().includes(id)?"♥ Favoritado":"♡ Favoritar";renderExperienceReactions(g);showDialog($("#game-dialog"));void loadExperienceReactions(g);}
 function renderProfile(){
  const signed=!!state.profile;$("#profile-guest").hidden=signed;$("#profile-content").hidden=!signed;if(!signed)return;
- const p=state.profile;const visibleAvatar=(!p.avatarPreset||p.avatarPreset==="shadow")&&!p.avatarUrl?{...p,avatarPreset:"bacon"}:p;avatar($("#profile-avatar"),visibleAvatar,"avatar-profile");$("#profile-display-name").textContent=p.displayName||p.username;$("#profile-username").textContent="@"+p.username;$("#profile-bio").textContent=p.bio||"Adicione uma bio curta.";$("#profile-about-bio").textContent=p.bio||"Adicione uma bio curta em Editar Perfil.";const profileStatus=$("#profile-status");if(profileStatus){profileStatus.textContent=p.profileNote||"";profileStatus.hidden=!p.profileNote;}$("#profile-sync-state").textContent=p.demo?"Perfil salvo neste navegador":"Conta DARKZ conectada.";
+ const p=state.profile;const cover=$("#profile-cover");if(cover){cover.style.backgroundImage=p.profileBanner?"linear-gradient(180deg,#05070822,#05070866),url("+JSON.stringify(p.profileBanner)+")":"";cover.classList.toggle("has-custom-banner",!!p.profileBanner);}renderFormattedName($("#profile-display-name"),p.displayName||p.username);profileProgress(p);const visibleAvatar=(!p.avatarPreset||p.avatarPreset==="shadow")&&!p.avatarUrl?{...p,avatarPreset:"bacon"}:p;avatar($("#profile-avatar"),visibleAvatar,"avatar-profile");$("#profile-username").textContent="@"+p.username;$("#profile-bio").textContent=p.bio||"Adicione uma bio curta.";$("#profile-about-bio").textContent=p.bio||"Adicione uma bio curta em Editar Perfil.";const profileStatus=$("#profile-status");if(profileStatus){profileStatus.textContent=p.profileNote||"";profileStatus.hidden=!p.profileNote;}$("#profile-sync-state").textContent=p.demo?"Perfil salvo neste navegador":"Conta DARKZ conectada.";
  renderProfileCollections();
 }
 function renderAccount(){
  const signed=!!state.profile;$("#guest-actions").hidden=signed;$("#account-menu").hidden=!signed;
- if(signed){const visibleAvatar=(!state.profile.avatarPreset||state.profile.avatarPreset==="shadow")&&!state.profile.avatarUrl?{...state.profile,avatarPreset:"bacon"}:state.profile;avatar($("#header-avatar"),visibleAvatar,"avatar-small");$("#header-display-name").textContent=state.profile.displayName||state.profile.username;}
+ if(signed){const visibleAvatar=(!state.profile.avatarPreset||state.profile.avatarPreset==="shadow")&&!state.profile.avatarUrl?{...state.profile,avatarPreset:"bacon"}:state.profile;avatar($("#header-avatar"),visibleAvatar,"avatar-small");renderFormattedName($("#header-display-name"),state.profile.displayName||state.profile.username);}
  const wallet=$("#darkbux-balance-top");if(wallet)wallet.textContent=String(darkbuxBalance());
  const welcome=$("#welcome-name");if(welcome)welcome.textContent=signed?(state.profile.displayName||state.profile.username):"jogador";
  renderProfile();
@@ -243,6 +255,11 @@ async function logout(){
  notify("Sessão encerrada neste dispositivo.");
 }
 
+function renderBannerPreview(){
+ const el=$("#banner-preview");if(!el)return;
+ el.style.backgroundImage=state.bannerPreview?"linear-gradient(180deg,#05070822,#05070866),url("+JSON.stringify(state.bannerPreview)+")":"";
+ el.classList.toggle("has-custom-banner",!!state.bannerPreview);
+}
 function editProfile(){
  if(!state.profile){openAuth("signup");return;}
  $("#edit-display-name").value=state.profile.displayName||"";
@@ -251,17 +268,19 @@ function editProfile(){
  $("#edit-profile-note").value=state.profile.profileNote||"";
  state.avatarFile=null;state.avatarPreview=state.profile.avatarUrl||"";
  state.avatarPreset=(!state.profile.avatarPreset||state.profile.avatarPreset==="shadow")&&!state.profile.avatarUrl?"bacon":(state.profile.avatarPreset||"");state.avatarColor=state.profile.avatarColor||"#393B3D";
- state.avatarChanged=false;
+ state.avatarChanged=false;state.bannerPreview=state.profile.profileBanner||"";state.bannerChanged=false;
  $$(".color-choice").forEach(b=>b.classList.toggle("selected",b.dataset.avatarColor===state.avatarColor));
  $$(".avatar-preset").forEach(b=>b.classList.toggle("selected",b.dataset.preset===state.avatarPreset));
  avatar($("#edit-avatar-preview"),{...state.profile,avatarPreset:state.avatarPreset,avatarUrl:state.avatarPreview,avatarColor:state.avatarColor},"avatar-editor");
- $("#avatar-file").value="";$("#profile-form button[type=submit]").disabled=false;showDialog($("#profile-dialog"));
+  renderFormattedName($("#name-format-preview"),$("#edit-display-name").value);renderBannerPreview();
+ $("#avatar-file").value="";$("#banner-file").value="";$("#profile-form button[type=submit]").disabled=false;showDialog($("#profile-dialog"));
 }
-function imageAsWebp(dataUrl){
+function imageAsWebp(dataUrl,maxEdge=256){
  return new Promise((resolve,reject)=>{
   const img=new Image();
   img.onload=()=>{
-   const scale=Math.min(1,256/Math.max(img.width,img.height));
+   if(img.width>8192||img.height>8192){reject(new Error("A imagem excede 8192 pixels em um dos lados."));return;}
+    const scale=Math.min(1,maxEdge/Math.max(img.width,img.height));
    const canvas=document.createElement("canvas");
    canvas.width=Math.max(1,Math.round(img.width*scale));
    canvas.height=Math.max(1,Math.round(img.height*scale));
@@ -287,12 +306,13 @@ function imageAsWebp(dataUrl){
 async function saveProfile(e){
  e.preventDefault();if(!state.profile)return;
  const username=$("#edit-username").value.trim(),displayName=$("#edit-display-name").value.trim(),bio=$("#edit-bio").value.trim(),profileNote=$("#edit-profile-note").value.trim();
- if(!/^[A-Za-z0-9_]{3,20}$/.test(username)||!displayName){notify("Confira o nome de usuário e o nome de exibição.",true);return;}
+ const plainDisplay=displayName.replace(new RegExp(String.fromCharCode(167)+"[0-9a-fk-or]","gi"),"");
+  if(!/^[A-Za-z0-9_]{3,20}$/.test(username)||!/^[\p{L}\p{N}][\p{L}\p{N} _.-]{1,31}$/u.test(plainDisplay)){notify("Confira o nome de usuário e o nome de exibição.",true);return;}
  const button=$("#profile-form button[type=submit]");button.disabled=true;
  try{
   let avatarUrl=state.profile.avatarUrl||"";
   if(ONLINE){
-   const payload={username,display_name:displayName,bio,profile_note:profileNote,avatar_preset:state.avatarPreset,avatar_color:state.avatarColor};
+   const payload={username,display_name:displayName,bio,profile_note:profileNote,avatar_preset:state.avatarPreset,avatar_color:state.avatarColor,profile_banner:state.bannerChanged?(state.bannerPreview?await imageAsWebp(state.bannerPreview,1200):""):state.profile.profileBanner||""};
    if(state.avatarChanged){
     avatarUrl=state.avatarPreview?await imageAsWebp(state.avatarPreview):"";
     payload.avatar=avatarUrl;
@@ -302,11 +322,11 @@ async function saveProfile(e){
    if(state.avatarChanged&&!state.profile.avatarUrl&&avatarUrl)throw new Error("O servidor salvou o perfil, mas não devolveu a foto. Recarregue a página para conferir.");
   }else{
    avatarUrl=state.avatarPreview||"";
-   state.profile={...state.profile,username,displayName,bio,profileNote,avatarColor:state.avatarColor,avatarPreset:state.avatarPreset,avatarUrl,demo:true};
+   state.profile={...state.profile,username,displayName,bio,profileNote,avatarColor:state.avatarColor,avatarPreset:state.avatarPreset,avatarUrl,profileBanner:state.bannerChanged?state.bannerPreview:state.profile.profileBanner||"",demo:true};
    localStorage.setItem(PROFILE_KEY,JSON.stringify(state.profile));
   }
   if(state.avatarChanged)await awardDarkbux("avatar_customized","first-avatar-v1");
-  state.avatarChanged=false;closeDialog("profile-dialog");renderAccount();notify("Perfil atualizado.");
+  state.avatarChanged=false;state.bannerChanged=false;closeDialog("profile-dialog");renderAccount();notify("Perfil atualizado.");
  }catch(err){notify(err.message||"Não foi possível salvar o perfil.",true);}
  finally{button.disabled=false;}
 }
@@ -450,30 +470,34 @@ function init(){
  on("#auth-birth-date","input",()=>{$("#auth-age").value=calculateAge($("#auth-birth-date").value);});
 
  on("#avatar-upload-trigger","click",()=>$("#avatar-file")?.click());
+ on("#banner-upload-trigger","click",()=>$("#banner-file")?.click());
+ on("#banner-remove","click",()=>{state.bannerPreview="";state.bannerChanged=true;renderBannerPreview();notify("Banner removido. Salve para confirmar.");});
+ on("#edit-display-name","input",()=>renderFormattedName($("#name-format-preview"),$("#edit-display-name").value));
+ on("#banner-file","change",e=>{const file=e.target.files?.[0];if(!file)return;if(!((file.type.startsWith("image/")&&file.type!=="image/svg+xml")||/\.(png|jpe?g|webp|gif|bmp|avif|tiff?|heic|heif)$/i.test(file.name))){notify("Escolha uma imagem compat?vel.",true);e.target.value="";return;}if(file.size>2*1024*1024){notify("O banner deve ter at? 2 MB antes da convers?o.",true);e.target.value="";return;}const reader=new FileReader();reader.onload=()=>{state.bannerPreview=String(reader.result||"");state.bannerChanged=true;renderBannerPreview();notify("Banner carregado. Salve para aplicar.");};reader.onerror=()=>notify("N?o foi poss?vel ler o banner.",true);reader.readAsDataURL(file);});
 on("#avatar-file","change",e=>{
  const file=e.target.files?.[0];
  if(!file)return;
- const validType=["image/png","image/jpeg","image/webp"].includes(file.type)||/\.(png|jpe?g|webp)$/i.test(file.name);
- if(!validType){notify("Choose a PNG, JPG or WebP image.",true);e.target.value="";return;}
- if(file.size>MAX_AVATAR){notify("The image must be 700 KB or smaller.",true);e.target.value="";return;}
+ const validType=(file.type.startsWith("image/")&&file.type!=="image/svg+xml")||/\.(png|jpe?g|webp|gif|bmp|avif|tiff?|heic|heif)$/i.test(file.name);
+ if(!validType){notify("Escolha PNG, JPG, WebP, GIF, BMP, AVIF ou outro formato aceito pelo navegador.",true);e.target.value="";return;}
+ if(file.size>MAX_AVATAR){notify("A imagem deve ter at? 700 KB antes da convers?o.",true);e.target.value="";return;}
  const saveButton=$("#profile-form button[type=submit]");
  if(saveButton)saveButton.disabled=true;
  state.avatarChanged=true;state.avatarFile=file;state.avatarPreset="";state.avatarPreview="";
  $$(".avatar-preset").forEach(b=>b.classList.remove("selected"));
- notify("Reading selected photo...");
+ notify("Lendo a foto selecionada...");
  const reader=new FileReader();
  reader.onload=()=>{
   state.avatarPreview=String(reader.result||"");
-  if(!state.avatarPreview.startsWith("data:image/")){if(saveButton)saveButton.disabled=false;notify("The selected image could not be opened.",true);return;}
+  if(!state.avatarPreview.startsWith("data:image/")){if(saveButton)saveButton.disabled=false;notify("Este formato n?o p?de ser decodificado pelo navegador. Tente PNG, JPG, WebP, GIF, BMP ou AVIF.",true);return;}
   const preview={...state.profile,avatarUrl:state.avatarPreview,avatarPreset:"",avatarColor:state.avatarColor};
   avatar($("#edit-avatar-preview"),preview,"avatar-editor");
   avatar($("#profile-avatar"),preview,"avatar-profile");
   avatar($("#header-avatar"),preview,"avatar-small");
   if(saveButton)saveButton.disabled=false;
-  notify("Photo loaded. Click Save changes to keep it on your profile.");
+  notify("Foto carregada. Clique em Salvar altera??es para guardar no perfil.");
  };
- reader.onerror=()=>{if(saveButton)saveButton.disabled=false;notify("Could not read the selected photo.",true);};
- reader.onabort=()=>{if(saveButton)saveButton.disabled=false;notify("Photo reading was cancelled.",true);};
+ reader.onerror=()=>{if(saveButton)saveButton.disabled=false;notify("N?o foi poss?vel ler a foto selecionada.",true);};
+ reader.onabort=()=>{if(saveButton)saveButton.disabled=false;notify("A leitura da foto foi cancelada.",true);};
  reader.readAsDataURL(file);
 });
   $$(".avatar-preset").forEach(b=>b.addEventListener("click",()=>{
