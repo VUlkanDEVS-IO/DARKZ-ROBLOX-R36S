@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/utils/SkeletonUtils.js";
-import { screenHorizontalToWorld } from "./obby-controls.mjs";
+import { cameraRelativeMovement, clampCameraDistance, clampCameraPitch, gamepadCameraDelta, isFirstPersonCamera } from "./obby-camera.mjs";
 
 const $ = selector => document.querySelector(selector);
 const config = window.DARKZ_CONFIG || {};
@@ -35,9 +35,8 @@ const state = {
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x14272c);
 scene.fog = new THREE.Fog(0x14272c, 36, 112);
-const camera = new THREE.PerspectiveCamera(58, 1, .1, 240);
-camera.position.set(0, 9.2, -15);
-camera.lookAt(0, 2.1, 2.5);
+const camera = new THREE.PerspectiveCamera(68, 1, .08, 260);
+const cameraRig = { yaw:0, pitch:.2, distance:9.5, targetDistance:9.5, firstPerson:false, altLock:false, dragging:false, pointerId:null, lastX:0, lastY:0 };
 const lowPower = window.innerWidth <= 800 || (navigator.deviceMemory && navigator.deviceMemory <= 2);
 const renderer = new THREE.WebGLRenderer({
   canvas:$("#obby-canvas"), antialias:!lowPower, alpha:false, powerPreference:"high-performance"
@@ -130,95 +129,33 @@ function makeCourse() {
 }
 makeCourse();
 
-function makeTextSprite(name) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = 128;
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#101719d9";
-  ctx.beginPath();
-  ctx.roundRect(8, 8, 496, 112, 28);
-  ctx.fill();
-  ctx.strokeStyle = "#a7f36b99";
-  ctx.lineWidth = 4;
-  ctx.stroke();
-  ctx.fillStyle = "#f3fff6";
-  ctx.font = "bold 42px Arial";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(String(name || "Jogador").slice(0, 20), 256, 64);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map:texture, transparent:true, depthTest:false }));
-  sprite.scale.set(3.1, .78, 1);
-  sprite.position.y = 3.05;
-  sprite.renderOrder = 3;
-  return sprite;
+function makeNameLabel(name) {
+  const element = document.createElement("div");
+  element.className = "player-name-tag";
+  element.textContent = String(name || "Jogador").slice(0, 20);
+  element.setAttribute("aria-hidden", "true");
+  $("#player-overlays").append(element);
+  return element;
 }
 
 function makeChatBubble(body) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = 160;
-  const ctx = canvas.getContext("2d");
-  const text = String(body || "").replace(/\s+/g, " ").trim().slice(0, 96);
-  ctx.font = "bold 30px Arial";
-  const lines = [];
-  let line = "";
-  for (const word of text.split(" ")) {
-    const next = line ? line + " " + word : word;
-    if (ctx.measureText(next).width > 438 && line) {
-      lines.push(line);
-      line = word;
-    } else line = next;
-  }
-  if (line) lines.push(line);
-  const shown = lines.slice(0, 2);
-  const height = shown.length > 1 ? 108 : 82;
-  ctx.fillStyle = "#ffffff";
-  ctx.strokeStyle = "#202629";
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.roundRect(14, 8, 484, height, 26);
-  ctx.fill();
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(220, height + 4);
-  ctx.lineTo(250, height + 24);
-  ctx.lineTo(274, height + 4);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = "#191d1e";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  shown.forEach((value, index) => {
-    ctx.fillText(value, 256, shown.length > 1 ? 43 + index * 34 : 48, 438);
-  });
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
-    map:texture, transparent:true, depthTest:false, depthWrite:false
-  }));
-  sprite.scale.set(2.05, shown.length > 1 ? .62 : .47, 1);
-  sprite.position.set(0, 4.05, 0);
-  sprite.renderOrder = 10;
-  return sprite;
+  const element = document.createElement("div");
+  element.className = "player-chat-bubble";
+  element.textContent = String(body || "").replace(/\s+/g, " ").trim().slice(0, 180);
+  element.setAttribute("role", "status");
+  element.setAttribute("aria-live", "off");
+  $("#player-overlays").append(element);
+  return element;
 }
 
 function showChatBubble(playerId, body) {
   const player = state.players.get(playerId);
   if (!player) return;
   const old = state.chatBubbles.get(playerId);
-  if (old) {
-    player.root.remove(old.sprite);
-    old.sprite.material.map?.dispose();
-    old.sprite.material.dispose();
-  }
-  const sprite = makeChatBubble(body);
-  player.root.add(sprite);
+  old?.element?.remove();
+  const element = makeChatBubble(body);
   state.chatBubbles.set(playerId, {
-    sprite, started:performance.now(), expires:performance.now() + 4300
+    element, started:performance.now(), expires:performance.now() + 4300
   });
 }
 
@@ -241,7 +178,7 @@ async function loadBacon() {
   const center = bounds.getCenter(new THREE.Vector3());
   const scale = 2.18 / Math.max(size.y, .01);
   state.modelFit = {
-    scale,
+    scale, height:size.y * scale,
     position:new THREE.Vector3(-center.x * scale, -bounds.min.y * scale + .02, -center.z * scale)
   };
   if (!state.model.children.length || !state.modelAnimations.length) {
@@ -249,6 +186,78 @@ async function loadBacon() {
   }
 }
 
+function findCharacterBone(model, fragment) {
+  let found = null;
+  const key = String(fragment || "").toLowerCase();
+  model.traverse(object => {
+    if (object.isBone && String(object.name || "").toLowerCase().includes(key)) found = object;
+  });
+  return found;
+}
+function makePoseTrack(bone, axis, angles, times) {
+  if (!bone) return null;
+  const base = bone.quaternion.clone();
+  const values = [];
+  for (const angle of angles) {
+    const delta = new THREE.Quaternion().setFromAxisAngle(axis, angle);
+    const value = base.clone().multiply(delta);
+    values.push(value.x, value.y, value.z, value.w);
+  }
+  return new THREE.QuaternionKeyframeTrack(bone.name + ".quaternion", times, values);
+}
+function makeCharacterAnimations(model) {
+  const mixer = new THREE.AnimationMixer(model);
+  const axisX = new THREE.Vector3(1, 0, 0);
+  const axisY = new THREE.Vector3(0, 1, 0);
+  const axisZ = new THREE.Vector3(0, 0, 1);
+  const tracks = (...items) => items.filter(Boolean);
+  const idleTimes = [0, 1.1, 2.2];
+  const idleTracks = tracks(
+    makePoseTrack(findCharacterBone(model, "Hips_"), axisZ, [0, .012, 0], idleTimes),
+    makePoseTrack(findCharacterBone(model, "Spine2_"), axisX, [0, -.018, 0], idleTimes),
+    makePoseTrack(findCharacterBone(model, "Head_"), axisY, [0, .035, 0], idleTimes),
+    makePoseTrack(findCharacterBone(model, "Neck_"), axisX, [0, -.012, 0], idleTimes)
+  );
+  const idleClip = new THREE.AnimationClip("DARKZ_Idle", 2.2, idleTracks);
+  const jumpTimes = [0, .14, .48, .72];
+  const jumpTracks = tracks(
+    makePoseTrack(findCharacterBone(model, "LeftArm_"), axisZ, [0, -.98, -.86, -.25], jumpTimes),
+    makePoseTrack(findCharacterBone(model, "RightArm_"), axisZ, [0, .98, .86, .25], jumpTimes),
+    makePoseTrack(findCharacterBone(model, "LeftUpLeg_"), axisX, [0, -.22, -.17, 0], jumpTimes),
+    makePoseTrack(findCharacterBone(model, "RightUpLeg_"), axisX, [0, -.22, -.17, 0], jumpTimes),
+    makePoseTrack(findCharacterBone(model, "Spine2_"), axisX, [0, -.18, -.14, 0], jumpTimes)
+  );
+  const jumpClip = new THREE.AnimationClip("DARKZ_Jump", .72, jumpTracks);
+  const idle = mixer.clipAction(idleClip);
+  const walk = mixer.clipAction(state.modelAnimations[0]);
+  const jump = mixer.clipAction(jumpClip);
+  idle.setLoop(THREE.LoopRepeat, Infinity);
+  walk.setLoop(THREE.LoopRepeat, Infinity);
+  jump.setLoop(THREE.LoopOnce, 1);
+  jump.clampWhenFinished = true;
+  idle.play();
+  return { mixer, actions:{ idle, walk, jump }, current:"idle" };
+}
+function setCharacterAnimation(record, next) {
+  const animation = record.root.userData.animation;
+  if (!animation || animation.current === next) return;
+  const previous = animation.actions[animation.current];
+  const current = animation.actions[next];
+  if (!current) return;
+  current.enabled = true;
+  if (next === "jump") {
+    current.reset();
+    current.setLoop(THREE.LoopOnce, 1);
+    current.clampWhenFinished = true;
+  } else {
+    current.setLoop(THREE.LoopRepeat, Infinity);
+    current.clampWhenFinished = false;
+  }
+  current.play();
+  if (previous) previous.crossFadeTo(current, next === "jump" ? .09 : .16, false);
+  else current.fadeIn(.14);
+  animation.current = next;
+}
 function makePlaceholder() {
   const group = new THREE.Group();
   const torso = new THREE.Mesh(
@@ -284,9 +293,8 @@ function makePlayer(data) {
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = .02;
   root.add(shadow);
-  const name = makeTextSprite(data.username);
-  root.add(name);
-  root.userData.nameSprite = name;
+  const nameLabel = makeNameLabel(data.username);
+  root.userData.nameLabel = nameLabel;
 
   if (state.model && state.modelFit) {
     const visual = new THREE.Group();
@@ -305,23 +313,12 @@ function makePlayer(data) {
     });
     visual.add(model);
     root.add(visual);
-    placeholder.visible = false;
+placeholder.visible = false;
     root.userData.model = model;
     root.userData.visual = visual;
-    const mixer = new THREE.AnimationMixer(model);
-    const action = mixer.clipAction(state.modelAnimations[0]);
-    action.play();
-    state.mixers.set(data.id, mixer);
-    const gaitBones = [];
-    model.traverse(object => {
-      if (!object.isBone) return;
-      const boneName = String(object.name || "").toLowerCase();
-      if (boneName.includes("leftarm_")) gaitBones.push({ bone:object, offset:0, sign:1, kind:"arm" });
-      else if (boneName.includes("rightarm_")) gaitBones.push({ bone:object, offset:0, sign:-1, kind:"arm" });
-      else if (boneName.includes("leftleg_")) gaitBones.push({ bone:object, offset:0, sign:-1, kind:"leg" });
-      else if (boneName.includes("rightleg_")) gaitBones.push({ bone:object, offset:0, sign:1, kind:"leg" });
-    });
-    root.userData.gaitBones = gaitBones;
+    const animation = makeCharacterAnimations(model);
+    state.mixers.set(data.id, animation.mixer);
+    root.userData.animation = animation;
   }
   root.userData.target = { x:0, y:0, z:0 };
   root.userData.data = data;
@@ -342,12 +339,8 @@ function upsertPlayer(data, render = true) {
   record.root.userData.data = record.data;
   record.root.userData.target = { ...(data.position || record.root.userData.target) };
   if (data.username && data.username !== previousName) {
-    const old = record.root.userData.nameSprite;
-    record.root.remove(old);
-    old?.material?.map?.dispose();
-    old?.material?.dispose();
-    record.root.userData.nameSprite = makeTextSprite(data.username);
-    record.root.add(record.root.userData.nameSprite);
+    record.root.userData.nameLabel?.remove();
+    record.root.userData.nameLabel = makeNameLabel(data.username);
   }
   if (data.completed && !record.data._completionShown) {
     record.data._completionShown = true;
@@ -367,15 +360,10 @@ function syncPlayers(players, render = true) {
       playerLayer.remove(record.root);
       const mixer = state.mixers.get(id);
       if (mixer) mixer.stopAllAction();
-      const name = record.root.userData.nameSprite;
-      name?.material?.map?.dispose();
-      name?.material?.dispose();
+      record.root.userData.nameLabel?.remove();
       const bubble = state.chatBubbles.get(id);
-      if (bubble) {
-        bubble.sprite.material.map?.dispose();
-        bubble.sprite.material.dispose();
-        state.chatBubbles.delete(id);
-      }
+      bubble?.element?.remove();
+      state.chatBubbles.delete(id);
       state.mixers.delete(id);
       state.players.delete(id);
     }
@@ -624,7 +612,7 @@ function movement() {
     x = state.axisX;
     z = state.axisZ;
   }
-  return { axisX:screenHorizontalToWorld(x), axisZ:z };
+  return cameraRelativeMovement(x, z, cameraRig.yaw);
 }
 
 function sendInput(now) {
@@ -646,64 +634,180 @@ function resize() {
   camera.updateProjectionMatrix();
 }
 
+function updateCamera(player, dt) {
+  const firstPerson = isFirstPersonCamera(cameraRig.distance);
+  const focus = new THREE.Vector3(
+    player.root.position.x,
+    player.root.position.y + (firstPerson ? 1.68 : 1.78),
+    player.root.position.z
+  );
+  const cosPitch = Math.cos(cameraRig.pitch);
+  const offset = new THREE.Vector3(
+    Math.sin(cameraRig.yaw) * cosPitch,
+    Math.sin(cameraRig.pitch),
+    -Math.cos(cameraRig.yaw) * cosPitch
+  ).normalize();
+  const forward = offset.clone().negate();
+  const localVisual = player.root.userData.visual;
+  const localName = player.root.userData.nameLabel;
+  if (localVisual) localVisual.visible = !firstPerson;
+  if (localName) localName.hidden = firstPerson;
+  if (firstPerson) {
+    const eye = focus.clone().add(new THREE.Vector3(0, .06, 0));
+    camera.position.lerp(eye, 1 - Math.exp(-dt * 22));
+    camera.lookAt(eye.clone().add(forward));
+    return;
+  }
+  const distance = clampCameraDistance(cameraRig.distance);
+  let safeDistance = distance;
+  const ray = new THREE.Raycaster(focus, offset, 0, distance);
+  const hits = ray.intersectObjects(world.children, true);
+  if (hits.length) {
+    const obstacle = hits.find(hit => hit.distance > .42);
+    if (obstacle) safeDistance = Math.max(1.05, obstacle.distance - .35);
+  }
+  const desired = focus.clone().addScaledVector(offset, safeDistance);
+  camera.position.lerp(desired, 1 - Math.exp(-dt * 12));
+  camera.lookAt(focus);
+}
+function toggleFirstPerson() {
+  cameraRig.firstPerson = !cameraRig.firstPerson;
+  cameraRig.targetDistance = cameraRig.firstPerson ? .25 : 9.5;
+  const button = $("#camera-toggle");
+  if (button) {
+    button.classList.toggle("active", cameraRig.firstPerson);
+    button.title = cameraRig.firstPerson ? "Voltar para terceira pessoa (V)" : "Primeira pessoa (V)";
+  }
+}
+function rotateCamera(dx, dy) {
+  cameraRig.yaw -= dx * .0042;
+  cameraRig.pitch = clampCameraPitch(cameraRig.pitch + dy * .0034);
+}
+function bindCameraControls() {
+  const canvas = $("#obby-canvas");
+  canvas.style.touchAction = "none";
+  canvas.addEventListener("contextmenu", event => event.preventDefault());
+  canvas.addEventListener("pointerdown", event => {
+    if (event.pointerType === "mouse" && event.button !== 2) return;
+    if (event.pointerType === "touch" || event.button === 2) {
+      cameraRig.dragging = true;
+      cameraRig.pointerId = event.pointerId;
+      cameraRig.lastX = event.clientX;
+      cameraRig.lastY = event.clientY;
+      try { canvas.setPointerCapture(event.pointerId); } catch {}
+      event.preventDefault();
+    }
+  });
+  canvas.addEventListener("pointermove", event => {
+    if (!cameraRig.dragging || event.pointerId !== cameraRig.pointerId) return;
+    const dx = event.clientX - cameraRig.lastX;
+    const dy = event.clientY - cameraRig.lastY;
+    cameraRig.lastX = event.clientX;
+    cameraRig.lastY = event.clientY;
+    rotateCamera(dx, dy);
+  });
+  const stopDrag = event => {
+    if (event.pointerId !== cameraRig.pointerId) return;
+    cameraRig.dragging = false;
+    cameraRig.pointerId = null;
+  };
+  canvas.addEventListener("pointerup", stopDrag);
+  canvas.addEventListener("pointercancel", stopDrag);
+  canvas.addEventListener("wheel", event => {
+    event.preventDefault();
+    cameraRig.targetDistance = clampCameraDistance(cameraRig.targetDistance + event.deltaY * .012);
+    cameraRig.firstPerson = isFirstPersonCamera(cameraRig.targetDistance);
+    $("#camera-toggle")?.classList.toggle("active", cameraRig.firstPerson);
+  }, { passive:false });
+  document.addEventListener("mousemove", event => {
+    if (document.pointerLockElement === canvas) rotateCamera(event.movementX, event.movementY);
+  });
+  document.addEventListener("pointerlockchange", () => {
+    cameraRig.altLock = document.pointerLockElement === canvas;
+    canvas.classList.toggle("alt-locked", cameraRig.altLock);
+    toast(cameraRig.altLock ? "ALT LOCK ATIVADO - MOUSE BLOQUEADO" : "ALT LOCK DESATIVADO");
+  });
+  $("#camera-toggle")?.addEventListener("click", toggleFirstPerson);
+}
+function projectPlayerOverlay(element, root, heightOffset) {
+  if (!element || !root) return;
+  const anchor = new THREE.Vector3(
+    root.position.x,
+    root.position.y + (state.modelFit?.height || 2.18) + heightOffset,
+    root.position.z
+  );
+  anchor.project(camera);
+  const rect = $("#obby-canvas").getBoundingClientRect();
+  const visible = anchor.z > -1 && anchor.z < 1 && Math.abs(anchor.x) < 1.2 && Math.abs(anchor.y) < 1.2;
+  element.hidden = !visible;
+  if (!visible) return;
+  element.style.left = ((anchor.x * .5 + .5) * rect.width) + "px";
+  element.style.top = ((-anchor.y * .5 + .5) * rect.height) + "px";
+}
+
+function updatePlayerOverlays() {
+  for (const [id, record] of state.players) {
+    const label = record.root.userData.nameLabel;
+    if (label && !(id === state.playerId && isFirstPersonCamera(cameraRig.distance))) {
+      projectPlayerOverlay(label, record.root, .32);
+    } else if (label) label.hidden = true;
+    const bubble = state.chatBubbles.get(id);
+    if (bubble) projectPlayerOverlay(bubble.element, record.root, 1.28);
+  }
+}
+function updateGamepadCamera(dt) {
+  const pads = navigator.getGamepads?.() || [];
+  const pad = Array.from(pads).find(item => item?.connected);
+  if (!pad) return;
+  const delta = gamepadCameraDelta(pad.axes?.[2] || 0, pad.axes?.[3] || 0, dt);
+  cameraRig.yaw += delta.yaw;
+  cameraRig.pitch = clampCameraPitch(cameraRig.pitch + delta.pitch);
+}
 const clock = new THREE.Clock();
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(.05, clock.getDelta());
   const elapsed = clock.elapsedTime;
   const me = state.players.get(state.playerId);
+  updateGamepadCamera(dt);
   for (const [id, record] of state.players) {
     const root = record.root;
     const target = root.userData.target;
     const dx = target.x - root.position.x;
     const dz = target.z - root.position.z;
-    const moving = Math.hypot(dx, dz) > .018;
-    root.position.lerp(new THREE.Vector3(target.x, target.y, target.z), id === state.playerId ? .36 : .24);
+    const moving = Math.hypot(dx, dz) > .028;
+    root.position.lerp(new THREE.Vector3(target.x, target.y, target.z), id === state.playerId ? .42 : .28);
     const visual = root.userData.visual;
     if (visual) {
       const phase = root.userData.animationPhase || 0;
       if (moving) {
-        visual.rotation.y = THREE.MathUtils.damp(visual.rotation.y, Math.atan2(dx, dz), 7, dt);
-        visual.position.y = Math.sin(elapsed * 13 + phase) * .055;
-        visual.rotation.z = THREE.MathUtils.damp(visual.rotation.z, -dx * .035, 7, dt);
-        visual.rotation.x = THREE.MathUtils.damp(visual.rotation.x, .025, 6, dt);
+        visual.rotation.y = THREE.MathUtils.damp(visual.rotation.y, Math.atan2(dx, dz), 9, dt);
+        visual.position.y = 0;
+        visual.rotation.z = THREE.MathUtils.damp(visual.rotation.z, 0, 9, dt);
+        visual.rotation.x = THREE.MathUtils.damp(visual.rotation.x, 0, 9, dt);
       } else {
-        visual.position.y = Math.sin(elapsed * 1.8 + phase) * .025;
-        visual.rotation.z = THREE.MathUtils.damp(visual.rotation.z, 0, 5, dt);
-        visual.rotation.x = THREE.MathUtils.damp(visual.rotation.x, 0, 5, dt);
-        visual.rotation.y += Math.sin(elapsed * .7 + phase) * .0004;
+        visual.position.y = Math.sin(elapsed * 1.5 + phase) * .008;
+        visual.rotation.z = THREE.MathUtils.damp(visual.rotation.z, 0, 7, dt);
+        visual.rotation.x = THREE.MathUtils.damp(visual.rotation.x, 0, 7, dt);
       }
     }
-    const gaitBones = root.userData.gaitBones || [];
-    for (const entry of gaitBones) entry.bone.rotation.x -= entry.offset;
+    const grounded = record.data.grounded !== false;
+    setCharacterAnimation(record, !grounded ? "jump" : moving ? "walk" : "idle");
     const mixer = state.mixers.get(id);
     if (mixer) mixer.update(dt);
-    const gait = moving ? Math.sin(elapsed * 12 + (root.userData.animationPhase || 0)) * .48 : Math.sin(elapsed * 1.8) * .035;
-    const airborne = Math.min(1, Math.abs(target.y - root.position.y) * 1.8);
-    for (const entry of gaitBones) {
-      const swing = moving ? gait * (entry.kind === "arm" ? .8 : 1) * entry.sign : 0;
-      const jumpPose = entry.kind === "arm" ? -.42 * airborne : .12 * airborne;
-      entry.offset = swing + jumpPose;
-      entry.bone.rotation.x += entry.offset;
-    }
   }
-  if (me) {
-    const position = me.root.position;
-    camera.position.lerp(new THREE.Vector3(position.x, position.y + 9.2, position.z - 15), .075);
-    camera.lookAt(new THREE.Vector3(position.x, position.y + 2.1, position.z + 2.5));
-  }
+  cameraRig.distance += (cameraRig.targetDistance - cameraRig.distance) * (1 - Math.exp(-dt * 10));
+  if (me) updateCamera(me, dt);
+  updatePlayerOverlays();
   for (const [id, bubble] of state.chatBubbles) {
     const remaining = bubble.expires - performance.now();
     if (remaining <= 0 || !state.players.has(id)) {
-      const owner = state.players.get(id);
-      owner?.root.remove(bubble.sprite);
-      bubble.sprite.material.map?.dispose();
-      bubble.sprite.material.dispose();
+      bubble.element?.remove();
       state.chatBubbles.delete(id);
     } else {
-      const progress = Math.max(0, Math.min(1, (performance.now() - bubble.started) / 360));
-      bubble.sprite.material.opacity = remaining < 650 ? remaining / 650 : 1;
-      bubble.sprite.position.y = 4.05 + progress * .08;
+      const progress = Math.max(0, Math.min(1, (performance.now() - bubble.started) / 260));
+      bubble.element.style.opacity = remaining < 650 ? String(remaining / 650) : "1";
+      bubble.element.style.setProperty("--bubble-enter", String(progress));
     }
   }
   sendInput(performance.now());
@@ -773,10 +877,24 @@ function bindUI() {
   });
   window.addEventListener("keydown", event => {
     if (["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
-    if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.code)) event.preventDefault();
+    if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "AltLeft", "AltRight"].includes(event.code)) event.preventDefault();
+    if ((event.code === "AltLeft" || event.code === "AltRight") && !event.repeat) {
+      if (document.pointerLockElement === $("#obby-canvas")) document.exitPointerLock();
+      else {
+        try {
+          const result = $("#obby-canvas").requestPointerLock?.();
+          result?.catch?.(() => toast("Seu navegador n\u00e3o liberou o Alt Lock."));
+        } catch { toast("Seu navegador n\u00e3o liberou o Alt Lock."); }
+      }
+      return;
+    }
+    if (event.code === "KeyV" && !event.repeat) { toggleFirstPerson(); return; }
     state.keys.add(event.code);
     if (event.code === "Space" && !event.repeat) state.jumpQueued = true;
-    if (event.code === "Escape") $("#obby-menu").hidden = !$("#obby-menu").hidden;
+    if (event.code === "Escape") {
+      if (document.pointerLockElement) { document.exitPointerLock(); return; }
+      $("#obby-menu").hidden = !$("#obby-menu").hidden;
+    }
   });
   window.addEventListener("keyup", event => state.keys.delete(event.code));
   window.addEventListener("blur", () => state.keys.clear());

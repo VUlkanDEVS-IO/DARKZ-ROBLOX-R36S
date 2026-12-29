@@ -7,17 +7,18 @@
 <meta name="description" content="DARKZ OBBY - parkour online multiplayer no DARKZBLOX.">
 <title>DARKZ OBBY - DARKZBLOX</title>
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./obby.css?v=obby003">
+<link rel="stylesheet" href="./obby.css?v=obby005">
 <script src="./config.js?v=darkz-api2"></script>
 <script src="./game-client.js?v=obby001"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js"}}</script>
-<script type="module" src="./obby.js?v=obby003"></script>
+<script type="module" src="./obby.js?v=obby005"></script>
 </head>
 <body>
 <svg class="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
 <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
 <symbol id="i-chat" viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6.5A7.5 7.5 0 1 1 20 11.5Z"/><path d="M8 11h.01M12 11h.01M16 11h.01"/></symbol>
 <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+<symbol id="i-camera" viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></symbol>
 <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.4M8.7 13.3l6.6 4.4"/></symbol>
 <symbol id="i-jump" viewBox="0 0 24 24"><path d="m7 14 5-5 5 5M12 9V3M5 21h14"/></symbol>
 </svg>
@@ -29,12 +30,14 @@
 <button class="top-icon" id="menu-toggle" aria-label="Menu" title="Menu"><svg><use href="#i-menu"/></svg></button>
 <button class="top-icon" id="chat-toggle" aria-label="Chat" title="Chat"><svg><use href="#i-chat"/></svg><i class="icon-notice" id="chat-notice" hidden></i></button>
 <button class="top-icon" id="players-toggle" aria-label="Jogadores e amigos" title="Jogadores e amigos"><svg><use href="#i-users"/></svg><span id="player-count">1</span></button>
+<button class="top-icon" id="camera-toggle" aria-label="Alternar primeira pessoa" title="Primeira pessoa (V)"><svg><use href="#i-camera"/></svg></button>
 <button class="top-icon" id="share-room" aria-label="Convidar amigo" title="Convidar amigo"><svg><use href="#i-share"/></svg></button>
 </div>
 </header>
 <main class="obby-stage">
 <canvas id="obby-canvas" aria-label="Mundo 3D DARKZ OBBY"></canvas>
 <div class="stage-vignette"></div>
+<div id="player-overlays" class="player-overlays" aria-hidden="true"></div>
 <section class="obby-hud-top">
 <div class="course-chip"><span class="course-chip-icon">&#9733;</span><div><strong>OBBY CLASSIC</strong><small>10 PLATAFORMAS - 1 CHECKPOINT</small></div></div>
 <div class="room-chip"><span class="obby-live-dot"></span><span id="room-label">CONECTANDO...</span></div>
@@ -53,7 +56,7 @@
 <button class="invite-button" id="invite-friend">&#43; COMPARTILHAR LINK DA SALA</button>
 </aside>
 <div class="obby-mobile-controls" id="mobile-controls"><div class="move-pad" id="move-pad"><div class="move-knob" id="move-knob"></div></div><button class="jump-button" id="jump-button"><svg><use href="#i-jump"/></svg><span>PULAR</span></button></div>
-<div class="obby-bottom-left"><span class="control-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> MOVER</span><span class="control-hint"><kbd>ESPA&Ccedil;O</kbd> PULAR</span></div>
+<div class="obby-bottom-left"><span class="control-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> MOVER</span><span class="control-hint"><kbd>ESPA&Ccedil;O</kbd> PULAR</span><span class="control-hint"><kbd>BOT&Atilde;O DIREITO</kbd> GIRAR</span><span class="control-hint"><kbd>RODA</kbd> ZOOM</span><span class="control-hint"><kbd>ALT</kbd> BLOQUEIO</span><span class="control-hint"><kbd>V</kbd> 1P</span><span class="control-hint"><kbd>ANAL&Oacute;GICO DIREITO</kbd> C&Acirc;MERA</span></div>
 <div class="obby-menu" id="obby-menu" hidden><div class="menu-card"><span class="eyebrow">DARKZBLOX EXPERIENCE</span><h2>DARKZ OBBY</h2><p>Complete o percurso, alcance o checkpoint e ven&ccedil;a a torre.</p><button id="resume-game" class="menu-primary">CONTINUAR JOGANDO</button><button id="menu-invite" class="menu-secondary">CONVIDAR UM AMIGO</button><a href="./index.html" class="menu-secondary">SAIR DA EXPERI&Ecirc;NCIA</a></div></div>
 <div class="obby-status" id="connection-status"><i></i><span id="connection-message">Conectando ao servidor...</span></div>
 </main>

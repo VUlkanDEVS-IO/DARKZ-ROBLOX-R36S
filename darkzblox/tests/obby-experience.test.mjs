@@ -37,14 +37,48 @@ test("Bacon Hair GLB uses current PBR material and retains its rig and animation
   assert.ok(gltf.materials.every(material => material.pbrMetallicRoughness));
 });
 
-test("players have the Mixamo animation, procedural gait, and small overhead chat bubbles", async () => {
+test("players switch between an idle pose, the model walk clip, and a dedicated jump animation", async () => {
   const js = await readFile(new URL("../obby.js", import.meta.url), "utf8");
   assert.match(js, /new THREE\.AnimationMixer\(model\)/);
-  assert.match(js, /state\.modelAnimations\[0\]/);
-  assert.match(js, /gaitBones/);
-  assert.match(js, /const airborne =/);
-  assert.match(js, /function makeChatBubble/);
-  assert.match(js, /function showChatBubble/);
+  assert.match(js, /new THREE\.AnimationClip\("DARKZ_Idle"/);
+  assert.match(js, /mixer\.clipAction\(state\.modelAnimations\[0\]\)/);
+  assert.match(js, /new THREE\.AnimationClip\("DARKZ_Jump"/);
+  assert.match(js, /setCharacterAnimation\(record, !grounded \? "jump" : moving \? "walk" : "idle"\)/);
+  assert.doesNotMatch(js, /gaitBones/);
+});
+
+test("player name follows the Bacon Hair model height and the overhead chat stays readable at any zoom", async () => {
+  const js = await readFile(new URL("../obby.js", import.meta.url), "utf8");
+  const css = await readFile(new URL("../obby.css", import.meta.url), "utf8");
+  const html = await readFile(new URL("../obby.html", import.meta.url), "utf8");
+  assert.match(js, /height:size\.y \* scale/);
+  assert.match(js, /root\.userData\.nameLabel = nameLabel/);
+  assert.match(js, /projectPlayerOverlay\(label, record\.root, \.32\)/);
+  assert.match(js, /className = "player-chat-bubble"/);
+  assert.match(css, /player-name-tag/);
+  assert.match(css, /font:750 clamp\(13px,1\.6vw,18px\)/);
+  assert.match(js, /projectPlayerOverlay\(bubble\.element, record\.root, 1\.28\)/);
   assert.match(js, /showChatBubble\(message\.playerId, message\.body\)/);
-  assert.match(js, /sprite\.scale\.set\(2\.05/);
+  assert.match(html, /id="player-overlays"/);
+});
+
+test("Roblox-style camera supports right-drag orbit, wheel zoom, Alt Lock, and first person", async () => {
+  const html = await readFile(new URL("../obby.html", import.meta.url), "utf8");
+  const js = await readFile(new URL("../obby.js", import.meta.url), "utf8");
+  assert.match(html, /id="camera-toggle"/);
+  assert.match(js, /event\.button !== 2/);
+  assert.match(js, /canvas\.addEventListener\("wheel"/);
+  assert.match(js, /requestPointerLock/);
+  assert.match(js, /event\.code === "AltLeft"/);
+  assert.match(js, /event\.code === "KeyV"/);
+  assert.match(js, /localVisual\.visible = !firstPerson/);
+  assert.match(js, /intersectObjects\(world\.children, true\)/);
+});
+
+test("the server broadcasts authoritative grounded and vertical velocity state for jump animation", async () => {
+  const core = await readFile(new URL("../../backend/game-runtime/src/obby-core.mjs", import.meta.url), "utf8");
+  const js = await readFile(new URL("../obby.js", import.meta.url), "utf8");
+  assert.match(core, /grounded: player\.grounded !== false/);
+  assert.match(core, /velocityY: Number\(player\.velocityY \|\| 0\)/);
+  assert.match(js, /const grounded = record\.data\.grounded !== false/);
 });

@@ -15,6 +15,8 @@ test("Obby server movement starts grounded and only jumps on a grounded player",
   applyObbyInput(player, { axisX: 0, axisZ: 0, jump: true }, 1050);
   assert.ok(player.position.y > 0);
   assert.equal(player.grounded, false);
+  assert.equal(publicObbyPlayer(player).grounded, false);
+  assert.ok(publicObbyPlayer(player).velocityY > 0);
   const y = player.position.y;
   applyObbyInput(player, { axisX: 0, axisZ: 0, jump: true }, 1100);
   assert.ok(player.position.y < y + 0.53);
@@ -33,4 +35,6 @@ test("Obby server detects checkpoint, finish and fall respawn", () => {
   applyObbyInput(player, { axisX: 0, axisZ: 0 }, 1150);
   assert.equal(player.completed, true);
   assert.equal(publicObbyPlayer(player).completed, true);
+  assert.equal(publicObbyPlayer(player).grounded, true);
+  assert.equal(publicObbyPlayer(player).velocityY, 0);
 });

@@ -56,5 +56,5 @@ export function applyObbyInput(player, input, nowMs) {
   return player.position;
 }
 export function publicObbyPlayer(player) {
-  return { id: player.userId, username: player.username, ready: !!player.ready, position: player.position, checkpoint: Number(player.checkpoint || 0), completed: !!player.completed };
+  return { id: player.userId, username: player.username, ready: !!player.ready, position: player.position, grounded: player.grounded !== false, velocityY: Number(player.velocityY || 0), checkpoint: Number(player.checkpoint || 0), completed: !!player.completed };
 }
