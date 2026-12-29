@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#191B1D"><meta name="description" content="DARKZBLOX — descubra experiências e acompanhe criadores.">
 <title>DARKZBLOX — Descubra. Crie. Jogue.</title>
 <link rel="icon" href="./favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="./styles.css?v=dark15">
-<script src="./config.js?v=darkz-api2"></script><script src="./app.js?v=dark32" defer></script><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js"}}</script><script type="module" src="./avatar-editor.js?v=avatar003"></script>
+<script src="./config.js?v=darkz-api2"></script><script src="./app.js?v=dark33" defer></script><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js"}}</script><script type="module" src="./avatar-editor.js?v=avatar003"></script>
 <link rel="stylesheet" href="./studio-launch.css?v=studio001">
 </head>
 <body>
@@ -50,8 +50,22 @@
 <div class="search-panel"><span>⌕</span><input id="catalog-search" type="search" placeholder="Pesquisar experiências..." aria-label="Pesquisar experiências"><kbd>/</kbd></div>
 <div class="filter-row" id="catalog-filters"><button class="filter-chip selected" data-filter="all">Todos</button><button class="filter-chip" data-filter="Terror">Terror</button><button class="filter-chip" data-filter="Aventura">Aventura</button><button class="filter-chip" data-filter="Roleplay">Roleplay</button><button class="filter-chip" data-filter="Mistério">Mistério</button><button class="filter-chip" data-filter="Obby">Obby</button></div>
 <div class="catalog-grid" id="catalog-grid" aria-live="polite"></div>
-</section><section class="view" id="view-friends" hidden><div class="view-heading"><div><span class="eyebrow">SOCIAL</span><h1>Amigos</h1><p>Encontre jogadores, acompanhe perfis e monte sua comunidade.</p></div></div><div class="coming-panel"><div class="coming-icon">⌁</div><span class="eyebrow">PRÓXIMA ETAPA</span><h2>Sua comunidade começa aqui.</h2><p>Solicitações, lista de amigos, presença e atividades serão conectadas ao serviço de contas DARKZ.</p><button class="button button-outline" data-view-target="profile">Configurar meu perfil</button></div></section>
-
+</section><section class="view" id="view-friends" hidden>
+<div class="view-heading"><div><span class="eyebrow">SOCIAL</span><h1>Amigos</h1><p>Adicione jogadores, aceite solicitações e acompanhe sua comunidade DARKZ.</p></div></div>
+<section class="friends-manager">
+<div class="friends-search-card">
+<div><span class="eyebrow">ENCONTRE JOGADORES</span><h2>Adicionar amigo</h2><p>Use o nome de usuário DARKZ da pessoa, não o nome de exibição.</p></div>
+<form id="friends-search-form" class="friends-search-form"><input id="friends-username" maxlength="20" autocomplete="off" placeholder="Ex.: Jogador123" aria-label="Nome de usuário"><button id="friends-add-button" class="button button-green" type="submit">Adicionar amigo</button></form>
+<p id="friends-feedback" class="friends-feedback" role="status" aria-live="polite"></p>
+<div id="friends-login" class="friends-login" hidden><span>Entre na sua conta para usar a lista de amigos.</span><button id="friends-login-button" class="button button-outline" type="button">Entrar</button></div>
+</div>
+<div class="friends-group-grid">
+<section class="friends-list-card"><header><h2>Meus amigos</h2><span id="friends-count" class="friends-count">0</span></header><div id="friends-list" class="friends-list"><p class="friends-list-empty">Carregando amigos...</p></div></section>
+<section class="friends-list-card"><header><h2>Solicitações recebidas</h2><span id="friends-incoming-count" class="friends-count">0</span></header><div id="friends-incoming" class="friends-list"><p class="friends-list-empty">Nenhuma solicitação recebida.</p></div></section>
+<section class="friends-list-card"><header><h2>Solicitações enviadas</h2><span id="friends-outgoing-count" class="friends-count">0</span></header><div id="friends-outgoing" class="friends-list"><p class="friends-list-empty">Nenhuma solicitação enviada.</p></div></section>
+</div>
+</section>
+</section>
 <section class="view" id="view-creators" hidden>
 <div class="view-heading"><div><span class="eyebrow">DARKZ CREATOR HUB</span><h1>DARKZ Studio</h1><p>Crie mundos 3D, construa mapas e programe scripts Luau de servidor e cliente.</p></div><span class="status-pill">EDITOR 3D</span></div>
 <div class="studio-launch-card"><div class="studio-launch-visual"><div class="launch-grid"></div><div class="launch-cube"></div><span>WORLD EDITOR · LUAU</span></div><div class="studio-launch-copy"><span class="eyebrow">FERRAMENTAS DE CRIAÇÃO</span><h2>Seu mundo começa aqui.</h2><p>Editor 3D com Workspace, Explorer, propriedades, requisitos de servidor e cliente, scripts Luau e publicação de pacotes.</p><div class="studio-launch-features"><span>◆ Cena 3D editável</span><span>⌘ Scripts Luau</span><span>⇧ Cliente + Servidor</span></div><a class="button button-green button-large" href="./studio.html">Abrir DARKZ Studio <span>↗</span></a></div></div>

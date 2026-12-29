@@ -38,6 +38,99 @@ function saveRecentGame(id){const ids=[id,...recentGames().filter(x=>x!==id)].sl
 function renderContinue(){const section=$("#home-continue-section"),grid=$("#home-continue-grid");if(!section||!grid)return;const items=recentGames().map(id=>allGames().find(g=>g.id===id)).filter(Boolean);section.hidden=!items.length;grid.innerHTML=items.map(cardMarkup).join("");bindGameCards();}
 function renderHomeFriends(){const rail=$("#home-friends-rail");if(!rail)return;rail.replaceChildren();if(!state.profile||!ONLINE||!state.friends.length){const empty=document.createElement("div");empty.className="friends-empty";const icon=document.createElement("span");icon.className="friends-empty-icon";icon.textContent="+";const message=document.createElement("span");message.textContent=!state.profile?"Entre para encontrar seus amigos":!ONLINE?"Amigos aparecem quando a conta online estiver conectada.":"Voc\u00ea ainda n\u00e3o tem amigos. Encontre jogadores para come\u00e7ar!";empty.append(icon,message);if(state.profile&&ONLINE){const cta=document.createElement("button");cta.type="button";cta.className="button button-outline";cta.textContent="Encontrar amigos";cta.addEventListener("click",()=>setView("friends"));empty.append(cta);}rail.append(empty);return;}state.friends.forEach(friend=>{const button=document.createElement("button");button.type="button";button.className="friend-bubble";button.title=friend.display_name||friend.username;const pic=document.createElement("span");pic.className="friend-avatar";avatar(pic,{username:friend.username,displayName:friend.display_name,avatarUrl:friend.avatar||""},"friend-avatar-inner");const seen=Number(friend.last_seen_at||0);const online=seen>0&&(Date.now()/1000-seen)<300;const dot=document.createElement("i");dot.className="friend-presence"+(online?" is-online":"");dot.setAttribute("aria-label",online?"Ativo recentemente":"Offline");pic.append(dot);const name=document.createElement("span");name.className="friend-name";name.textContent=friend.display_name||friend.username;button.append(pic,name);button.addEventListener("click",()=>setView("friends"));rail.append(button);});}
 async function loadHomeFriends(){if(!state.profile||!ONLINE){state.friends=[];renderHomeFriends();return;}try{const result=await api("/api/friends");state.friends=result.friends||[];renderHomeFriends();}catch(_){state.friends=[];renderHomeFriends();}}
+function friendFeedback(message,error=false){
+ const el=$("#friends-feedback");if(!el)return;
+ el.textContent=message||"";el.classList.toggle("is-error",!!error);
+}
+function makeFriendAction(label,action,username,className=""){
+ const button=document.createElement("button");button.type="button";button.className="friend-row-action "+className;button.textContent=label;
+ button.addEventListener("click",()=>void runFriendAction(action,username,button));
+ return button;
+}
+function renderFriendRows(targetId,items,kind){
+ const target=$("#"+targetId);if(!target)return;target.replaceChildren();
+ const empty=document.createElement("p");empty.className="friends-list-empty";
+ const defaults={friends:"Voc\u00ea ainda n\u00e3o adicionou amigos.",incoming:"Nenhuma solicita\u00e7\u00e3o recebida.",outgoing:"Nenhuma solicita\u00e7\u00e3o enviada."};
+ if(!items.length){empty.textContent=defaults[kind];target.append(empty);return;}
+ for(const item of items){
+  const row=document.createElement("article");row.className="friend-list-row";
+  const pic=document.createElement("span");pic.className="friend-list-avatar";
+  avatar(pic,normalizeUser(item),"friend-list-avatar-inner");
+  const copy=document.createElement("div");copy.className="friend-list-copy";
+  const title=document.createElement("strong");title.textContent=item.display_name||item.username||"Jogador";
+  const handle=document.createElement("small");handle.textContent="@"+String(item.username||"");
+  const detail=document.createElement("small");detail.className="friend-list-detail";
+  if(kind==="friends"){
+   const seen=Number(item.last_seen_at||0),online=seen>0&&(Date.now()/1000-seen)<300;
+   detail.textContent=online?"Ativo recentemente":"Offline";
+   detail.classList.toggle("is-online",online);
+  }else detail.textContent=kind==="incoming"?"Quer adicionar voc\u00ea":"Aguardando resposta";
+  copy.append(title,handle,detail);row.append(pic,copy);
+  const actions=document.createElement("div");actions.className="friend-row-actions";
+  if(kind==="friends")actions.append(makeFriendAction("REMOVER","remove",item.username,"is-muted"));
+  if(kind==="incoming"){
+   actions.append(makeFriendAction("ACEITAR","accept",item.username,"is-primary"));
+   actions.append(makeFriendAction("RECUSAR","decline",item.username,"is-muted"));
+  }
+  if(kind==="outgoing")actions.append(makeFriendAction("CANCELAR","cancel",item.username,"is-muted"));
+  row.append(actions);target.append(row);
+ }
+}
+function renderFriendsPage(data){
+ const friends=data.friends||[],incoming=data.incoming_requests||[],outgoing=data.outgoing_requests||[];
+ state.friends=friends;
+ const count=$("#friends-count"),incomingCount=$("#friends-incoming-count"),outgoingCount=$("#friends-outgoing-count");
+ if(count)count.textContent=String(friends.length);
+ if(incomingCount)incomingCount.textContent=String(incoming.length);
+ if(outgoingCount)outgoingCount.textContent=String(outgoing.length);
+ renderFriendRows("friends-list",friends,"friends");
+ renderFriendRows("friends-incoming",incoming,"incoming");
+ renderFriendRows("friends-outgoing",outgoing,"outgoing");
+ renderHomeFriends();
+}
+async function loadFriendsPage(){
+ const login=$("#friends-login"),form=$("#friends-search-form");
+ if(!state.profile||!authToken()){
+  if(login)login.hidden=false;if(form)form.hidden=true;
+  renderFriendRows("friends-list",[],"friends");renderFriendRows("friends-incoming",[],"incoming");renderFriendRows("friends-outgoing",[],"outgoing");
+  friendFeedback("Entre na sua conta DARKZ para sincronizar as amizades.");
+  return;
+ }
+ if(login)login.hidden=true;if(form)form.hidden=false;
+ friendFeedback("Carregando sua lista de amigos...");
+ try{
+  const data=await api("/api/friends");renderFriendsPage(data);friendFeedback("Lista de amigos sincronizada.");
+ }catch(error){friendFeedback(error.message||"N\u00e3o foi poss\u00edvel carregar seus amigos.",true);}
+}
+async function addFriendByUsername(username){
+ const name=String(username||"").trim();
+ if(!/^[A-Za-z0-9_]{3,20}$/.test(name)){friendFeedback("Digite um nome de usu\u00e1rio entre 3 e 20 caracteres, sem espa\u00e7os.",true);return;}
+ const button=$("#friends-add-button");if(button)button.disabled=true;
+ try{
+  const result=await api("/api/friends/request",{method:"POST",body:JSON.stringify({username:name})});
+  const messages={accepted:"Voc\u00eas j\u00e1 s\u00e3o amigos.",pending:"Solicita\u00e7\u00e3o enviada.",incoming:"Essa pessoa j\u00e1 enviou uma solicita\u00e7\u00e3o. Aceite em Solicita\u00e7\u00f5es recebidas."};
+  friendFeedback(messages[result.status]||"Solicita\u00e7\u00e3o de amizade enviada.");
+  const input=$("#friends-username");if(input&&result.status!=="incoming")input.value="";
+  await loadFriendsPage();friendFeedback(messages[result.status]||"Solicita\u00e7\u00e3o de amizade enviada.");
+ }catch(error){friendFeedback(error.message||"N\u00e3o foi poss\u00edvel enviar a solicita\u00e7\u00e3o.",true);}
+ finally{if(button)button.disabled=false;}
+}
+async function runFriendAction(action,username,button){
+ if(button)button.disabled=true;
+ try{
+  if(action==="accept"||action==="decline"){
+   await api("/api/friends/respond",{method:"POST",body:JSON.stringify({username,action})});
+  }else if(action==="cancel"){
+   await api("/api/friends/cancel",{method:"POST",body:JSON.stringify({username})});
+  }else if(action==="remove"){
+   if(!window.confirm("Remover @"+username+" da sua lista de amigos?"))return;
+   await api("/api/friends/remove",{method:"POST",body:JSON.stringify({username})});
+  }
+  friendFeedback(action==="accept"?"Amizade aceita!":action==="decline"?"Solicita\u00e7\u00e3o recusada.":action==="cancel"?"Solicita\u00e7\u00e3o cancelada.":"Amigo removido.");
+  await loadFriendsPage();friendFeedback(action==="accept"?"Amizade aceita!":action==="decline"?"Solicita\u00e7\u00e3o recusada.":action==="cancel"?"Solicita\u00e7\u00e3o cancelada.":"Amigo removido.");
+ }catch(error){friendFeedback(error.message||"N\u00e3o foi poss\u00edvel atualizar a amizade.",true);}
+ finally{if(button)button.disabled=false;}
+}
 function escapeHTML(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function initials(p){return ((p&&(p.displayName||p.username))||"DZ").trim().split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase()||"DZ";}
 const MC_COLORS={0:"#000000",1:"#0000aa",2:"#00aa00",3:"#00aaaa",4:"#aa0000",5:"#aa00aa",6:"#ffaa00",7:"#aaaaaa",8:"#555555",9:"#5555ff",a:"#55ff55",b:"#55ffff",c:"#ff5555",d:"#ff55ff",e:"#ffff55",f:"#ffffff"};
@@ -142,7 +235,7 @@ function setView(name){
  $$(".view").forEach(el=>{const on=el.id==="view-"+target;el.hidden=!on;el.classList.toggle("active",on);});
  $$(".nav-link,.side-link").forEach(el=>el.classList.toggle("active",el.dataset.viewTarget===target));
  if($("#account-dropdown"))$("#account-dropdown").hidden=true;
- if(target==="discover")renderCatalog();if(target==="profile")renderProfile();if(target==="avatar"){const userpic=$("#avatar-editor-userpic");if(userpic&&state.profile)avatar(userpic,{...state.profile,avatarPreset:state.profile.avatarPreset||"bacon"},"avatar-tiny");const name=$("#avatar-editor-username");if(name)name.textContent=state.profile?.displayName||state.profile?.username||"Jogador";window.darkzAvatarEditor?.activate();}else window.darkzAvatarEditor?.deactivate();if(target==="darkbux")void refreshDarkbux();
+ if(target==="discover")renderCatalog();if(target==="friends")void loadFriendsPage();if(target==="profile")renderProfile();if(target==="avatar"){const userpic=$("#avatar-editor-userpic");if(userpic&&state.profile)avatar(userpic,{...state.profile,avatarPreset:state.profile.avatarPreset||"bacon"},"avatar-tiny");const name=$("#avatar-editor-username");if(name)name.textContent=state.profile?.displayName||state.profile?.username||"Jogador";window.darkzAvatarEditor?.activate();}else window.darkzAvatarEditor?.deactivate();if(target==="darkbux")void refreshDarkbux();
  if(location.hash!=="#"+target)history.replaceState(null,"","#"+target);
  window.scrollTo({top:0,behavior:"smooth"});
 }
@@ -409,6 +502,8 @@ function init(){
  on("#profile-signup","click",()=>openAuth("signup"));
  on("#auth-form","submit",submitAuth);
  on("#profile-form","submit",saveProfile);
+ on("#friends-login-button","click",()=>openAuth("login"));
+ on("#friends-search-form","submit",e=>{e.preventDefault();if(!state.profile||!authToken()){openAuth("login");return;}void addFriendByUsername($("#friends-username").value);});
  on("#edit-profile-open","click",editProfile);
  on("#logout-button","click",logout);
 
@@ -540,7 +635,7 @@ on("#avatar-file","change",e=>{
    closeDialog("auth-dialog");
    $("#auth-dialog").classList.remove("login-required");
    $("#login-worlds").hidden=true;setView("home");
-   if(ONLINE){loadServerCollections();loadHomeFriends();}
+   if(ONLINE){loadServerCollections();loadHomeFriends();loadFriendsPage();}
    await awardDarkbux("profile_created","welcome-v1");
    await refreshDarkbux();
   }else{

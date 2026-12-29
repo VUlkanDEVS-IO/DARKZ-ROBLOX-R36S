@@ -101,3 +101,40 @@
 @media(max-width:720px){.profile-progression{padding:11px 12px;gap:8px}.profile-level-icon{width:30px;height:30px}.profile-progress-top{font-size:9px}.profile-darkbux-chip{padding:6px}.banner-preview{height:64px}}
 
 .obby-nav-link{color:#a7f36b!important;text-decoration:none;display:inline-flex;align-items:center}.obby-launch-card{display:flex;align-items:center;gap:14px;margin:18px 0 30px;padding:17px 20px;border:1px solid #a7f36b55;border-radius:14px;background:linear-gradient(105deg,#a7f36b18,#101719 72%);text-decoration:none;color:#eef6ef;box-shadow:0 12px 34px #0002}.obby-launch-mark{width:48px;height:48px;display:grid;place-items:center;border-radius:12px;background:#a7f36b;color:#152018;font-weight:1000;font-size:16px}.obby-launch-card span:nth-child(2){display:grid;gap:3px}.obby-launch-card small{font-size:8px;letter-spacing:.16em;color:#a7f36b}.obby-launch-card strong{font-size:16px;letter-spacing:.08em}.obby-launch-card em{font-size:11px;color:#9fb0a8;font-style:normal}.obby-launch-card>b{margin-left:auto;background:#a7f36b;color:#152018;border-radius:8px;padding:10px 13px;font-size:9px;letter-spacing:.1em}@media(max-width:700px){.obby-launch-card{padding:12px;gap:10px}.obby-launch-mark{width:40px;height:40px}.obby-launch-card em{font-size:9px}.obby-launch-card>b{padding:8px;font-size:8px}}
+
+/* DARKZ social friends manager */
+.friends-manager{display:flex;flex-direction:column;gap:16px;margin-top:20px}
+.friends-search-card,.friends-list-card{background:#292d2f;border:1px solid #42494a;border-radius:10px;padding:19px}
+.friends-search-card{display:grid;grid-template-columns:minmax(200px,1fr) minmax(280px,1.2fr);gap:10px 24px;align-items:center}
+.friends-search-card h2{font-size:19px;margin:7px 0 5px}
+.friends-search-card p{font-size:10px;color:#aeb9b3;line-height:1.55;margin:0}
+.friends-search-form{display:flex;gap:8px}
+.friends-search-form input{min-width:0;flex:1;background:#171d1d;border:1px solid #4a5551;border-radius:7px;color:#f2f5f3;padding:11px 12px;font-size:11px;outline:0}
+.friends-search-form input:focus{border-color:#8fe6ad}
+.friends-search-form button{white-space:nowrap}
+.friends-feedback{grid-column:1/-1;min-height:15px;color:#91d9ac}
+.friends-feedback.is-error{color:#ff9b9b}
+.friends-login{grid-column:1/-1;display:flex;align-items:center;gap:12px;color:#d4ddd8;font-size:11px}
+.friends-login[hidden]{display:none}
+.friends-group-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;align-items:start}
+.friends-list-card{min-height:190px;padding:14px}
+.friends-list-card>header{display:flex;align-items:center;justify-content:space-between;gap:9px;padding-bottom:12px;border-bottom:1px solid #ffffff18}
+.friends-list-card h2{font-size:12px;margin:0}
+.friends-count{min-width:23px;height:23px;border-radius:7px;display:grid;place-items:center;background:#a7f36b1c;color:#a7f36b;font-size:10px;font-weight:800}
+.friends-list{display:flex;flex-direction:column}
+.friends-list-empty{margin:0;padding:19px 4px;color:#9daaa3;font-size:10px;line-height:1.5}
+.friend-list-row{display:flex;align-items:center;gap:9px;padding:10px 0;border-bottom:1px solid #ffffff12;min-width:0}
+.friend-list-avatar{width:34px;height:34px;flex:0 0 34px}
+.friend-list-avatar-inner{width:34px;height:34px;border-width:1px}
+.friend-list-copy{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}
+.friend-list-copy strong{font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.friend-list-copy small{font-size:9px;color:#aab5af;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.friend-list-copy .friend-list-detail{font-size:8px;color:#9ba7a1}
+.friend-list-copy .friend-list-detail.is-online{color:#8fe6ad}
+.friend-row-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px}
+.friend-row-action{border:1px solid #a7f36b55;border-radius:6px;background:#a7f36b15;color:#a7f36b;padding:6px 7px;font-size:8px;font-weight:800;white-space:nowrap}
+.friend-row-action.is-muted{border-color:#ffffff20;background:#ffffff08;color:#c0cbc4}
+.friend-row-action.is-primary{background:#a7f36b;color:#142018}
+.friend-row-action:disabled{opacity:.55;cursor:default}
+@media(max-width:950px){.friends-group-grid{grid-template-columns:1fr 1fr}.friends-list-card:first-child{grid-column:1/-1}}
+@media(max-width:650px){.friends-search-card{grid-template-columns:1fr}.friends-search-form{flex-direction:column}.friends-search-form button{width:100%}.friends-group-grid{grid-template-columns:1fr}.friends-list-card:first-child{grid-column:auto}.friend-list-row{gap:7px}.friend-row-action{padding:6px}}
