@@ -7,11 +7,11 @@
 <meta name="description" content="DARKZ OBBY - parkour online multiplayer no DARKZBLOX.">
 <title>DARKZ OBBY - DARKZBLOX</title>
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./obby.css?v=obby010">
+<link rel="stylesheet" href="./obby.css?v=obby012">
 <script src="./config.js?v=darkz-api2"></script>
 <script src="./game-client.js?v=obby001"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js"}}</script>
-<script type="module" src="./obby.js?v=obby027"></script>
+<script type="module" src="./obby.js?v=obby028"></script>
 </head>
 <body>
 <div class="obby-loading-screen" id="obby-loading" role="status" aria-live="polite">
@@ -65,7 +65,20 @@
 </aside>
 <div class="obby-mobile-controls" id="mobile-controls"><div class="move-pad" id="move-pad"><div class="move-knob" id="move-knob"></div></div><button class="jump-button" id="jump-button"><svg><use href="#i-jump"/></svg><span>PULAR</span></button></div>
 <div class="obby-bottom-left"><span class="control-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> MOVER</span><span class="control-hint"><kbd>ESPA&Ccedil;O</kbd> PULAR</span><span class="control-hint"><kbd>SHIFT</kbd> CORRER</span><span class="control-hint">MOUSE: OLHAR</span><span class="control-hint"><kbd>RODA</kbd> ZOOM</span><span class="control-hint"><kbd>V</kbd> 1P</span></div>
-<div class="obby-menu" id="obby-menu" hidden><div class="menu-card"><span class="eyebrow">DARKZBLOX EXPERIENCE</span><h2>DARKZ OBBY</h2><p>Complete o percurso, alcance o checkpoint e ven&ccedil;a a torre.</p><button id="resume-game" class="menu-primary">CONTINUAR JOGANDO</button><button id="menu-invite" class="menu-secondary">CONVIDAR UM AMIGO</button><a href="./index.html" class="menu-secondary">SAIR DA EXPERI&Ecirc;NCIA</a></div></div>
+<div class="obby-menu" id="obby-menu" hidden><div class="menu-card"><span class="eyebrow">DARKZBLOX EXPERIENCE</span><h2>DARKZ OBBY</h2><p>Complete o percurso, alcance o checkpoint e ven&ccedil;a a torre.</p><button id="resume-game" class="menu-primary">CONTINUAR JOGANDO</button><button id="menu-lobby" class="menu-secondary">VOLTAR AO LOBBY</button><button id="menu-invite" class="menu-secondary">CONVIDAR UM AMIGO</button><a href="./index.html" class="menu-secondary">SAIR DA EXPERI&Ecirc;NCIA</a></div></div>
+<div class="social-modal" id="pad-modal" hidden role="dialog" aria-modal="true" aria-labelledby="pad-modal-title">
+  <div class="social-modal-card">
+    <button class="panel-close social-modal-close" type="button" data-modal-close="pad-modal" aria-label="Fechar">&times;</button>
+    <span class="eyebrow">DARKZBLOX PARTY</span>
+    <h2 id="pad-modal-title">CRIAR UMA SALA</h2>
+    <p>Escolha quem pode entrar na sua sala e convide seus amigos.</p>
+    <div class="pad-visibility">
+      <button type="button" class="selected" data-visibility="public">PÚBLICA</button>
+      <button type="button" data-visibility="friends">SOMENTE AMIGOS</button>
+    </div>
+    <button type="button" class="menu-primary" id="pad-start">CRIAR SALA</button>
+  </div>
+</div>
 <div class="obby-status" id="connection-status"><i></i><span id="connection-message">Conectando ao servidor...</span></div>
 </main>
 </div>

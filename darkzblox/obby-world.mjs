@@ -1,4 +1,4 @@
-﻿export const COURSE = [
+export const COURSE = [
   {id:"start",x:0,y:0,z:0,w:16,d:14,color:0x4cba76,theme:"grass"},
   {id:"jump-a",x:0,y:.5,z:15,w:7,d:7,color:0x35b8ad,theme:"mint"},
   {id:"jump-b",x:-5,y:1.2,z:25,w:6,d:6,color:0x35a9dc,theme:"ice"},
@@ -44,9 +44,9 @@ function addScenery(T,world){
  return {coins};
 }
 function cloud(T,world,x,y,z,s=1){
- const g=new T.Group(),m=mat(T,0xffffff,.98,0,{transparent:true,opacity:.88});
+ const g=new T.Group(),m=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.82,depthWrite:false});
  for(const [a,b,r] of [[0,0,1.5],[1.3,.15,1.15],[-1.2,.05,1.05],[.3,.55,1.1]]){const p=new T.Mesh(new T.SphereGeometry(r,12,9),m);p.position.set(a,b,0);p.scale.set(1.35,.72,1);g.add(p);}
- g.position.set(x,y,z);g.scale.setScalar(s);g.userData.cloud=true;world.add(g);return g;
+ g.position.set(x,y,z);g.scale.setScalar(s);g.userData={cloud:true,baseX:x,phase:z*.17};world.add(g);return g;
 }
 function checkpoint(T,world,p){
  const g=new T.Group(),green=mat(T,0x8bff71,.28,.18,{emissive:0x2a9d38,emissiveIntensity:1.25}),dark=mat(T,0x183d2a,.35,.35);
@@ -87,7 +87,7 @@ function buildSocialIsland(T,world){
  // Four glowing queue pads with world-space floating count labels.
  const pads=[];
  for(let i=0;i<4;i++){const x=(i%2?1:-1)*3.5,z=(i<2?-3.4:3.4);const group=new T.Group();group.position.set(x,-.13,z);const basePad=new T.Mesh(new T.BoxGeometry(3.25,.16,3.0),mat(T,0x183e39,.38,.25));basePad.position.y=.08;group.add(basePad);const rim=new T.Mesh(new T.BoxGeometry(3.38,.12,3.13),mat(T,0x8dffb4,.25,.25,{emissive:0x20d77a,emissiveIntensity:1.25}));rim.position.y=.03;group.add(rim);const top=new T.Mesh(new T.BoxGeometry(3.08,.08,2.83),mat(T,0x2caa72,.34,.12,{emissive:0x126b48,emissiveIntensity:.35}));top.position.y=.18;group.add(top);
- const c=document.createElement("canvas");c.width=512;c.height=160;const ctx=c.getContext("2d");ctx.fillStyle="#10392c";ctx.fillRect(0,0,512,160);ctx.strokeStyle="#9cffc0";ctx.lineWidth=8;ctx.strokeRect(5,5,502,150);ctx.fillStyle="#eaffef";ctx.font="bold 58px Arial";ctx.textAlign="center";ctx.fillText("0 / 4",256,70);ctx.font="bold 24px Arial";ctx.fillStyle="#a9efc2";ctx.fillText("PISAR PARA ENTRAR",256,118);const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;const label=new T.Sprite(new T.SpriteMaterial({map:tex,transparent:true,depthTest:false}));label.position.set(0,2.25,0);label.scale.set(3.7,1.15,1);group.add(label);group.userData={padIndex:i,label,count:0};world.add(group);pads.push(group);}
+ const c=document.createElement("canvas");c.width=512;c.height=160;const ctx=c.getContext("2d");ctx.fillStyle="#10392c";ctx.fillRect(0,0,512,160);ctx.strokeStyle="#9cffc0";ctx.lineWidth=8;ctx.strokeRect(5,5,502,150);ctx.fillStyle="#eaffef";ctx.font="bold 58px Arial";ctx.textAlign="center";ctx.fillText("0 / 4",256,70);ctx.font="bold 24px Arial";ctx.fillStyle="#a9efc2";ctx.fillText("PISAR PARA ENTRAR",256,118);const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;const label=new T.Sprite(new T.SpriteMaterial({map:tex,transparent:true,depthTest:true,depthWrite:false}));label.position.set(0,2.25,0);label.scale.set(1.8,.56,1);group.add(label);group.userData={padIndex:i,label,count:0};world.add(group);pads.push(group);}
  return pads;
 }
 
@@ -110,9 +110,9 @@ export function buildObbyWorld(T,world){
  for(let i=0;i<12;i++){const crystal=new T.Mesh(new T.OctahedronGeometry(.55+(i%3)*.2),mat(T,0x9deaff,.2,.25,{emissive:0x3d9ac4,emissiveIntensity:.8}));crystal.position.set(Math.sin(i*2.2)*18,5+(i%4)*2,8+i*9);world.add(crystal);}
  return {spinners,clouds,socialPads,scenery,checkpointStates:new Map(),checkpointBursts:[],_world:world,_three:T};
 }
-export function updateObbyWorld(worldState,elapsed,playerPosition=null){
- worldState.spinners[0].rotation.y=elapsed*1.65;worldState.spinners[1].rotation.y=-elapsed*1.35;
- for(let i=0;i<worldState.clouds.length;i++)worldState.clouds[i].position.x+=Math.sin(elapsed*.06+i)*.0008;
+export function updateObbyWorld(worldState,elapsed,playerPosition=null,spinnerTime=elapsed){
+ worldState.spinners[0].rotation.y=spinnerTime*1.65;worldState.spinners[1].rotation.y=-spinnerTime*1.35;
+ for(let i=0;i<worldState.clouds.length;i++){const cloud=worldState.clouds[i];cloud.position.x=cloud.userData.baseX+Math.sin(elapsed*.045+cloud.userData.phase)*1.15;}
  for(let i=0;i<(worldState.scenery?.coins?.length||0);i++){const coin=worldState.scenery.coins[i];coin.rotation.y=elapsed*1.7+i*.7;coin.position.y=2.4+(i%3)*.35+Math.sin(elapsed*2+i)*.13;}
  if(playerPosition){for(const p of COURSE.filter(item=>item.theme==="checkpoint")){const near=Math.abs(playerPosition.x-p.x)<3.2&&Math.abs(playerPosition.z-p.z)<3.2&&playerPosition.y>=p.y-.1;const was=worldState.checkpointStates.get(p.id)===true;if(near&&!was){worldState.checkpointStates.set(p.id,true);worldState.checkpointBursts.push({x:p.x,y:p.y+1.1,z:p.z,started:elapsed});}else if(!near&&playerPosition.z<p.z-4)worldState.checkpointStates.set(p.id,false);}}
  const active=[];for(const burst of worldState.checkpointBursts){const age=elapsed-burst.started;if(age>1.15){if(burst.object){worldState._world.remove(burst.object);burst.geometry.dispose();burst.material.dispose();}continue;}if(!burst.points){burst.points=[];for(let i=0;i<18;i++){const a=i*Math.PI*2/18,r=.35+(i%4)*.12;burst.points.push({x:burst.x+Math.cos(a)*r,y:burst.y+.2+(i%5)*.12,z:burst.z+Math.sin(a)*r});}burst.geometry=new worldState._three.BufferGeometry();burst.geometry.setFromPoints(burst.points.map(v=>new worldState._three.Vector3(v.x-burst.x,v.y-burst.y,v.z-burst.z)));burst.material=new worldState._three.PointsMaterial({color:0x9cff83,size:.22,transparent:true,opacity:.95,depthWrite:false});burst.object=new worldState._three.Points(burst.geometry,burst.material);burst.object.position.set(burst.x,burst.y,burst.z);worldState._world.add(burst.object);}burst.material.opacity=Math.max(0,1-age/1.15);burst.object.scale.setScalar(1+age*2.2);active.push(burst);}worldState.checkpointBursts=active;
