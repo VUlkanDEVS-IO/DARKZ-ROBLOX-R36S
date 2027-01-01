@@ -8,7 +8,7 @@ const get = async path => readFile(new URL(path, import.meta.url), "utf8");
 test("DARKZ OBBY is linked from the home page and keeps the Bacon Hair avatar", async () => {
   const html=await get("../obby.html"),js=await get("../obby.js"),home=await get("../index.html");
   assert.match(home,/obby\.html/);assert.match(js,/roblox-bacon-hair\.glb/);
-  assert.match(html,/obby\.js\?v=obby030/);assert.match(html,/shop-modal/);
+  assert.match(html,/obby\.js\?v=obby031/);assert.match(html,/shop-modal/);
 });
 test("camera orbit and follow use separate smoothed targets",async()=>{
  const js=await get("../obby.js");
@@ -26,14 +26,14 @@ test("camera collision ray only respects marked solid geometry",async()=>{
 test("server and offline physics share the same wider player footprint and laser gates",async()=>{
  const core=await get("../../backend/game-runtime/src/obby-core.mjs");
  assert.equal(OBBY_LOCAL_PLAYER_RADIUS,.52);assert.equal(OBBY_VOID_DEATH_Y,-8);
- assert.deepEqual(OBBY_LASERS,[{x:0,y:3.18,z:35,half:3.25},{x:5,y:4.18,z:66,half:3.25}]);
+ assert.deepEqual(OBBY_LASERS,[{x:0,y:3.18,z:35,half:3.25},{x:5,y:4.18,z:66,half:3.25},{x:10,y:8.05,z:153,half:2.65},{x:-10,y:12.05,z:207,half:2.65}]);
  assert.match(core,/OBBY_PLAYER_RADIUS = \.52/);assert.match(core,/hitLaser\(player\)/);
  assert.match(core,/deathCount:Number\(player\.deathCount\|\|0\)/);
 });
 test("the world has a visible void, laser gates, spinner hazards and checkpoints",async()=>{
  const world=await get("../obby-world.mjs");
  assert.match(world,/voidRing/);assert.match(world,/0xff254f/);assert.match(world,/const lasers=\[\]/);assert.match(world,/collectedCoinIds/);assert.match(world,/worldState\.collectedCoins\+\+/);
- assert.match(world,/spinner-a/);assert.match(world,/CHECKPOINT/);
+ assert.match(world,/spinner-a/);assert.match(world,/CHECKPOINT/);assert.match(world,/CIDADE NEON/);assert.match(world,/FORJA DE MAGMA/);assert.match(world,/ILHAS DO CÉU/);
 });
 test("death feedback separates the character into animated non-gory fragments and plays original audio",async()=>{
  const effects=await get("../obby-effects.mjs"),js=await get("../obby.js");

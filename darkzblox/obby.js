@@ -3,10 +3,10 @@ import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/
 import { clone as cloneSkinned } from "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/utils/SkeletonUtils.js";
 import { characterFacingYaw, clampCameraDistance, clampCameraPitch, isFirstPersonCamera, gamepadCameraDelta } from "./obby-camera.mjs?v=obby026";
 import { applyRadialDeadzone } from "./obby-controls.mjs?v=obby026";
-import { buildObbyWorld, updateObbyWorld } from "./obby-world.mjs?v=obby042";
-import { stepOfflineObbyPlayer } from "./obby-physics.mjs?v=obby002";
+import { buildObbyWorld, updateObbyWorld } from "./obby-world.mjs?v=obby044";
+import { stepOfflineObbyPlayer } from "./obby-physics.mjs?v=obby004";
 import { playObbySound, createDeathEffect, updateDeathEffects } from "./obby-effects.mjs?v=obby001";
-import { loadObbyAssets } from "./obby-assets.mjs?v=obby001";
+import { loadObbyAssets } from "./obby-assets.mjs?v=obby002";
 
 const $ = selector => document.querySelector(selector);
 const config = window.DARKZ_CONFIG || {};
@@ -27,7 +27,7 @@ const state = {
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9bd8ef);
-scene.fog = new THREE.Fog(0x9bd8ef, 120, 270);
+scene.fog = new THREE.Fog(0x9bd8ef, 180, 420);
 const camera = new THREE.PerspectiveCamera(68, 1, .08, 650);
 const cameraRig = { yaw:0, yawTarget:0, pitch:.22, pitchTarget:.22, distance:8, targetDistance:8, focus:new THREE.Vector3(), focusReady:false, firstPerson:false, altLock:false, dragging:false, pointerId:null, lastX:0, lastY:0 };
 camera.position.set(0, 4.2, 13.5);
@@ -67,8 +67,8 @@ const world = new THREE.Group();
 scene.add(world);
 const playerLayer = new THREE.Group();
 scene.add(playerLayer);
-const OBBY_WALK_SPEED = 6;
-const OBBY_LOCAL_PREDICTION_SECONDS = .045;
+const OBBY_WALK_SPEED = 8.5;
+const OBBY_LOCAL_PREDICTION_SECONDS = .11;
 
 const worldVisuals = buildObbyWorld(THREE, world);
 let lastCollectedCoins=worldVisuals.collectedCoins;
@@ -903,8 +903,8 @@ function updateOfflinePlayer(dt) {
   record.root.userData.target = target;
   record.root.userData.groundY = player.position.y;
   if (player.respawned) { if(player.deathReason==="laser")playObbySound("laser");createDeathEffect(THREE,playerLayer,record.root);record.root.position.set(target.x,target.y,target.z); }
-  $("#checkpoint-label").textContent = "CHECKPOINT " + String(player.checkpoint || 0) + " / 2";
-  $("#course-progress").style.width = Math.max(0, Math.min(100, player.position.z / 125 * 100)) + "%";
+  $("#checkpoint-label").textContent = "CHECKPOINT " + String(player.checkpoint || 0) + " / 5";
+  $("#course-progress").style.width = Math.max(0, Math.min(100, player.position.z / 275 * 100)) + "%";
 }
 
 function updateSocialPads(localPlayer) {
@@ -965,8 +965,9 @@ function animate() {
     const dz = renderTarget.z - root.position.z;
     const moving = replicatedSpeed > .1 || Math.hypot(dx, dz) > .02;
     const localPlayer = id === state.playerId;
-    const follow = 1 - Math.exp(-(localPlayer ? 24 : 14) * dt);
-    root.position.lerp(renderTarget, follow);
+    const follow = 1 - Math.exp(-(localPlayer ? 48 : 14) * dt);
+    if (localPlayer && !state.connected) root.position.copy(renderTarget);
+    else root.position.lerp(renderTarget, follow);
     const visual = root.userData.visual;
     if (visual) {
       const phase = root.userData.animationPhase || 0;

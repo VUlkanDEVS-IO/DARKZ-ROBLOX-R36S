@@ -42,8 +42,8 @@ test("offline preview preserves walk and sprint speed caps", () => {
   for (let frame = 1; frame <= 7; frame++) {
     stepOfflineObbyPlayer(run, { axisX: 1, sprint: true }, 0.05, frame * 0.05);
   }
-  assert.equal(walk.velocityX, 6);
-  assert.equal(run.velocityX, 10);
+  assert.equal(walk.velocityX, 8.5);
+  assert.equal(run.velocityX, 13.5);
 });
 
 test("offline preview activates checkpoints and respawns there after a fall", () => {
@@ -75,7 +75,7 @@ test("offline preview uses the same rotating spinner kill zones", () => {
 
 test("offline preview marks the finish platform as completed", () => {
   const winner = player({
-    position: { x: 0, y: 6, z: 125 },
+    position: { x: 0, y: 14, z: 275 },
     grounded: true
   });
   stepOfflineObbyPlayer(winner, {}, 0.05, 4);

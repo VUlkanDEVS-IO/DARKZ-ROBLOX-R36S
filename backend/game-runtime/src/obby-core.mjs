@@ -1,15 +1,15 @@
 export const OBBY_SLUG = "darkz-obby";
 export const OBBY_PROJECT_ID = "00000000-0000-4000-8000-000000000001";
 export const OBBY_SPAWN = Object.freeze({ x: 0, y: 0, z: 0 });
-export const OBBY_WALK_SPEED = 6;
-export const OBBY_RUN_SPEED = 10;
+export const OBBY_WALK_SPEED = 8.5;
+export const OBBY_RUN_SPEED = 13.5;
 export const OBBY_JUMP_SPEED = 8;
 export const OBBY_GRAVITY = 20;
-export const OBBY_GROUND_ACCELERATION = 30;
-export const OBBY_GROUND_DECELERATION = 42;
+export const OBBY_GROUND_ACCELERATION = 56;
+export const OBBY_GROUND_DECELERATION = 68;
 export const OBBY_PLAYER_RADIUS = .52;
 export const OBBY_VOID_DEATH_Y = -8;
-export const OBBY_LASERS = Object.freeze([{x:0,y:3.18,z:35,half:3.25},{x:5,y:4.18,z:66,half:3.25}]);
+export const OBBY_LASERS = Object.freeze([{x:0,y:3.18,z:35,half:3.25},{x:5,y:4.18,z:66,half:3.25},{x:10,y:8.05,z:153,half:2.65},{x:-10,y:12.05,z:207,half:2.65}]);
 export const OBBY_PLATFORMS = Object.freeze([
   {id:"start",x:0,y:0,z:0,w:16,d:14},
   {id:"jump-a",x:0,y:.5,z:15,w:7,d:7},
@@ -22,12 +22,24 @@ export const OBBY_PLATFORMS = Object.freeze([
   {id:"checkpoint-2",x:0,y:4,z:89,w:12,d:10},
   {id:"jump-e",x:-5,y:5,z:101,w:7,d:7},
   {id:"jump-f",x:0,y:6,z:112,w:7,d:7},
-  {id:"finish",x:0,y:6,z:125,w:18,d:16},
+  {id:"checkpoint-3",x:0,y:6,z:125,w:14,d:12},
+  {id:"neon-a",x:5,y:7,z:140,w:7,d:7},
+  {id:"neon-b",x:10,y:8,z:153,w:6,d:6},
+  {id:"neon-c",x:4,y:9,z:166,w:7,d:7},
+  {id:"checkpoint-4",x:0,y:9,z:180,w:14,d:12},
+  {id:"magma-a",x:-6,y:10,z:194,w:7,d:7},
+  {id:"magma-b",x:-10,y:11,z:207,w:6,d:6},
+  {id:"magma-c",x:-3,y:12,z:220,w:7,d:7},
+  {id:"checkpoint-5",x:0,y:12,z:232,w:14,d:12},
+  {id:"sky-a",x:5,y:13,z:246,w:7,d:7},
+  {id:"sky-b",x:0,y:14,z:260,w:7,d:7},
+  {id:"finish",x:0,y:14,z:275,w:20,d:18},
 ]);
-const CHECKPOINTS = [OBBY_PLATFORMS.find(p=>p.id==="checkpoint-1"),OBBY_PLATFORMS.find(p=>p.id==="checkpoint-2")];
+const CHECKPOINTS = OBBY_PLATFORMS.filter(p=>p.id.startsWith("checkpoint-"));
 const SPINNERS = [
   {x:0,y:2,z:55,half:4.7,speed:1.65},
   {x:5,y:3,z:77,half:4.7,speed:-1.35},
+  {x:-6,y:10,z:194,half:4.7,speed:1.2},
 ];
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 function approach(current,target,maxDelta){
@@ -102,7 +114,7 @@ export function applyObbyInput(player,input,nowMs){
     next.x=landingX;next.z=landingZ;next.y=landed.y;vy=0;player.grounded=true;
   }else player.grounded=false;
 
-  player.position={x:clamp(next.x,-32,32),y:clamp(next.y,-40,40),z:clamp(next.z,-8,140)};
+  player.position={x:clamp(next.x,-32,32),y:clamp(next.y,-40,40),z:clamp(next.z,-8,290)};
   player.velocityX=player.position.x!==next.x?0:velocityX;
   player.velocityZ=player.position.z!==next.z?0:velocityZ;
   player.velocityY=vy;

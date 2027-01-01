@@ -10,7 +10,18 @@ export const COURSE = [
   {id:"checkpoint-2",x:0,y:4,z:89,w:12,d:10,color:0x68d65e,theme:"checkpoint"},
   {id:"jump-e",x:-5,y:5,z:101,w:7,d:7,color:0x9c79df,theme:"crystal"},
   {id:"jump-f",x:0,y:6,z:112,w:7,d:7,color:0x4cadd0,theme:"crystal"},
-  {id:"finish",x:0,y:6,z:125,w:18,d:16,color:0xf0c85c,theme:"finish"}
+  {id:"checkpoint-3",x:0,y:6,z:125,w:14,d:12,color:0x68d65e,theme:"checkpoint"},
+  {id:"neon-a",x:5,y:7,z:140,w:7,d:7,color:0x35e0cf,theme:"neon"},
+  {id:"neon-b",x:10,y:8,z:153,w:6,d:6,color:0x5a7cff,theme:"neon"},
+  {id:"neon-c",x:4,y:9,z:166,w:7,d:7,color:0xc65cff,theme:"neon"},
+  {id:"checkpoint-4",x:0,y:9,z:180,w:14,d:12,color:0x68d65e,theme:"checkpoint"},
+  {id:"magma-a",x:-6,y:10,z:194,w:7,d:7,color:0xe75b32,theme:"magma"},
+  {id:"magma-b",x:-10,y:11,z:207,w:6,d:6,color:0xff8b32,theme:"magma"},
+  {id:"magma-c",x:-3,y:12,z:220,w:7,d:7,color:0xd83d4d,theme:"magma"},
+  {id:"checkpoint-5",x:0,y:12,z:232,w:14,d:12,color:0x68d65e,theme:"checkpoint"},
+  {id:"sky-a",x:5,y:13,z:246,w:7,d:7,color:0x72c9f5,theme:"sky"},
+  {id:"sky-b",x:0,y:14,z:260,w:7,d:7,color:0x9bdcff,theme:"sky"},
+  {id:"finish",x:0,y:14,z:275,w:20,d:18,color:0xf0c85c,theme:"finish"}
 ];
 const mat=(T,color,roughness=.72,metalness=.04,extra={})=>new T.MeshStandardMaterial({color,roughness,metalness,...extra});
 function beveledPlatformGeometry(T,w,d){
@@ -94,10 +105,10 @@ function buildSocialIsland(T,world){
 export function buildObbyWorld(T,world){
  const skyCanvas=document.createElement("canvas");skyCanvas.width=2;skyCanvas.height=256;const skyCtx=skyCanvas.getContext("2d");const skyGradient=skyCtx.createLinearGradient(0,0,0,256);skyGradient.addColorStop(0,"#4d9bd8");skyGradient.addColorStop(.48,"#9bd8ef");skyGradient.addColorStop(1,"#e2f5df");skyCtx.fillStyle=skyGradient;skyCtx.fillRect(0,0,2,256);const skyTexture=new T.CanvasTexture(skyCanvas);skyTexture.colorSpace=T.SRGBColorSpace;const sky=new T.Mesh(new T.SphereGeometry(420,32,20),new T.MeshBasicMaterial({map:skyTexture,side:T.BackSide,depthWrite:false}));world.add(sky);
  const sun=new T.Mesh(new T.SphereGeometry(8,20,16),new T.MeshBasicMaterial({color:0xfff1bd}));sun.position.set(-85,105,115);world.add(sun);
- const clouds=[];for(let i=0;i<18;i++)clouds.push(cloud(T,world,Math.sin(i*2.17)*42,12+(i%4)*4,-18+i*9,1.8+(i%3)*.35));
+ const clouds=[];for(let i=0;i<30;i++)clouds.push(cloud(T,world,Math.sin(i*2.17)*48,12+(i%5)*5,-18+i*10,1.8+(i%3)*.35));
  const island=mat(T,0x315c69,.9);for(let i=0;i<16;i++){const x=Math.sin(i*2.4)*35,z=-15+i*10;const rock=new T.Mesh(new T.DodecahedronGeometry(5+(i%3),1),island);rock.position.set(x,-8,z);rock.scale.set(1.1,1.8+(i%4)*.18,1.05);rock.rotation.set(i*.19,i*.43,i*.27);world.add(rock);const cap=new T.Mesh(new T.CylinderGeometry(4.2+(i%3),3.6+(i%3),1.1,7),mat(T,0x4e9a78));cap.position.set(x,-2.5,z);world.add(cap);}
- const lava=new T.Mesh(new T.PlaneGeometry(260,220),mat(T,0x160d2d,.5,.2,{emissive:0x34104e,emissiveIntensity:.32}));lava.rotation.x=-Math.PI/2;lava.position.set(0,-11,60);world.add(lava);const voidRing=new T.Mesh(new T.TorusGeometry(18,.32,10,80),mat(T,0x8c43c7,.24,.4,{emissive:0x6b24b0,emissiveIntensity:1.3}));voidRing.rotation.x=Math.PI/2;voidRing.position.set(0,-10.6,60);world.add(voidRing);
- const palette={grass:["#65bd76","#79cf82"],mint:["#38b9a7","#65d9c5"],ice:["#4c9dd1","#75c5e7"],checkpoint:["#3eaa55","#73d76a"],sand:["#c58a45","#e4b76b"],lava:["#b94b45","#e86b54"],crystal:["#7560ba","#a48be5"],finish:["#d9ad45","#f4d879"]};
+ const lava=new T.Mesh(new T.PlaneGeometry(360,340),mat(T,0x160d2d,.5,.2,{emissive:0x34104e,emissiveIntensity:.32}));lava.rotation.x=-Math.PI/2;lava.position.set(0,-11,135);world.add(lava);const voidRing=new T.Mesh(new T.TorusGeometry(22,.32,10,80),mat(T,0x8c43c7,.24,.4,{emissive:0x6b24b0,emissiveIntensity:1.3}));voidRing.rotation.x=Math.PI/2;voidRing.position.set(0,-10.6,135);world.add(voidRing);
+ const palette={grass:["#65bd76","#79cf82"],mint:["#38b9a7","#65d9c5"],ice:["#4c9dd1","#75c5e7"],checkpoint:["#3eaa55","#73d76a"],sand:["#c58a45","#e4b76b"],lava:["#b94b45","#e86b54"],crystal:["#7560ba","#a48be5"],neon:["#25265f","#5e56e8"],magma:["#7d241e","#ef633b"],sky:["#69bfe9","#c5eeff"],finish:["#d9ad45","#f4d879"]};
  for(const p of COURSE){const colors=palette[p.theme],top=texture(T,colors[0],colors[1]);const m=new T.Mesh(beveledPlatformGeometry(T,p.w,p.d),[mat(T,p.color),new T.MeshStandardMaterial({map:top,roughness:.84})]);m.position.set(p.x,p.y-.84,p.z);m.castShadow=true;m.receiveShadow=true;m.userData.platform=p.id;m.userData.cameraCollision=true;world.add(m);
  const trim=new T.Mesh(new T.BoxGeometry(p.w+.18,.16,p.d+.18),mat(T,0x26394a,.38,.35));trim.position.set(p.x,p.y-.91,p.z);world.add(trim);
  const studMat=mat(T,0xffffff,.32,.25,{emissive:p.color,emissiveIntensity:.18});for(const sx of [-1,1])for(const sz of [-1,1]){const stud=new T.Mesh(new T.BoxGeometry(.2,.18,.2),studMat);stud.position.set(p.x+sx*(p.w/2-.22),p.y+.08,p.z+sz*(p.d/2-.22));world.add(stud);}
@@ -105,16 +116,18 @@ export function buildObbyWorld(T,world){
  if(p.theme==="finish"){const gold=mat(T,0xffdc77,.24,.4,{emissive:0x99631a,emissiveIntensity:.65});for(const x of [-6.1,6.1]){const post=new T.Mesh(new T.BoxGeometry(.7,6,.7),gold);post.position.set(p.x+x,p.y+3,p.z+2);world.add(post);const cap=new T.Mesh(new T.SphereGeometry(.52,16,12),gold);cap.position.set(p.x+x,p.y+6.2,p.z+2);world.add(cap);}const lintel=new T.Mesh(new T.BoxGeometry(13,.72,.8),gold);lintel.position.set(p.x,p.y+6,p.z+2);world.add(lintel);const portal=new T.Mesh(new T.TorusGeometry(2.5,.22,12,48),mat(T,0xffefad,.2,.3,{emissive:0xffad32,emissiveIntensity:1.6}));portal.position.set(p.x,p.y+3.3,p.z+2);world.add(portal);const trophy=new T.Mesh(new T.TorusKnotGeometry(.72,.22,80,12),gold);trophy.position.set(p.x,p.y+8,p.z+2);world.add(trophy);}
  }
  const lasers=[];
- for(const l of [{x:0,y:3.18,z:35,half:3.25},{x:5,y:4.18,z:66,half:3.25}]){const gate=new T.Group();gate.position.set(l.x,l.y,l.z);const beam=new T.Mesh(new T.BoxGeometry(l.half*2,.13,.13),mat(T,0xff254f,.22,.25,{emissive:0xff1749,emissiveIntensity:2.4}));gate.add(beam);for(const x of [-l.half,l.half]){const emitter=new T.Mesh(new T.CylinderGeometry(.18,.18,.42,12),mat(T,0x1b2538,.3,.5));emitter.position.set(x,0,0);gate.add(emitter);}const glow=new T.PointLight(0xff1749,1.5,5);gate.add(glow);world.add(gate);lasers.push({group:gate,light:glow});}
+ for(const l of [{x:0,y:3.18,z:35,half:3.25},{x:5,y:4.18,z:66,half:3.25},{x:10,y:8.05,z:153,half:2.65},{x:-10,y:12.05,z:207,half:2.65}]){const gate=new T.Group();gate.position.set(l.x,l.y,l.z);const beam=new T.Mesh(new T.BoxGeometry(l.half*2,.13,.13),mat(T,0xff254f,.22,.25,{emissive:0xff1749,emissiveIntensity:2.4}));gate.add(beam);for(const x of [-l.half,l.half]){const emitter=new T.Mesh(new T.CylinderGeometry(.18,.18,.42,12),mat(T,0x1b2538,.3,.5));emitter.position.set(x,0,0);gate.add(emitter);}const glow=new T.PointLight(0xff1749,1.5,5);gate.add(glow);world.add(gate);lasers.push({group:gate,light:glow});}
+ const zoneTitles=[[0,5,"FLORESTA DE SPAWN","#d9ffe1"],[0,32,"ILHAS DE GELO","#d8f5ff"],[5,70,"DESERTO E LAVA","#ffe0ad"],[5,150,"CIDADE NEON","#d9d6ff"],[-6,207,"FORJA DE MAGMA","#ffd2bd"],[0,260,"ILHAS DO CÉU","#e7f8ff"]];
+ for(const [x,z,label,color] of zoneTitles){const c=document.createElement("canvas");c.width=768;c.height=144;const ctx=c.getContext("2d");ctx.fillStyle="rgba(10,20,35,.82)";ctx.fillRect(0,0,768,144);ctx.strokeStyle=color;ctx.lineWidth=7;ctx.strokeRect(5,5,758,134);ctx.fillStyle=color;ctx.font="bold 54px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(label,384,74);const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;const sprite=new T.Sprite(new T.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));sprite.position.set(x, z<10?5:COURSE.find(p=>Math.abs(p.z-z)<10)?.y+5||18,z);sprite.scale.set(10,1.9,1);world.add(sprite);}
  const socialPads=buildSocialIsland(T,world);
  const scenery=addScenery(T,world);
  let savedCoins=[];try{savedCoins=JSON.parse(localStorage.getItem("darkz.obby.collected")||"[]");}catch{}const collectedCoinIds=new Set(savedCoins.filter(Number.isInteger));scenery.coins.forEach((coin,i)=>{coin.userData.collectibleId=i;coin.userData.collected=collectedCoinIds.has(i);coin.visible=!coin.userData.collected;});
- const spinners=[spinner(T,world,COURSE.find(p=>p.id==="spinner-a"),"spinner-a"),spinner(T,world,COURSE.find(p=>p.id==="spinner-b"),"spinner-b")];
+ const spinners=[spinner(T,world,COURSE.find(p=>p.id==="spinner-a"),"spinner-a"),spinner(T,world,COURSE.find(p=>p.id==="spinner-b"),"spinner-b"),spinner(T,world,{x:-6,y:10,z:194},"spinner-c")];
  for(let i=0;i<12;i++){const crystal=new T.Mesh(new T.OctahedronGeometry(.55+(i%3)*.2),mat(T,0x9deaff,.2,.25,{emissive:0x3d9ac4,emissiveIntensity:.8}));crystal.position.set(Math.sin(i*2.2)*18,5+(i%4)*2,8+i*9);world.add(crystal);}
  return {spinners,clouds,socialPads,lasers,scenery,collectedCoinIds,collectedCoins:collectedCoinIds.size,checkpointStates:new Map(),checkpointBursts:[],_world:world,_three:T};
 }
 export function updateObbyWorld(worldState,elapsed,playerPosition=null,spinnerTime=elapsed){
- worldState.spinners[0].rotation.y=spinnerTime*1.65;worldState.spinners[1].rotation.y=-spinnerTime*1.35;
+ worldState.spinners[0].rotation.y=spinnerTime*1.65;worldState.spinners[1].rotation.y=-spinnerTime*1.35;if(worldState.spinners[2])worldState.spinners[2].rotation.y=spinnerTime*1.2;
  for(const laser of worldState.lasers||[]){const pulse=.68+.32*(.5+.5*Math.sin(elapsed*4));laser.light.intensity=1.1+pulse*1.3;laser.group.children[0].material.emissiveIntensity=1.4+pulse*1.8;}
  for(let i=0;i<worldState.clouds.length;i++){const cloud=worldState.clouds[i];cloud.position.x=cloud.userData.baseX+Math.sin(elapsed*.045+cloud.userData.phase)*1.15;}
  for(let i=0;i<(worldState.scenery?.coins?.length||0);i++){const coin=worldState.scenery.coins[i];if(playerPosition&&!coin.userData.collected){const horizontal=Math.hypot(playerPosition.x-coin.position.x,playerPosition.z-coin.position.z);const vertical=Math.abs(playerPosition.y+1.6-coin.position.y);if(horizontal<1.35&&vertical<1.05){coin.userData.collected=true;coin.visible=false;worldState.collectedCoinIds.add(i);worldState.collectedCoins++;}}if(!coin.userData.collected){coin.rotation.y=elapsed*1.7+i*.7;coin.position.y=2.4+(i%3)*.35+Math.sin(elapsed*2+i)*.13;}}

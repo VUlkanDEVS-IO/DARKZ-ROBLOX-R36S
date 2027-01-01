@@ -2,9 +2,9 @@ import { COURSE } from "./obby-world.mjs";
 
 export const OBBY_LOCAL_PLAYER_RADIUS = 0.52;
 export const OBBY_VOID_DEATH_Y = -8;
-export const OBBY_LASERS = Object.freeze([{x:0,y:3.18,z:35,half:3.25},{x:5,y:4.18,z:66,half:3.25}]);
-export const OBBY_LOCAL_WALK_SPEED = 6;
-export const OBBY_LOCAL_RUN_SPEED = 10;
+export const OBBY_LASERS = Object.freeze([{x:0,y:3.18,z:35,half:3.25},{x:5,y:4.18,z:66,half:3.25},{x:10,y:8.05,z:153,half:2.65},{x:-10,y:12.05,z:207,half:2.65}]);
+export const OBBY_LOCAL_WALK_SPEED = 8.5;
+export const OBBY_LOCAL_RUN_SPEED = 13.5;
 export const OBBY_LOCAL_JUMP_SPEED = 8;
 export const OBBY_LOCAL_GRAVITY = 20;
 
@@ -27,7 +27,8 @@ function hitLaser(position) { return OBBY_LASERS.some(l => Math.abs(position.z-l
 function hitSpinner(position, elapsedSeconds) {
   const spinners = [
     { x: 0, y: 2, z: 55, half: 4.7, speed: 1.65 },
-    { x: 5, y: 3, z: 77, half: 4.7, speed: -1.35 }
+    { x: 5, y: 3, z: 77, half: 4.7, speed: -1.35 },
+    { x: -6, y: 10, z: 194, half: 4.7, speed: 1.2 }
   ];
   for (const spinner of spinners) {
     if (Math.abs(position.y - spinner.y) > 0.95) continue;
@@ -57,7 +58,7 @@ export function stepOfflineObbyPlayer(player, input, deltaSeconds, elapsedSecond
   const inputMagnitude = Math.min(1, magnitude);
   const targetSpeed = inputMagnitude * (input.sprint ? OBBY_LOCAL_RUN_SPEED : OBBY_LOCAL_WALK_SPEED);
   const currentSpeed = Math.hypot(player.velocityX || 0, player.velocityZ || 0);
-  const acceleration = targetSpeed > currentSpeed ? 30 : 42;
+  const acceleration = targetSpeed > currentSpeed ? 56 : 68;
   const speed = currentSpeed < targetSpeed
     ? Math.min(targetSpeed, currentSpeed + acceleration * dt)
     : Math.max(targetSpeed, currentSpeed - acceleration * dt);
@@ -125,7 +126,7 @@ export function stepOfflineObbyPlayer(player, input, deltaSeconds, elapsedSecond
   player.position = {
     x: clamp(next.x, -32, 32),
     y: clamp(next.y, -40, 40),
-    z: clamp(next.z, -8, 140)
+    z: clamp(next.z, -8, 290)
   };
   player.velocityX = player.position.x !== next.x ? 0 : velocityX;
   player.velocityZ = player.position.z !== next.z ? 0 : velocityZ;

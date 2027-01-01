@@ -40,7 +40,7 @@ test("Obby server detects checkpoint, finish and fall respawn", () => {
   player.grounded = true;
   applyObbyInput(player, { axisX: 0, axisZ: 0 }, 1150);
   assert.equal(player.checkpoint, 2);
-  player.position = { x: 0, y: 6, z: 125 };
+  player.position = { x: 0, y: 14, z: 275 };
   player.grounded = true;
   applyObbyInput(player, { axisX: 0, axisZ: 0 }, 1200);
   assert.equal(player.completed, true);
@@ -150,7 +150,7 @@ test("Obby walk speed matches the DARKZ 3D reference walk speed", () => {
   assert.ok(player.position.x <= OBBY_WALK_SPEED * .75 + 1e-9);
 });
 
-test("Obby reference movement uses 6 walk, 10 sprint, 8 jump and gravity 20", () => {
+test("Obby reference movement uses 8.5 walk, 13.5 sprint, 8 jump and gravity 20", () => {
   const walk = createObbyPlayer("walk-ref", "walk_ref", 1000);
   const run = createObbyPlayer("run-ref", "run_ref", 1000);
   for (let frame = 1; frame <= 4; frame++) {
