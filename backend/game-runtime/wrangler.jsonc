@@ -1,0 +1,28 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "darkz-game-runtime",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-26",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "minify": true,
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "darkz-hrz-store-auth",
+      "database_id": "022b15fe-4817-4a10-aca6-8b2f5cb9535c"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      { "name": "GAME_ROOMS", "class_name": "DarkzGameRoom" }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["DarkzGameRoom"]
+    }
+  ],
+}

@@ -20,3 +20,4 @@ __pycache__/
 !/roblox/logs/.gitkeep
 /roblox/reports/*
 !/roblox/reports/.gitkeep
+.wrangler/
