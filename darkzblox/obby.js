@@ -1237,6 +1237,7 @@ function bindUI() {
 async function main() {
   const loadingStartedAt = performance.now();
   bindUI();
+  bindCameraControls();
   resize();
   void refreshFriendState();
 
