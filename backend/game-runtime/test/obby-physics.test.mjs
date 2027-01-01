@@ -30,7 +30,7 @@ test("offline preview lands on raised platforms using the same player footprint"
   stepOfflineObbyPlayer(miss, {}, 0.05, 10);
   assert.equal(miss.grounded, false);
   assert.ok(miss.position.y < 0.5);
-  assert.equal(OBBY_LOCAL_PLAYER_RADIUS, 0.42);
+  assert.equal(OBBY_LOCAL_PLAYER_RADIUS, 0.52);
 });
 
 test("offline preview preserves walk and sprint speed caps", () => {
@@ -131,3 +131,5 @@ test("offline preview physics stays in lockstep with authoritative server physic
     assert.equal(local.checkpoint, server.checkpoint);
   }
 });
+
+test("offline preview dies to laser gates and the void, with a visible death counter",()=>{const p=player({position:{x:0,y:2,z:35},checkpoint:1});stepOfflineObbyPlayer(p,{},.05,1);assert.deepEqual(p.position,{x:0,y:2,z:43});assert.equal(p.deathCount,1);p.position={x:0,y:-8.1,z:40};p.grounded=false;stepOfflineObbyPlayer(p,{},.05,1.05);assert.equal(p.deathCount,2);assert.equal(p.respawned,true);});

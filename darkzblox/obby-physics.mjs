@@ -1,6 +1,8 @@
 import { COURSE } from "./obby-world.mjs";
 
-export const OBBY_LOCAL_PLAYER_RADIUS = 0.42;
+export const OBBY_LOCAL_PLAYER_RADIUS = 0.52;
+export const OBBY_VOID_DEATH_Y = -8;
+export const OBBY_LASERS = Object.freeze([{x:0,y:3.18,z:35,half:3.25},{x:5,y:4.18,z:66,half:3.25}]);
 export const OBBY_LOCAL_WALK_SPEED = 6;
 export const OBBY_LOCAL_RUN_SPEED = 10;
 export const OBBY_LOCAL_JUMP_SPEED = 8;
@@ -21,6 +23,7 @@ function distanceToSegment(px, pz, ax, az, bx, bz) {
   return Math.hypot(px - (ax + t * dx), pz - (az + t * dz));
 }
 
+function hitLaser(position) { return OBBY_LASERS.some(l => Math.abs(position.z-l.z)<.48 && Math.abs(position.x-l.x)<l.half && Math.abs(position.y+1.05-l.y)<.68); }
 function hitSpinner(position, elapsedSeconds) {
   const spinners = [
     { x: 0, y: 2, z: 55, half: 4.7, speed: 1.65 },
@@ -138,7 +141,8 @@ export function stepOfflineObbyPlayer(player, input, deltaSeconds, elapsedSecond
     player.respawned = true;
   };
 
-  if (player.position.y < -10 || hitSpinner(player.position, elapsedSeconds)) respawn();
+  const deathReason=player.position.y<OBBY_VOID_DEATH_Y?"void":hitSpinner(player.position,elapsedSeconds)?"spinner":hitLaser(player.position)?"laser":null;
+  if(deathReason){player.deathReason=deathReason;player.deathCount=(Number(player.deathCount)||0)+1;respawn();}
 
   for (let i = 0; i < checkpoints.length; i++) {
     const checkpoint = checkpoints[i];

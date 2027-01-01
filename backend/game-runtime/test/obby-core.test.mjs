@@ -185,7 +185,7 @@ test("two players keep independent authoritative movement and replication snapsh
 
 test("platform landing uses the character footprint rather than accepting edge grazes", () => {
   const safe = createObbyPlayer("safe-edge", "safe_edge", 1000);
-  safe.position = { x:3, y:.6, z:15 };
+  safe.position = { x:2.9, y:.6, z:15 };
   safe.velocityY = -4;
   safe.grounded = false;
   applyObbyInput(safe, { axisX:0, axisZ:0 }, 1050);
@@ -193,11 +193,13 @@ test("platform landing uses the character footprint rather than accepting edge g
   assert.equal(safe.position.y, .5);
 
   const miss = createObbyPlayer("miss-edge", "miss_edge", 1000);
-  miss.position = { x:3.2, y:.6, z:15 };
+  miss.position = { x:3.1, y:.6, z:15 };
   miss.velocityY = -4;
   miss.grounded = false;
   applyObbyInput(miss, { axisX:0, axisZ:0 }, 1050);
   assert.equal(miss.grounded, false);
   assert.ok(miss.position.y < .5);
-  assert.equal(OBBY_PLAYER_RADIUS, .42);
+  assert.equal(OBBY_PLAYER_RADIUS, .52);
 });
+
+test("laser gates and the void cause authoritative deaths and preserve checkpoint respawns",()=>{const p=createObbyPlayer("laser","laser_runner",1000);p.checkpoint=1;p.position={x:0,y:2,z:35};p.grounded=true;applyObbyInput(p,{axisX:0,axisZ:0},1050);assert.deepEqual(p.position,{x:0,y:2,z:43});assert.equal(p.deathCount,1);assert.equal(publicObbyPlayer(p).deathCount,1);p.position={x:0,y:-8.1,z:40};p.grounded=false;applyObbyInput(p,{axisX:0,axisZ:0},1100);assert.equal(p.deathCount,2);assert.deepEqual(p.position,{x:0,y:2,z:43});});

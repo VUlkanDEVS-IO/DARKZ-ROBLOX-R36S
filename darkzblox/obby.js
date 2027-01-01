@@ -3,8 +3,10 @@ import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/
 import { clone as cloneSkinned } from "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/utils/SkeletonUtils.js";
 import { characterFacingYaw, clampCameraDistance, clampCameraPitch, isFirstPersonCamera, gamepadCameraDelta } from "./obby-camera.mjs?v=obby026";
 import { applyRadialDeadzone } from "./obby-controls.mjs?v=obby026";
-import { buildObbyWorld, updateObbyWorld } from "./obby-world.mjs?v=obby039";
-import { stepOfflineObbyPlayer } from "./obby-physics.mjs?v=obby001";
+import { buildObbyWorld, updateObbyWorld } from "./obby-world.mjs?v=obby042";
+import { stepOfflineObbyPlayer } from "./obby-physics.mjs?v=obby002";
+import { playObbySound, createDeathEffect, updateDeathEffects } from "./obby-effects.mjs?v=obby001";
+import { loadObbyAssets } from "./obby-assets.mjs?v=obby001";
 
 const $ = selector => document.querySelector(selector);
 const config = window.DARKZ_CONFIG || {};
@@ -27,7 +29,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9bd8ef);
 scene.fog = new THREE.Fog(0x9bd8ef, 120, 270);
 const camera = new THREE.PerspectiveCamera(68, 1, .08, 650);
-const cameraRig = { yaw:0, pitch:.22, distance:8, targetDistance:8, firstPerson:false, altLock:false, dragging:false, pointerId:null, lastX:0, lastY:0 };
+const cameraRig = { yaw:0, yawTarget:0, pitch:.22, pitchTarget:.22, distance:8, targetDistance:8, focus:new THREE.Vector3(), focusReady:false, firstPerson:false, altLock:false, dragging:false, pointerId:null, lastX:0, lastY:0 };
 camera.position.set(0, 4.2, 13.5);
 camera.lookAt(0, .8, 5);
 const lowPower = window.innerWidth <= 800 || (navigator.deviceMemory && navigator.deviceMemory <= 2);
@@ -69,6 +71,9 @@ const OBBY_WALK_SPEED = 6;
 const OBBY_LOCAL_PREDICTION_SECONDS = .045;
 
 const worldVisuals = buildObbyWorld(THREE, world);
+let lastCollectedCoins=worldVisuals.collectedCoins;
+$("#crystal-count") && ($("#crystal-count").textContent=String(worldVisuals.collectedCoins));
+let equippedTrail="none";try{equippedTrail=localStorage.getItem("darkz.obby.trail")||"none";}catch{}
 
 function makeNameLabel(name) {
   const element = document.createElement("div");
@@ -269,6 +274,7 @@ function makePlayer(data) {
   const playerContainer = new THREE.Group();
   const root = playerContainer;
   root.userData.playerContainer = playerContainer;
+  root.userData.deathCount=Number(data.deathCount||0);
   const placeholder = makePlaceholder();
   root.add(placeholder);
   root.userData.placeholder = placeholder;
@@ -279,7 +285,8 @@ function makePlayer(data) {
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = .02;
   root.add(shadow);
-  root.userData.shadow = shadow;
+  root.userData.shadow=shadow;
+  const trail=new THREE.Mesh(new THREE.TorusGeometry(.56,.055,8,24),new THREE.MeshBasicMaterial({color:0x8dffb4,transparent:true,opacity:.85}));trail.rotation.x=-Math.PI/2;trail.position.y=.09;trail.visible=false;root.add(trail);root.userData.trail=trail;
   root.userData.groundY = Number(data.position?.y || 0);
   const nameLabel = makeNameLabel(data.username);
   root.userData.nameLabel = nameLabel;
@@ -629,7 +636,7 @@ function handleMessage(message) {
     syncPlayers(message.players, false);
     const me = state.players.get(state.playerId)?.data;
     if (me) {
-      if ((me.checkpoint || 0) > previousCheckpoint) toast("CHECKPOINT " + me.checkpoint + " ATIVADO!");
+      if ((me.checkpoint || 0) > previousCheckpoint) { toast("CHECKPOINT " + me.checkpoint + " ATIVADO!"); playObbySound("checkpoint"); }
       $("#checkpoint-label").textContent = "CHECKPOINT " + String(me.checkpoint || 0) + " / 2";
       $("#course-progress").style.width = Math.max(0, Math.min(100, me.position.z / 125 * 100)) + "%";
     }
@@ -725,8 +732,8 @@ function updateGamepadCamera(dt) {
   if (!pad) return;
   const filtered = applyRadialDeadzone(pad.axes?.[2] || 0, pad.axes?.[3] || 0, .15);
   const delta = gamepadCameraDelta(filtered.horizontal, filtered.forward, dt);
-  cameraRig.yaw += delta.yaw;
-  cameraRig.pitch = clampCameraPitch(cameraRig.pitch + delta.pitch);
+  cameraRig.yawTarget += delta.yaw;
+  cameraRig.pitchTarget = clampCameraPitch(cameraRig.pitchTarget + delta.pitch);
 }
 
 function sendInput(now) {
@@ -751,12 +758,9 @@ function resize() {
 
 function updateCamera(player, dt) {
   const firstPerson = isFirstPersonCamera(cameraRig.distance);
-  const focus = new THREE.Vector3(
-    player.root.position.x,
-    player.root.position.y + (firstPerson ? 1.68 : 1.22),
-    player.root.position.z
-  );
-  const pitch = clampCameraPitch(cameraRig.pitch);
+  const focusTarget=new THREE.Vector3(player.root.position.x,player.root.position.y+(firstPerson?1.68:1.22),player.root.position.z);
+  if(!cameraRig.focusReady){cameraRig.focus.copy(focusTarget);cameraRig.focusReady=true;}else cameraRig.focus.lerp(focusTarget,1-Math.exp(-14*Math.min(.05,Math.max(0,dt))));
+  const focus=cameraRig.focus,pitch=clampCameraPitch(cameraRig.pitch);
   const horizontal = Math.cos(pitch) * cameraRig.distance;
   const cameraOffset = new THREE.Vector3(
     Math.sin(cameraRig.yaw) * horizontal,
@@ -781,7 +785,7 @@ function updateCamera(player, dt) {
   ray.camera = camera;
   const hits = ray.intersectObjects(world.children, true);
   if (hits.length) {
-    const obstacle = hits.find(hit => hit.distance > .42);
+    const obstacle = hits.find(hit => hit.distance > .42 && hit.object.userData.cameraCollision === true);
     if (obstacle) safeDistance = Math.max(1.05, obstacle.distance - .35);
   }
   const desired = focus.clone().addScaledVector(cameraOffset, safeDistance / Math.max(cameraRig.distance, .5));
@@ -821,8 +825,8 @@ function bindCameraControls() {
   };
   document.addEventListener("mousemove", event => {
     if (document.pointerLockElement === canvas) {
-      cameraRig.yaw -= event.movementX * .004;
-      cameraRig.pitch = clampCameraPitch(cameraRig.pitch + event.movementY * .003);
+      cameraRig.yawTarget -= event.movementX * .0032;
+      cameraRig.pitchTarget = clampCameraPitch(cameraRig.pitchTarget + event.movementY * .0024);
       return;
     }
     if (!cameraRig.dragging || !(event.buttons & 2)) return;
@@ -830,8 +834,8 @@ function bindCameraControls() {
     const dy = event.clientY - cameraRig.lastY;
     cameraRig.lastX = event.clientX;
     cameraRig.lastY = event.clientY;
-    cameraRig.yaw -= dx * .005;
-    cameraRig.pitch = clampCameraPitch(cameraRig.pitch + dy * .004);
+    cameraRig.yawTarget -= dx * .0042;
+    cameraRig.pitchTarget = clampCameraPitch(cameraRig.pitchTarget + dy * .0032);
   });
   document.addEventListener("mouseup", stopDrag);
   window.addEventListener("blur", () => stopDrag());
@@ -898,7 +902,7 @@ function updateOfflinePlayer(dt) {
   const target = { ...player.position };
   record.root.userData.target = target;
   record.root.userData.groundY = player.position.y;
-  if (player.respawned) record.root.position.set(target.x, target.y, target.z);
+  if (player.respawned) { if(player.deathReason==="laser")playObbySound("laser");createDeathEffect(THREE,playerLayer,record.root);record.root.position.set(target.x,target.y,target.z); }
   $("#checkpoint-label").textContent = "CHECKPOINT " + String(player.checkpoint || 0) + " / 2";
   $("#course-progress").style.width = Math.max(0, Math.min(100, player.position.z / 125 * 100)) + "%";
 }
@@ -941,6 +945,7 @@ function animate() {
   updateOfflinePlayer(dt);
   const me = state.players.get(state.playerId);
   updateObbyWorld(worldVisuals, elapsed, me?.root?.position || null, Date.now() / 1000);
+  if(worldVisuals.collectedCoins>lastCollectedCoins){lastCollectedCoins=worldVisuals.collectedCoins;try{localStorage.setItem("darkz.obby.collected",JSON.stringify([...worldVisuals.collectedCoinIds]));}catch{}$("#crystal-count")&&($("#crystal-count").textContent=String(lastCollectedCoins));playObbySound("coin");toast("CRISTAL +1");}
   updateSocialPads(me);
   for (const [id, record] of state.players) {
     const root = record.root;
@@ -986,9 +991,9 @@ function animate() {
         visual.rotation.x = THREE.MathUtils.damp(visual.rotation.x, 0, 7, dt);
       }
     }
-    const grounded = record.data.grounded !== false;
-    const wasGrounded = root.userData.wasGrounded !== false;
-    if (!wasGrounded && grounded) spawnLandingDust(root.position);
+    const grounded=record.data.grounded!==false,wasGrounded=root.userData.wasGrounded!==false;
+    if(!wasGrounded&&grounded){spawnLandingDust(root.position);playObbySound('land');}
+    const deathCount=Number(record.data.deathCount||0);if(deathCount>Number(root.userData.deathCount||0)){if(record.data.deathReason==="laser")playObbySound("laser");createDeathEffect(THREE,playerLayer,root);}root.userData.deathCount=deathCount;
     root.userData.wasGrounded = grounded;
     const animationState = grounded ? (moving ? "walk" : "idle") : (velocityY < -.8 ? "fall" : "jump");
     setCharacterAnimation(record, animationState);
@@ -1000,6 +1005,7 @@ function animate() {
     const mixer = state.mixers.get(id);
     if (mixer) mixer.update(dt);
     root.updateMatrixWorld(true);
+    const trail=root.userData.trail;if(trail){trail.visible=id===state.playerId&&equippedTrail!=="none";if(trail.visible){trail.material.color.set(equippedTrail==="violet"?0xb58cff:0x8dffb4);trail.rotation.z+=dt*.75;}}
     const shadow = root.userData.shadow;
     if (shadow) {
       const groundY = Number(root.userData.groundY || 0);
@@ -1017,9 +1023,10 @@ function animate() {
       shadow.material.opacity = THREE.MathUtils.clamp(.35 - jumpHeight * .025, .14, .35);
     }
   }
-  cameraRig.distance += (cameraRig.targetDistance - cameraRig.distance) * (1 - Math.exp(-dt * 10));
+  cameraRig.yaw=dampAngle(cameraRig.yaw,cameraRig.yawTarget,18,dt);cameraRig.pitch=THREE.MathUtils.damp(cameraRig.pitch,cameraRig.pitchTarget,18,dt);cameraRig.distance=THREE.MathUtils.damp(cameraRig.distance,cameraRig.targetDistance,12,dt);
   if (me) updateCamera(me, dt);
   updateLandingDust(dt);
+  updateDeathEffects(THREE,playerLayer,state.players,dt);
   updatePlayerOverlays();
   for (const [id, bubble] of state.chatBubbles) {
     const remaining = bubble.expires - performance.now();
@@ -1088,6 +1095,8 @@ function bindUI() {
   document.querySelectorAll("[data-visibility]").forEach(button => button.addEventListener("click", () => { document.querySelectorAll("[data-visibility]").forEach(item => item.classList.toggle("selected", item === button)); }));
   $("#pad-start")?.addEventListener("click", () => { const visibility = document.querySelector("[data-visibility].selected")?.dataset.visibility || "public"; closeSocialModal("pad-modal"); void createLobby(visibility); });
   $("#menu-lobby")?.addEventListener("click", () => void returnToLobby());
+  $("#menu-shop")?.addEventListener("click", () => { $("#obby-menu").hidden=true; openSocialModal("shop-modal"); playObbySound("click"); });
+  document.querySelectorAll("[data-trail]").forEach(button=>button.addEventListener("click",()=>{const item=button.dataset.trail;equippedTrail=item;try{localStorage.setItem("darkz.obby.trail",item);}catch{}document.querySelectorAll("[data-trail]").forEach(b=>b.classList.toggle("active",b===button));$("#shop-status").textContent=item==="none"?"Visual padrão equipado.":(item==="mint"?"Trilha Neon equipada!":"Aura Cristal equipada!");playObbySound("checkpoint");}));
   $("#chat-toggle")?.addEventListener("click", () => togglePanel("chat-panel"));
   $("#players-toggle").addEventListener("click", () => togglePanel("players-panel"));
   $("#share-room")?.addEventListener("click", copyInvite);
@@ -1126,7 +1135,7 @@ function bindUI() {
     if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.code)) event.preventDefault();
     if (event.code === "KeyV" && !event.repeat) { toggleFirstPerson(); return; }
     state.keys.add(event.code);
-    if (event.code === "Space" && !event.repeat) state.jumpQueued = true;
+    if (event.code === "Space" && !event.repeat) { state.jumpQueued = true; playObbySound("jump"); }
     if (event.code === "Escape") {
       $("#obby-menu").hidden = !$("#obby-menu").hidden;
     }
@@ -1189,13 +1198,14 @@ async function main() {
   bindCameraControls();
   resize();
   void refreshFriendState();
+  void loadObbyAssets(THREE,GLTFLoader,world,lowPower);
 
   // Put a controllable local player in the world immediately. Neither the
   // avatar download nor the multiplayer server is allowed to block play.
   state.playerId = "local-preview";
   const previewData = {
     id:state.playerId,
-    username:"Voc?",
+    username:"Você",
     position:{ x:0, y:0, z:0 },
     velocityX:0,
     velocityY:0,
@@ -1226,7 +1236,7 @@ async function main() {
     renderPlayers();
   }).catch(error => {
     console.error("[DARKZ OBBY] Bacon Hair GLB failed", error);
-    toast("N?o foi poss?vel carregar o Bacon Hair. Voc? ainda pode jogar com o avatar tempor?rio.");
+    toast("Não foi possível carregar o Bacon Hair. Você ainda pode jogar com o avatar temporário.");
   });
 
   // Online join is deliberately detached from startup. A slow API or socket
@@ -1242,7 +1252,7 @@ async function main() {
       } catch (error) {
         // Legacy shared-lobby IDs are not stored as private lobby records.
         if (error.status !== 404 || roomId.startsWith("lb-")) {
-          status(error.message || "N?o foi poss?vel entrar no lobby.");
+          status(error.message || "Não foi possível entrar no lobby.");
           return;
         }
       }
@@ -1252,7 +1262,7 @@ async function main() {
     }
   })().catch(error => {
     console.error("[DARKZ OBBY] Online connection failed", error);
-    status(error.message || "Servidor indispon?vel. Voc? pode continuar no modo local.");
+    status(error.message || "Servidor indisponível. Você pode continuar no modo local.");
   });
 }
 

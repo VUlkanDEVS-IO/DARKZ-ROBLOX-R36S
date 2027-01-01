@@ -7,7 +7,9 @@ export const OBBY_JUMP_SPEED = 8;
 export const OBBY_GRAVITY = 20;
 export const OBBY_GROUND_ACCELERATION = 30;
 export const OBBY_GROUND_DECELERATION = 42;
-export const OBBY_PLAYER_RADIUS = .42;
+export const OBBY_PLAYER_RADIUS = .52;
+export const OBBY_VOID_DEATH_Y = -8;
+export const OBBY_LASERS = Object.freeze([{x:0,y:3.18,z:35,half:3.25},{x:5,y:4.18,z:66,half:3.25}]);
 export const OBBY_PLATFORMS = Object.freeze([
   {id:"start",x:0,y:0,z:0,w:16,d:14},
   {id:"jump-a",x:0,y:.5,z:15,w:7,d:7},
@@ -40,6 +42,7 @@ function distanceToSegment(px,pz,ax,az,bx,bz){
   const t=len?clamp(((px-ax)*dx+(pz-az)*dz)/len,0,1):0;
   return Math.hypot(px-(ax+t*dx),pz-(az+t*dz));
 }
+function hitLaser(player){return OBBY_LASERS.some(l=>Math.abs(player.position.z-l.z)<.48&&Math.abs(player.position.x-l.x)<l.half&&Math.abs(player.position.y+1.05-l.y)<.68);}
 function hitSpinner(player,nowMs){
   for(const spinner of SPINNERS){
     if(Math.abs(player.position.y-spinner.y)>.95)continue;
@@ -48,14 +51,14 @@ function hitSpinner(player,nowMs){
   }
   return false;
 }
-function respawn(player){
+function respawn(player){player.deathCount=(Number(player.deathCount)||0)+1;
   const spawn=player.checkpoint?CHECKPOINTS[player.checkpoint-1]:OBBY_PLATFORMS[0];
   player.position={x:spawn.x,y:spawn.y,z:spawn.z};
   player.velocityX=player.velocityZ=player.velocityY=0;
   player.grounded=true;
 }
 export function createObbyPlayer(userId,username,now=Date.now()){
-  return {userId,username,ready:false,position:{...OBBY_SPAWN},velocityX:0,velocityZ:0,velocityY:0,grounded:true,checkpoint:0,completed:false,joinedAt:now,lastInputAt:now,rateWindowStart:0,rateCount:0};
+  return {userId,username,ready:false,position:{...OBBY_SPAWN},velocityX:0,velocityZ:0,velocityY:0,grounded:true,checkpoint:0,completed:false,deathCount:0,joinedAt:now,lastInputAt:now,rateWindowStart:0,rateCount:0};
 }
 export function applyObbyInput(player,input,nowMs){
   const elapsed=clamp((nowMs-Number(player.lastInputAt||nowMs))/1000,0,.05);
@@ -103,7 +106,8 @@ export function applyObbyInput(player,input,nowMs){
   player.velocityX=player.position.x!==next.x?0:velocityX;
   player.velocityZ=player.position.z!==next.z?0:velocityZ;
   player.velocityY=vy;
-  if(player.position.y< -10||hitSpinner(player,nowMs)){respawn(player);}
+  const deathReason=player.position.y<OBBY_VOID_DEATH_Y?"void":hitSpinner(player,nowMs)?"spinner":hitLaser(player)?"laser":null;
+  if(deathReason){player.deathReason=deathReason;respawn(player);}
   for(let i=0;i<CHECKPOINTS.length;i++){
     const cp=CHECKPOINTS[i];
     if(inside(player.position.x,player.position.z,cp)&&player.position.y>=cp.y-.05)player.checkpoint=Math.max(player.checkpoint,i+1);
@@ -114,5 +118,5 @@ export function applyObbyInput(player,input,nowMs){
   return player.position;
 }
 export function publicObbyPlayer(player){
-  return {id:player.userId,username:player.username,ready:!!player.ready,position:player.position,grounded: player.grounded !== false,velocityX:Number(player.velocityX||0),velocityZ:Number(player.velocityZ||0),velocityY: Number(player.velocityY || 0),checkpoint:Number(player.checkpoint||0),completed:!!player.completed};
+  return {id:player.userId,username:player.username,ready:!!player.ready,position:player.position,grounded: player.grounded !== false,velocityX:Number(player.velocityX||0),velocityZ:Number(player.velocityZ||0),velocityY: Number(player.velocityY || 0),checkpoint:Number(player.checkpoint||0),completed:!!player.completed,deathCount:Number(player.deathCount||0),deathReason:player.deathReason||null};
 }

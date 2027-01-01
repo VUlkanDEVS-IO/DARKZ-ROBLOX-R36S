@@ -54,3 +54,11 @@
 .pad-visibility button{min-height:40px;border:1px solid #ffffff24;border-radius:8px;background:#ffffff0a;color:#d8e5dd;font-size:9px;font-weight:900;letter-spacing:.07em}
 .pad-visibility button.selected{border-color:#a7f36b88;background:#a7f36b20;color:#caffaa}
 .social-modal-card .menu-primary{margin-top:0}
+
+.shop-card{max-width:480px}.shop-items{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.shop-item{min-height:88px;border:1px solid #a7f36b44;border-radius:10px;background:linear-gradient(145deg,#1a3032,#0c1519);color:#effff3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-size:10px;font-weight:900}.shop-item small{color:#a7f36b;font-size:9px}.shop-item.active{border-color:#a7f36b;background:#a7f36b22;box-shadow:0 0 20px #a7f36b25}.shop-status{margin-top:12px!important}@media(max-width:520px){.shop-items{grid-template-columns:1fr}.shop-item{min-height:58px;flex-direction:row;justify-content:space-between;padding:0 18px}}
+
+.shop-card{max-width:480px}.shop-items{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.shop-item{min-height:88px;border:1px solid #a7f36b44;border-radius:10px;background:linear-gradient(145deg,#1a3032,#0c1519);color:#effff3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-size:10px;font-weight:900}.shop-item small{color:#a7f36b;font-size:9px}.shop-item.active{border-color:#a7f36b;background:#a7f36b22;box-shadow:0 0 20px #a7f36b25}.shop-status{margin-top:12px!important}@media(max-width:520px){.shop-items{grid-template-columns:1fr}.shop-item{min-height:58px;flex-direction:row;justify-content:space-between;padding:0 18px}}
+
+.crystal-chip{display:flex;align-items:center;gap:7px;padding:9px 13px;border:1px solid #9deaff44;border-radius:12px;background:#101c24d9;color:#dffaff;font-size:12px;font-weight:900;box-shadow:0 8px 24px #07101535}.crystal-chip span{color:#9deaff;font-size:19px}.crystal-chip strong{font-variant-numeric:tabular-nums}
+
+.crystal-chip{display:flex;align-items:center;gap:7px;padding:9px 13px;border:1px solid #9deaff44;border-radius:12px;background:#101c24d9;color:#dffaff;font-size:12px;font-weight:900;box-shadow:0 8px 24px #07101535}.crystal-chip span{color:#9deaff;font-size:19px}.crystal-chip strong{font-variant-numeric:tabular-nums}
