@@ -834,18 +834,30 @@ function bindCameraControls() {
   const canvas = $("#obby-canvas");
   canvas.style.touchAction = "none";
   canvas.addEventListener("contextmenu", event => event.preventDefault());
-  canvas.addEventListener("pointerdown", event => {
+
+  // Roblox-style orbit: hold the right mouse button and move anywhere.
+  // Use mouse events at document level instead of pointer capture: some browsers
+  // and embedded webviews lose right-button pointer capture during context menus.
+  canvas.addEventListener("mousedown", event => {
     if (event.button === 1) { event.preventDefault(); canvas.requestPointerLock?.(); return; }
     if (event.button !== 2) return;
     event.preventDefault();
     cameraRig.dragging = true;
-    cameraRig.pointerId = event.pointerId;
     cameraRig.lastX = event.clientX;
     cameraRig.lastY = event.clientY;
-    try { canvas.setPointerCapture(event.pointerId); } catch {}
   });
-  canvas.addEventListener("pointermove", event => {
-    if (!cameraRig.dragging || cameraRig.pointerId !== event.pointerId) return;
+
+  const stopDrag = event => {
+    if (event && event.button !== 2) return;
+    cameraRig.dragging = false;
+  };
+  document.addEventListener("mousemove", event => {
+    if (document.pointerLockElement === canvas) {
+      cameraRig.yaw -= event.movementX * .004;
+      cameraRig.pitch = clampCameraPitch(cameraRig.pitch + event.movementY * .003);
+      return;
+    }
+    if (!cameraRig.dragging || !(event.buttons & 2)) return;
     const dx = event.clientX - cameraRig.lastX;
     const dy = event.clientY - cameraRig.lastY;
     cameraRig.lastX = event.clientX;
@@ -853,19 +865,9 @@ function bindCameraControls() {
     cameraRig.yaw -= dx * .005;
     cameraRig.pitch = clampCameraPitch(cameraRig.pitch + dy * .004);
   });
-  const stopDrag = event => {
-    if (cameraRig.pointerId !== event.pointerId) return;
-    cameraRig.dragging = false;
-    cameraRig.pointerId = null;
-  };
-  canvas.addEventListener("pointerup", stopDrag);
-  canvas.addEventListener("pointercancel", stopDrag);
-  canvas.addEventListener("lostpointercapture", stopDrag);
-  document.addEventListener("mousemove", event => {
-    if (document.pointerLockElement !== canvas) return;
-    cameraRig.yaw -= event.movementX * .004;
-    cameraRig.pitch = clampCameraPitch(cameraRig.pitch + event.movementY * .003);
-  });
+  document.addEventListener("mouseup", stopDrag);
+  window.addEventListener("blur", () => stopDrag());
+
   canvas.addEventListener("wheel", event => {
     event.preventDefault();
     cameraRig.targetDistance = clampCameraDistance(cameraRig.targetDistance + event.deltaY * .012);
