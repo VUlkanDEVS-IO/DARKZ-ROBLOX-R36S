@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/utils/SkeletonUtils.js";
-import { characterFacingYaw, clampCameraDistance, clampCameraPitch, isFirstPersonCamera, gamepadCameraDelta } from "./obby-camera.mjs?v=obby026";
-import { applyRadialDeadzone } from "./obby-controls.mjs?v=obby026";
+import { characterFacingYaw, clampCameraDistance, clampCameraPitch, isFirstPersonCamera, gamepadCameraDelta } from "./obby-camera.mjs?v=obby027";
+import { applyRadialDeadzone } from "./obby-controls.mjs?v=obby027";
 import { buildObbyWorld, updateObbyWorld } from "./obby-world.mjs?v=obby044";
 import { stepOfflineObbyPlayer } from "./obby-physics.mjs?v=obby004";
 import { playObbySound, createDeathEffect, updateDeathEffects } from "./obby-effects.mjs?v=obby001";
@@ -68,9 +68,14 @@ scene.add(world);
 const playerLayer = new THREE.Group();
 scene.add(playerLayer);
 const OBBY_WALK_SPEED = 8.5;
-const OBBY_LOCAL_PREDICTION_SECONDS = .11;
+const OBBY_LOCAL_PREDICTION_SECONDS = .2;
 
 const worldVisuals = buildObbyWorld(THREE, world);
+const cameraBlockers = world.children.filter(object => object.userData?.cameraCollision === true);
+const cameraRaycaster = new THREE.Raycaster();
+const cameraOffsetScratch = new THREE.Vector3();
+const cameraDesiredScratch = new THREE.Vector3();
+let overlayUpdateAt = 0;
 let lastCollectedCoins=worldVisuals.collectedCoins;
 $("#crystal-count") && ($("#crystal-count").textContent=String(worldVisuals.collectedCoins));
 let equippedTrail="none";try{equippedTrail=localStorage.getItem("darkz.obby.trail")||"none";}catch{}
@@ -737,7 +742,7 @@ function updateGamepadCamera(dt) {
 }
 
 function sendInput(now) {
-  if (!state.connected || !state.connection || now - state.lastSend < 40) return;
+  if (!state.connected || !state.connection || now - state.lastSend < 20) return;
   const input = movement();
   try {
     const sprint = state.keys.has("ShiftLeft") || state.keys.has("ShiftRight");
@@ -759,10 +764,10 @@ function resize() {
 function updateCamera(player, dt) {
   const firstPerson = isFirstPersonCamera(cameraRig.distance);
   const focusTarget=new THREE.Vector3(player.root.position.x,player.root.position.y+(firstPerson?1.68:1.22),player.root.position.z);
-  if(!cameraRig.focusReady){cameraRig.focus.copy(focusTarget);cameraRig.focusReady=true;}else cameraRig.focus.lerp(focusTarget,1-Math.exp(-14*Math.min(.05,Math.max(0,dt))));
+  if(!cameraRig.focusReady){cameraRig.focus.copy(focusTarget);cameraRig.focusReady=true;}else if(player===state.players.get(state.playerId)?.root){cameraRig.focus.copy(focusTarget);}else cameraRig.focus.lerp(focusTarget,1-Math.exp(-18*Math.min(.05,Math.max(0,dt))));
   const focus=cameraRig.focus,pitch=clampCameraPitch(cameraRig.pitch);
   const horizontal = Math.cos(pitch) * cameraRig.distance;
-  const cameraOffset = new THREE.Vector3(
+  const cameraOffset = cameraOffsetScratch.set(
     Math.sin(cameraRig.yaw) * horizontal,
     Math.sin(pitch) * cameraRig.distance,
     Math.cos(cameraRig.yaw) * horizontal
@@ -780,16 +785,17 @@ function updateCamera(player, dt) {
   }
   const distance = clampCameraDistance(cameraRig.distance);
   let safeDistance = distance;
-  const ray = new THREE.Raycaster(focus, offsetDirection, 0, distance);
-  // Give Three.js the active camera when traversing world sprites during collision checks.
-  ray.camera = camera;
-  const hits = ray.intersectObjects(world.children, true);
+  cameraRaycaster.set(focus, offsetDirection);
+  cameraRaycaster.near = 0;
+  cameraRaycaster.far = distance;
+  cameraRaycaster.camera = camera;
+  const hits = cameraRaycaster.intersectObjects(cameraBlockers, false);
   if (hits.length) {
     const obstacle = hits.find(hit => hit.distance > .42 && hit.object.userData.cameraCollision === true);
     if (obstacle) safeDistance = Math.max(1.05, obstacle.distance - .35);
   }
-  const desired = focus.clone().addScaledVector(cameraOffset, safeDistance / Math.max(cameraRig.distance, .5));
-  camera.position.lerp(desired, 1 - Math.exp(-10 * dt));
+  const desired = cameraDesiredScratch.copy(focus).addScaledVector(cameraOffset, safeDistance / Math.max(cameraRig.distance, .5));
+  if(player===state.players.get(state.playerId)?.root){camera.position.copy(desired);}else camera.position.lerp(desired, 1 - Math.exp(-16 * dt));
   camera.lookAt(focus);
 }
 
@@ -834,8 +840,8 @@ function bindCameraControls() {
     const dy = event.clientY - cameraRig.lastY;
     cameraRig.lastX = event.clientX;
     cameraRig.lastY = event.clientY;
-    cameraRig.yawTarget -= dx * .0042;
-    cameraRig.pitchTarget = clampCameraPitch(cameraRig.pitchTarget + dy * .0032);
+    cameraRig.yawTarget -= dx * .006;
+    cameraRig.pitchTarget = clampCameraPitch(cameraRig.pitchTarget + dy * .004);
   });
   document.addEventListener("mouseup", stopDrag);
   window.addEventListener("blur", () => stopDrag());
@@ -966,7 +972,7 @@ function animate() {
     const moving = replicatedSpeed > .1 || Math.hypot(dx, dz) > .02;
     const localPlayer = id === state.playerId;
     const follow = 1 - Math.exp(-(localPlayer ? 48 : 14) * dt);
-    if (localPlayer && !state.connected) root.position.copy(renderTarget);
+    if (localPlayer) root.position.copy(renderTarget);
     else root.position.lerp(renderTarget, follow);
     const visual = root.userData.visual;
     if (visual) {
@@ -1024,11 +1030,11 @@ function animate() {
       shadow.material.opacity = THREE.MathUtils.clamp(.35 - jumpHeight * .025, .14, .35);
     }
   }
-  cameraRig.yaw=dampAngle(cameraRig.yaw,cameraRig.yawTarget,18,dt);cameraRig.pitch=THREE.MathUtils.damp(cameraRig.pitch,cameraRig.pitchTarget,18,dt);cameraRig.distance=THREE.MathUtils.damp(cameraRig.distance,cameraRig.targetDistance,12,dt);
+  cameraRig.yaw=cameraRig.yawTarget;cameraRig.pitch=THREE.MathUtils.damp(cameraRig.pitch,cameraRig.pitchTarget,28,dt);cameraRig.distance=THREE.MathUtils.damp(cameraRig.distance,cameraRig.targetDistance,12,dt);
   if (me) updateCamera(me, dt);
   updateLandingDust(dt);
   updateDeathEffects(THREE,playerLayer,state.players,dt);
-  updatePlayerOverlays();
+  if (elapsed - overlayUpdateAt >= 1 / 30) { updatePlayerOverlays(); overlayUpdateAt = elapsed; }
   for (const [id, bubble] of state.chatBubbles) {
     const remaining = bubble.expires - performance.now();
     if (remaining <= 0 || !state.players.has(id)) {

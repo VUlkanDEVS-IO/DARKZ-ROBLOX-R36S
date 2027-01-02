@@ -30,7 +30,7 @@ test("movement is server calculated and bounded; client cannot submit coordinate
 
 test("rate window enforces per-socket message limits", () => {
   const player = {};
-  for (let i = 0; i < 30; i++) assert.equal(updateRateWindow(player, 1000), true);
+  for (let i = 0; i < 60; i++) assert.equal(updateRateWindow(player, 1000), true);
   assert.equal(updateRateWindow(player, 1000), false);
   assert.equal(updateRateWindow(player, 2000), true);
 });

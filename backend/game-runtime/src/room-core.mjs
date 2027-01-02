@@ -2,7 +2,7 @@ export const ROOM_LIMITS = Object.freeze({
   maxPlayers: 8,
   maxMessageBytes: 4096,
   maxCustomPayloadBytes: 1024,
-  messagesPerSecond: 30,
+  messagesPerSecond: 60,
   moveSpeed: 6,
   jumpSpeed: 7,
   gravity: 18,

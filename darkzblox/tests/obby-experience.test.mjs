@@ -8,15 +8,15 @@ const get = async path => readFile(new URL(path, import.meta.url), "utf8");
 test("DARKZ OBBY is linked from the home page and keeps the Bacon Hair avatar", async () => {
   const html=await get("../obby.html"),js=await get("../obby.js"),home=await get("../index.html");
   assert.match(home,/obby\.html/);assert.match(js,/roblox-bacon-hair\.glb/);
-  assert.match(html,/obby\.js\?v=obby031/);assert.match(html,/shop-modal/);
+  assert.match(html,/obby\.js\?v=obby033/);assert.match(html,/shop-modal/);
 });
-test("camera orbit and follow use separate smoothed targets",async()=>{
+test("camera orbit is immediate and camera collision checks only marked blockers",async()=>{
  const js=await get("../obby.js");
  assert.match(js,/yawTarget/);assert.match(js,/pitchTarget/);assert.match(js,/focus\.lerp\(focusTarget/);
- assert.match(js,/dampAngle\(cameraRig\.yaw,cameraRig\.yawTarget/);
+ assert.match(js,/cameraRig\.yaw=cameraRig\.yawTarget/);
  assert.match(js,/MathUtils\.damp\(cameraRig\.pitch,cameraRig\.pitchTarget/);
- assert.match(js,/camera\.position\.lerp\(desired/);
- assert.match(js,/dx \* \.0042/);
+ assert.match(js,/camera\.position\.copy\(desired/);
+ assert.match(js,/dx \* \.006/);assert.match(js,/now - state\.lastSend < 20/);assert.match(js,/intersectObjects\(cameraBlockers, false\)/);
 });
 test("camera collision ray only respects marked solid geometry",async()=>{
  const js=await get("../obby.js"),world=await get("../obby-world.mjs");
